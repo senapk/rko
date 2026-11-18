@@ -1,0 +1,4 @@
+load=7
+[[tests]]
+input="x"
+output="y"

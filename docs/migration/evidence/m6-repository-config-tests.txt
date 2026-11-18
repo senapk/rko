@@ -1,0 +1,18 @@
+# M6 — configuração inicial de repositório e fontes
+# Executado em 2026-11-17
+
+cargo fmt --check
+OK
+
+cargo test --locked --offline
+OK — testes de repository: 6 aprovados; suíte completa sem falhas.
+
+cargo clippy --locked --offline --all-targets -- -D warnings
+OK
+
+Escopo validado: perfil padrão, round-trip TOML, fonte local/Git, restrição da fonte
+de autoria e rejeição de configuração com bytes inválidos. Git/cache/download ainda
+não fazem parte desta evidência.
+
+Testes remotos: 2 aprovados — cliente Git falso, cache determinístico e resolução de
+índice GitHub/local sem rede.

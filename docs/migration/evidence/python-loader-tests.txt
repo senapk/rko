@@ -1,0 +1,140 @@
+.FFFF                                                                    [100%]
+=================================== FAILURES ===================================
+____________________________ Test.test_run_mixed_5 _____________________________
+
+self = <test_loading.Test object at 0x7ff902be05c0>
+capsys = <_pytest.capture.CaptureFixture object at 0x7ff9033bf980>
+
+    def test_run_mixed_5(self, capsys: pytest.CaptureFixture[str]) -> None:
+>       Compare.text(capsys,  "out5", "-w 80 -m run cases.tio")
+
+/home/tiger/dropbox/gits/tools/tko/tests/05_loading/test_loading.py:13: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+/home/tiger/dropbox/gits/tools/tko/src/tko/util/compare.py:27: in text
+    Compare.list(capsys, file, cmd.split(" "))
+/home/tiger/dropbox/gits/tools/tko/src/tko/util/compare.py:53: in list
+    expected, received = Compare.load_and_save(file, received)
+                         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+filename = 'out5'
+received = '╌╌╌╌╌╌╌╌╌Nenhum arquivo de código encontrado. Listando casos de teste.╌╌╌╌╌╌╌╌╌╌\nCódigos:[] Testes:[cases.tio(01)]\n(» não_verificado_)[00] GR:100 cases.tio ()\n'
+
+    @staticmethod
+    def load_and_save(filename: str, received: str) -> tuple[str, str]:
+        folder = "compare"
+        if not os.path.isdir(folder):
+            os.mkdir(folder)
+        rec = os.path.join(folder, filename + ".rec")
+        exp = os.path.join(folder, filename + ".exp")
+>       open(rec, "w").write(received)
+        ^^^^^^^^^^^^^^
+E       OSError: [Errno 30] Read-only file system: 'compare/out5.rec'
+
+/home/tiger/dropbox/gits/tools/tko/src/tko/util/compare.py:17: OSError
+____________________________ Test.test_run_mixed_6 _____________________________
+
+self = <test_loading.Test object at 0x7ff902a21ac0>
+capsys = <_pytest.capture.CaptureFixture object at 0x7ff902a5a3f0>
+
+    def test_run_mixed_6(self, capsys: pytest.CaptureFixture[str]) -> None:
+>       Compare.text(capsys,  "out6", "-w 80 -m run solver.py")
+
+/home/tiger/dropbox/gits/tools/tko/tests/05_loading/test_loading.py:15: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+/home/tiger/dropbox/gits/tools/tko/src/tko/util/compare.py:27: in text
+    Compare.list(capsys, file, cmd.split(" "))
+/home/tiger/dropbox/gits/tools/tko/src/tko/util/compare.py:53: in list
+    expected, received = Compare.load_and_save(file, received)
+                         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+filename = 'out6'
+received = '────────────────────────────────────────────────────────────────────────────────\n\n'
+
+    @staticmethod
+    def load_and_save(filename: str, received: str) -> tuple[str, str]:
+        folder = "compare"
+        if not os.path.isdir(folder):
+            os.mkdir(folder)
+        rec = os.path.join(folder, filename + ".rec")
+        exp = os.path.join(folder, filename + ".exp")
+>       open(rec, "w").write(received)
+        ^^^^^^^^^^^^^^
+E       OSError: [Errno 30] Read-only file system: 'compare/out6.rec'
+
+/home/tiger/dropbox/gits/tools/tko/src/tko/util/compare.py:17: OSError
+----------------------------- Captured stdout call -----------------------------
+12
+____________________________ Test.test_run_mixed_7 _____________________________
+
+self = <test_loading.Test object at 0x7ff902a21d60>
+capsys = <_pytest.capture.CaptureFixture object at 0x7ff9026f6e10>
+
+    def test_run_mixed_7(self, capsys: pytest.CaptureFixture[str]) -> None:
+>       Compare.text(capsys,  "out7", "-w 80 -m run solver.py cases_empty.tio")
+
+/home/tiger/dropbox/gits/tools/tko/tests/05_loading/test_loading.py:17: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+/home/tiger/dropbox/gits/tools/tko/src/tko/util/compare.py:27: in text
+    Compare.list(capsys, file, cmd.split(" "))
+/home/tiger/dropbox/gits/tools/tko/src/tko/util/compare.py:53: in list
+    expected, received = Compare.load_and_save(file, received)
+                         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+filename = 'out7'
+received = '────────────────────────────────────────────────────────────────────────────────\n\n'
+
+    @staticmethod
+    def load_and_save(filename: str, received: str) -> tuple[str, str]:
+        folder = "compare"
+        if not os.path.isdir(folder):
+            os.mkdir(folder)
+        rec = os.path.join(folder, filename + ".rec")
+        exp = os.path.join(folder, filename + ".exp")
+>       open(rec, "w").write(received)
+        ^^^^^^^^^^^^^^
+E       OSError: [Errno 30] Read-only file system: 'compare/out7.rec'
+
+/home/tiger/dropbox/gits/tools/tko/src/tko/util/compare.py:17: OSError
+----------------------------- Captured stdout call -----------------------------
+12
+____________________________ Test.test_run_mixed_8 _____________________________
+
+self = <test_loading.Test object at 0x7ff902a22000>
+capsys = <_pytest.capture.CaptureFixture object at 0x7ff90251f350>
+
+    def test_run_mixed_8(self, capsys: pytest.CaptureFixture[str]) -> None:
+>       Compare.text(capsys,  "out8", "-w 80 -m run solver.py cases.tio --side")
+
+/home/tiger/dropbox/gits/tools/tko/tests/05_loading/test_loading.py:19: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+/home/tiger/dropbox/gits/tools/tko/src/tko/util/compare.py:27: in text
+    Compare.list(capsys, file, cmd.split(" "))
+/home/tiger/dropbox/gits/tools/tko/src/tko/util/compare.py:53: in list
+    expected, received = Compare.load_and_save(file, received)
+                         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+filename = 'out8'
+received = '═══════════════════ Testando o código com os casos de teste ════════════════════\n=> Códigos:[solver.py] Testes:[case...                                 │\n╰──────────────────────────────────────────────────────────────────────────────╯\n'
+
+    @staticmethod
+    def load_and_save(filename: str, received: str) -> tuple[str, str]:
+        folder = "compare"
+        if not os.path.isdir(folder):
+            os.mkdir(folder)
+        rec = os.path.join(folder, filename + ".rec")
+        exp = os.path.join(folder, filename + ".exp")
+>       open(rec, "w").write(received)
+        ^^^^^^^^^^^^^^
+E       OSError: [Errno 30] Read-only file system: 'compare/out8.rec'
+
+/home/tiger/dropbox/gits/tools/tko/src/tko/util/compare.py:17: OSError
+=========================== short test summary info ============================
+FAILED ../../../dropbox/gits/tools/tko/tests/05_loading/test_loading.py::Test::test_run_mixed_5
+FAILED ../../../dropbox/gits/tools/tko/tests/05_loading/test_loading.py::Test::test_run_mixed_6
+FAILED ../../../dropbox/gits/tools/tko/tests/05_loading/test_loading.py::Test::test_run_mixed_7
+FAILED ../../../dropbox/gits/tools/tko/tests/05_loading/test_loading.py::Test::test_run_mixed_8
+4 failed, 1 passed in 0.25s

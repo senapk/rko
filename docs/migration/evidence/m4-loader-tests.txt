@@ -1,0 +1,15 @@
+# M4 loader validation — 2026-11-17
+
+Commands:
+
+    cargo test --locked --offline
+    cargo clippy --locked --offline --all-targets -- -D warnings
+    cargo fmt --check
+    reference/tko-python/.venv/bin/python -m pytest -q -p no:cacheprovider tests/compat
+
+Results:
+
+- Rust: all unit and integration suites passed, including 3 loader tests, 31 TIO, 34 VPL, 46 TOML, 10 CIO and 6 Markdown scenarios.
+- Clippy: clean with `-D warnings`.
+- Formatting: clean.
+- Python compatibility harness: 13 passed.

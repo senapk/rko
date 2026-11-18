@@ -1,0 +1,12 @@
+[
+  {"id": "basic", "file": "basic.md"},
+  {"id": "fenced", "file": "fenced.md"},
+  {"id": "two-cases", "file": "two-cases.md"},
+  {"id": "continuous", "file": "continuous.md"},
+  {"id": "comments", "file": "comments.md"},
+  {"id": "empty", "file": "empty.md"},
+  {"id": "headers", "file": "headers.md"},
+  {"id": "dollar-lines", "file": "dollar-lines.md"},
+  {"id": "unfinished", "file": "unfinished.md"},
+  {"id": "crlf", "file": "crlf.md"}
+]

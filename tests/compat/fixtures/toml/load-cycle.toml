@@ -1,0 +1,5 @@
+load="includes/cycle.toml"
+[[tests]]
+label="raiz"
+input="r"
+output="R"

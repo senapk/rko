@@ -1,0 +1,1 @@
+tests=[{input="x",output="y"},{label="sem"},{input="a",output="b"}]

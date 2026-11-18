@@ -1,0 +1,4 @@
+[[tests]]
+label="a\tb\n"
+input='x'
+output='y'

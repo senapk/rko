@@ -1,0 +1,8 @@
+[
+  {"id": "all-formats", "file": "all-formats.md"},
+  {"id": "toml-only", "file": "toml-only.md"},
+  {"id": "tio-and-cio", "file": "tio-and-cio.md"},
+  {"id": "invalid-toml", "file": "invalid-toml.md"},
+  {"id": "fence-language", "file": "fence-language.md"},
+  {"id": "no-tests", "file": "no-tests.md"}
+]

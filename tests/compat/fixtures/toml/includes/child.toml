@@ -1,0 +1,4 @@
+[[tests]]
+label="filho"
+input="c"
+output="C"

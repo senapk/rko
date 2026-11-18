@@ -1,0 +1,25 @@
+============================= test session starts ==============================
+platform linux -- Python 3.12.13, pytest-9.0.2, pluggy-1.6.0 -- /home/tiger/Documents/ChatGPT/tko-rust-notebook/reference/tko-python/.venv/bin/python
+rootdir: /home/tiger/Documents/ChatGPT/tko-rust-notebook/reference/tko-python
+configfile: pyproject.toml
+plugins: cov-7.1.0
+collecting ... collected 890 items
+
+reference/tko-python/tests/02_list/test_list.py::Test::test_simple_list1 PASSED [  0%]
+reference/tko-python/tests/02_list/test_list.py::Test::test_simple_list2 PASSED [  0%]
+reference/tko-python/tests/03_run/cmd/test_run_cmd.py::Test::test_run_cmd PASSED [  0%]
+reference/tko-python/tests/03_run/fup/test_run_fup.py::Test::test_run_mixed_side PASSED [  0%]
+reference/tko-python/tests/03_run/fup/test_run_fup.py::Test::test_run_side_0 PASSED [  0%]
+reference/tko-python/tests/03_run/fup/test_run_fup.py::Test::test_run_side_1 PASSED [  0%]
+reference/tko-python/tests/03_run/fup/test_run_fup.py::Test::test_run_side_2 PASSED [  0%]
+reference/tko-python/tests/03_run/fup/test_run_fup.py::Test::test_run_side_5 PASSED [  0%]
+reference/tko-python/tests/03_run/lang/test_run_yaml.py::Test::test_run_mixed_side PASSED [  1%]
+reference/tko-python/tests/03_run/overflow/test_run_overflow.py::Test::test_run_mixed_3 PASSED [  1%]
+reference/tko-python/tests/03_run/poo/test_run_poo.py::Test::test_run_mixed_2 PASSED [  1%]
+reference/tko-python/tests/04_diff/test_diff.py::Test::test_run_mixed_1 PASSED [  1%]
+reference/tko-python/tests/04_diff/test_diff.py::Test::test_run_mixed_2 PASSED [  1%]
+reference/tko-python/tests/05_loading/test_loading.py::Test::test_run_mixed_5 PASSED [  1%]
+reference/tko-python/tests/05_loading/test_loading.py::Test::test_run_mixed_6 PASSED [  1%]
+reference/tko-python/tests/05_loading/test_loading.py::Test::test_run_mixed_7 PASSED [  1%]
+reference/tko-python/tests/05_loading/test_loading.py::Test::test_run_mixed_8 PASSED [  1%]
+reference/tko-python/tests/06_failures/test_failures.py::Test::test_all 

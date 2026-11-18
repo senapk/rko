@@ -1,0 +1,463 @@
+{
+  "scenarios": [
+    {
+      "cases": [
+        {
+          "expected": "6\n",
+          "grade": null,
+          "input": "1 2\n3\n",
+          "name": "soma",
+          "source": "fixtures/tio/basic.tio"
+        }
+      ],
+      "error": null,
+      "id": "basic",
+      "stderr": "",
+      "stdout": ""
+    },
+    {
+      "cases": [
+        {
+          "expected": "",
+          "grade": null,
+          "input": "",
+          "name": "",
+          "source": "fixtures/tio/empty.tio"
+        }
+      ],
+      "error": null,
+      "id": "empty",
+      "stderr": "",
+      "stdout": ""
+    },
+    {
+      "cases": [
+        {
+          "expected": "\n",
+          "grade": null,
+          "input": "\n",
+          "name": "vazio",
+          "source": "fixtures/tio/blank-lines.tio"
+        }
+      ],
+      "error": null,
+      "id": "blank-lines",
+      "stderr": "",
+      "stdout": ""
+    },
+    {
+      "cases": [
+        {
+          "expected": "\t resultado  \n",
+          "grade": null,
+          "input": "  a\t \n\n",
+          "name": "nome  composto  ",
+          "source": "fixtures/tio/spaces.tio"
+        }
+      ],
+      "error": null,
+      "id": "spaces",
+      "stderr": "",
+      "stdout": ""
+    },
+    {
+      "cases": [
+        {
+          "expected": "café\n",
+          "grade": null,
+          "input": "café\n",
+          "name": "ação 🐎",
+          "source": "fixtures/tio/unicode.tio"
+        }
+      ],
+      "error": null,
+      "id": "unicode",
+      "stderr": "",
+      "stdout": ""
+    },
+    {
+      "cases": [
+        {
+          "expected": "b\n",
+          "grade": 25,
+          "input": "a\n",
+          "name": "parcial",
+          "source": "fixtures/tio/grade-valid.tio"
+        }
+      ],
+      "error": null,
+      "id": "grade-valid",
+      "stderr": "",
+      "stdout": ""
+    },
+    {
+      "cases": [
+        {
+          "expected": "",
+          "grade": -5,
+          "input": "",
+          "name": "neg",
+          "source": "fixtures/tio/grade-signed.tio"
+        },
+        {
+          "expected": "",
+          "grade": 25,
+          "input": "",
+          "name": "pos",
+          "source": "fixtures/tio/grade-signed.tio"
+        },
+        {
+          "expected": "",
+          "grade": 150,
+          "input": "",
+          "name": "alto",
+          "source": "fixtures/tio/grade-signed.tio"
+        }
+      ],
+      "error": null,
+      "id": "grade-signed",
+      "stderr": "",
+      "stdout": ""
+    },
+    {
+      "cases": [
+        {
+          "expected": "",
+          "grade": 50,
+          "input": "",
+          "name": "",
+          "source": "fixtures/tio/grade-only.tio"
+        }
+      ],
+      "error": null,
+      "id": "grade-only",
+      "stderr": "",
+      "stdout": ""
+    },
+    {
+      "cases": [
+        {
+          "expected": "",
+          "grade": null,
+          "input": "",
+          "name": "nome abc%",
+          "source": "fixtures/tio/grade-invalid.tio"
+        },
+        {
+          "expected": "",
+          "grade": null,
+          "input": "",
+          "name": "nome 2.5%",
+          "source": "fixtures/tio/grade-invalid.tio"
+        },
+        {
+          "expected": "",
+          "grade": null,
+          "input": "",
+          "name": "nome %",
+          "source": "fixtures/tio/grade-invalid.tio"
+        }
+      ],
+      "error": null,
+      "id": "grade-invalid",
+      "stderr": "",
+      "stdout": ""
+    },
+    {
+      "cases": [
+        {
+          "expected": "",
+          "grade": null,
+          "input": "",
+          "name": "nome 25% ",
+          "source": "fixtures/tio/grade-trailing-space.tio"
+        }
+      ],
+      "error": null,
+      "id": "grade-trailing-space",
+      "stderr": "",
+      "stdout": ""
+    },
+    {
+      "cases": [
+        {
+          "expected": "",
+          "grade": 25,
+          "input": "",
+          "name": "nome ",
+          "source": "fixtures/tio/grade-double-space.tio"
+        }
+      ],
+      "error": null,
+      "id": "grade-double-space",
+      "stderr": "",
+      "stdout": ""
+    },
+    {
+      "cases": [
+        {
+          "expected": "",
+          "grade": null,
+          "input": "",
+          "name": "nome\t25%",
+          "source": "fixtures/tio/grade-tab.tio"
+        }
+      ],
+      "error": null,
+      "id": "grade-tab",
+      "stderr": "",
+      "stdout": ""
+    },
+    {
+      "cases": [
+        {
+          "expected": "b\n",
+          "grade": null,
+          "input": "a\n",
+          "name": "fim",
+          "source": "fixtures/tio/no-final-newline.tio"
+        }
+      ],
+      "error": null,
+      "id": "no-final-newline",
+      "stderr": "",
+      "stdout": ""
+    },
+    {
+      "cases": [],
+      "error": null,
+      "id": "crlf-direct",
+      "stderr": "",
+      "stdout": ""
+    },
+    {
+      "cases": [
+        {
+          "expected": "y\n",
+          "grade": null,
+          "input": "x\n",
+          "name": "nome",
+          "source": "fixtures/tio/indented-markers.tio"
+        }
+      ],
+      "error": null,
+      "id": "indented-markers",
+      "stderr": "",
+      "stdout": ""
+    },
+    {
+      "cases": [],
+      "error": null,
+      "id": "tab-indented-markers",
+      "stderr": "",
+      "stdout": ""
+    },
+    {
+      "cases": [
+        {
+          "expected": "1\n",
+          "grade": null,
+          "input": "x\n",
+          "name": "primeiro",
+          "source": "fixtures/tio/multiple.tio"
+        },
+        {
+          "expected": "2\n",
+          "grade": null,
+          "input": "x\n",
+          "name": "segundo",
+          "source": "fixtures/tio/multiple.tio"
+        }
+      ],
+      "error": null,
+      "id": "multiple",
+      "stderr": "",
+      "stdout": ""
+    },
+    {
+      "cases": [
+        {
+          "expected": "y\n",
+          "grade": null,
+          "input": "x\n",
+          "name": "dentro",
+          "source": "fixtures/tio/markdown.tio"
+        },
+        {
+          "expected": "",
+          "grade": null,
+          "input": "",
+          "name": "fora",
+          "source": "fixtures/tio/markdown.tio"
+        }
+      ],
+      "error": null,
+      "id": "markdown",
+      "stderr": "",
+      "stdout": ""
+    },
+    {
+      "cases": [],
+      "error": null,
+      "id": "no-markers",
+      "stderr": "",
+      "stdout": ""
+    },
+    {
+      "cases": [],
+      "error": null,
+      "id": "empty-document",
+      "stderr": "",
+      "stdout": ""
+    },
+    {
+      "cases": [],
+      "error": null,
+      "id": "missing-finish",
+      "stderr": "",
+      "stdout": ""
+    },
+    {
+      "cases": [],
+      "error": null,
+      "id": "wrong-case",
+      "stderr": "",
+      "stdout": ""
+    },
+    {
+      "cases": [
+        {
+          "expected": "y\n",
+          "grade": null,
+          "input": "x\n",
+          "name": "antigo",
+          "source": "fixtures/tio/legacy-basic.tio"
+        }
+      ],
+      "error": null,
+      "id": "legacy-basic",
+      "stderr": "",
+      "stdout": ""
+    },
+    {
+      "cases": [
+        {
+          "expected": "\n",
+          "grade": 40,
+          "input": "",
+          "name": "antigo",
+          "source": "fixtures/tio/legacy-grade.tio"
+        }
+      ],
+      "error": null,
+      "id": "legacy-grade",
+      "stderr": "",
+      "stdout": ""
+    },
+    {
+      "cases": [
+        {
+          "expected": "y\n",
+          "grade": null,
+          "input": "x\n",
+          "name": "antigo",
+          "source": "fixtures/tio/legacy-no-final-newline.tio"
+        }
+      ],
+      "error": null,
+      "id": "legacy-no-final-newline",
+      "stderr": "",
+      "stdout": ""
+    },
+    {
+      "cases": [
+        {
+          "expected": "b\n",
+          "grade": null,
+          "input": "a\n",
+          "name": "atual",
+          "source": "fixtures/tio/mixed-current-first.tio"
+        }
+      ],
+      "error": null,
+      "id": "mixed-current-first",
+      "stderr": "",
+      "stdout": ""
+    },
+    {
+      "cases": [
+        {
+          "expected": "b\n",
+          "grade": null,
+          "input": "a\n",
+          "name": "atual",
+          "source": "fixtures/tio/mixed-legacy-first.tio"
+        }
+      ],
+      "error": null,
+      "id": "mixed-legacy-first",
+      "stderr": "",
+      "stdout": ""
+    },
+    {
+      "cases": [],
+      "error": null,
+      "id": "finish-with-suffix",
+      "stderr": "",
+      "stdout": ""
+    },
+    {
+      "cases": [
+        {
+          "expected": "intermediário\n======== EXPECT\nfim\n",
+          "grade": null,
+          "input": "linha\n",
+          "name": "dados",
+          "source": "fixtures/tio/marker-in-data.tio"
+        }
+      ],
+      "error": null,
+      "id": "marker-in-data",
+      "stderr": "",
+      "stdout": ""
+    },
+    {
+      "cases": [
+        {
+          "expected": "",
+          "grade": 10,
+          "input": "",
+          "name": "separado",
+          "source": "fixtures/tio/grade-integer-syntax.tio"
+        },
+        {
+          "expected": "",
+          "grade": 25,
+          "input": "",
+          "name": "unicode",
+          "source": "fixtures/tio/grade-integer-syntax.tio"
+        }
+      ],
+      "error": null,
+      "id": "grade-integer-syntax",
+      "stderr": "",
+      "stdout": ""
+    },
+    {
+      "cases": [
+        {
+          "expected": "",
+          "grade": 123456789012345678901234567890,
+          "input": "",
+          "name": "grande",
+          "source": "fixtures/tio/grade-large.tio"
+        }
+      ],
+      "error": null,
+      "id": "grade-large",
+      "stderr": "",
+      "stdout": ""
+    }
+  ],
+  "schema_version": 1
+}

@@ -1,0 +1,125 @@
+{
+  "schema_version": 1,
+  "cio": [
+    {
+      "id": "basic",
+      "cases": []
+    },
+    {
+      "id": "fenced",
+      "cases": [
+        {
+          "name": "cercado",
+          "input": "a\nend\n",
+          "expected": "$a\nb\n$end\n",
+          "grade": null,
+          "source": "fixtures/cio/fenced.md"
+        }
+      ]
+    },
+    {
+      "id": "two-cases",
+      "cases": []
+    },
+    {
+      "id": "continuous",
+      "cases": []
+    },
+    {
+      "id": "comments",
+      "cases": []
+    },
+    {
+      "id": "empty",
+      "cases": []
+    },
+    {
+      "id": "headers",
+      "cases": []
+    },
+    {
+      "id": "dollar-lines",
+      "cases": []
+    },
+    {
+      "id": "unfinished",
+      "cases": []
+    },
+    {
+      "id": "crlf",
+      "cases": []
+    }
+  ],
+  "markdown": [
+    {
+      "id": "all-formats",
+      "cases": [
+        {
+          "name": "tio",
+          "input": "1\n",
+          "expected": "one\n",
+          "grade": null,
+          "source": "fixtures/markdown/all-formats.md"
+        },
+        {
+          "name": "toml",
+          "input": "3\n",
+          "expected": "three\n",
+          "grade": null,
+          "source": "fixtures/markdown/all-formats.md"
+        }
+      ]
+    },
+    {
+      "id": "toml-only",
+      "cases": [
+        {
+          "name": "",
+          "input": "x\n",
+          "expected": "y\n",
+          "grade": null,
+          "source": "fixtures/markdown/toml-only.md"
+        }
+      ]
+    },
+    {
+      "id": "tio-and-cio",
+      "cases": [
+        {
+          "name": "atual",
+          "input": "x\n",
+          "expected": "y\n",
+          "grade": null,
+          "source": "fixtures/markdown/tio-and-cio.md"
+        },
+        {
+          "name": "interativo",
+          "input": "z\nend\n",
+          "expected": "$z\nw\n$end\n",
+          "grade": null,
+          "source": "fixtures/markdown/tio-and-cio.md"
+        }
+      ]
+    },
+    {
+      "id": "invalid-toml",
+      "cases": []
+    },
+    {
+      "id": "fence-language",
+      "cases": [
+        {
+          "name": "",
+          "input": "sim\n",
+          "expected": "aceito\n",
+          "grade": null,
+          "source": "fixtures/markdown/fence-language.md"
+        }
+      ]
+    },
+    {
+      "id": "no-tests",
+      "cases": []
+    }
+  ]
+}

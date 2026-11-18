@@ -1,0 +1,26 @@
+# Python-generated files
+__pycache__/
+*.py[oc]
+build/
+.build/
+dist/
+wheels/
+*.egg-info
+check/tko
+# Virtual environments
+.venv
+.idea/
+.vscode/
+token.txt
+todo.md
+temp
+uv.lock
+.codex
+.coverage
+.python-version
+qa.md
+plan.md
+DOCUMENTATION_PLAN.md
+plans
+node-modules/
+package-lock.json

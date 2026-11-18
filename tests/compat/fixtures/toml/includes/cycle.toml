@@ -1,0 +1,5 @@
+load="../load-cycle.toml"
+[[tests]]
+label="ciclo"
+input="c"
+output="C"

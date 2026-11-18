@@ -1,0 +1,4 @@
+[[tests]]
+label=[1,"a"]
+input="x"
+output="y"

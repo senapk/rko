@@ -1,0 +1,9 @@
+[[tests]]
+label='linha'
+input='''
+a
+b
+'''
+output='''
+c
+'''

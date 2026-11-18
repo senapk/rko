@@ -1,0 +1,6 @@
+{
+  "include": ["../../tools/tio_compat.py", "../../tools/generate_decimal_digits.py", "../../tools/probe_tio_compat.py", "test_tio_harness.py", "../../tools/vpl_compat.py", "test_vpl_harness.py", "../../tools/toml_compat.py", "test_toml_harness.py"],
+  "pythonVersion": "3.12",
+  "extraPaths": ["../../reference/tko-python/.venv/lib/python3.12/site-packages"],
+  "typeCheckingMode": "strict"
+}

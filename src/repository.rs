@@ -1,0 +1,811 @@
+//! Localização e ciclo de vida mínimo de um repositório TKO.
+use std::{
+    collections::BTreeMap,
+    fs,
+    io::{self, Write},
+    path::{Path, PathBuf},
+};
+
+use chrono::{DateTime, NaiveDateTime, Utc};
+use serde::{Deserialize, Serialize, de::DeserializeOwned};
+
+use crate::{
+    file_io::read_utf8,
+    history::{HistoryEvent, HistorySource},
+};
+
+pub const CONFIG_FOLDER: &str = ".tko";
+pub const CONFIG_FILE: &str = "repository.toml";
+pub const LEGACY_CONFIG_FILE: &str = "repository.yaml";
+
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum SourceType {
+    #[default]
+    Local,
+    Git,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Source {
+    pub uri: String,
+    #[serde(default)]
+    pub writeable: bool,
+    #[serde(default)]
+    pub r#type: SourceType,
+}
+
+impl Source {
+    pub fn local(uri: impl Into<String>, writeable: bool) -> Self {
+        Self {
+            uri: uri.into(),
+            writeable,
+            r#type: SourceType::Local,
+        }
+    }
+
+    pub fn git(uri: impl Into<String>) -> Self {
+        Self {
+            uri: uri.into(),
+            writeable: false,
+            r#type: SourceType::Git,
+        }
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct RepositoryProfile {
+    #[serde(default = "default_authoring_source")]
+    pub authoring_source: String,
+    #[serde(default = "default_sources")]
+    pub sources: BTreeMap<String, Source>,
+}
+
+fn default_authoring_source() -> String {
+    "labs".to_owned()
+}
+
+fn default_sources() -> BTreeMap<String, Source> {
+    BTreeMap::from([("labs".to_owned(), Source::local("README.md", true))])
+}
+
+impl Default for RepositoryProfile {
+    fn default() -> Self {
+        Self {
+            authoring_source: default_authoring_source(),
+            sources: default_sources(),
+        }
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct RepositoryConfig {
+    #[serde(default = "default_version")]
+    pub version: String,
+    #[serde(default)]
+    pub profile: RepositoryProfile,
+}
+
+fn default_version() -> String {
+    "0.3".to_owned()
+}
+
+impl Default for RepositoryConfig {
+    fn default() -> Self {
+        Self {
+            version: default_version(),
+            profile: RepositoryProfile::default(),
+        }
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct RepositoryPaths {
+    pub root_dir: PathBuf,
+}
+
+impl RepositoryPaths {
+    pub fn new(root_dir: PathBuf) -> Self {
+        Self { root_dir }
+    }
+    pub fn config_folder(&self) -> PathBuf {
+        self.root_dir.join(CONFIG_FOLDER)
+    }
+    pub fn config_file(&self) -> PathBuf {
+        self.config_folder().join(CONFIG_FILE)
+    }
+    pub fn legacy_config_file(&self) -> PathBuf {
+        self.config_folder().join(LEGACY_CONFIG_FILE)
+    }
+    pub fn track_folder(&self) -> PathBuf {
+        self.config_folder().join("track")
+    }
+    pub fn audit_folder(&self) -> PathBuf {
+        self.config_folder().join("audit")
+    }
+    pub fn history_folder(&self) -> PathBuf {
+        self.config_folder().join("history")
+    }
+    pub fn log_folder(&self) -> PathBuf {
+        self.config_folder().join("log")
+    }
+
+    pub fn task_history_folder(&self, kind: &str, label: &str) -> Option<PathBuf> {
+        let (source, task) = label.split_once('@')?;
+        Some(self.config_folder().join(kind).join(source).join(task))
+    }
+
+    pub fn find_parent(start: &Path) -> Option<PathBuf> {
+        let mut current = start.canonicalize().ok()?;
+        if current.is_file() {
+            current.pop();
+        }
+        loop {
+            let paths = Self::new(current.clone());
+            if paths.config_file().is_file() || paths.legacy_config_file().is_file() {
+                return Some(current);
+            }
+            if !current.pop() {
+                return None;
+            }
+        }
+    }
+
+    pub fn find_nested(folder: &Path) -> io::Result<Vec<PathBuf>> {
+        let mut result = Vec::new();
+        visit_repositories(folder, &mut result)?;
+        result.sort();
+        Ok(result)
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Repository {
+    pub paths: RepositoryPaths,
+}
+
+impl Repository {
+    pub fn open(start: &Path) -> Option<Self> {
+        RepositoryPaths::find_parent(start).map(|root| Self {
+            paths: RepositoryPaths::new(root),
+        })
+    }
+
+    pub fn init(root: &Path) -> io::Result<Self> {
+        let root = root.canonicalize().unwrap_or_else(|_| root.to_owned());
+        let paths = RepositoryPaths::new(root);
+        fs::create_dir_all(paths.config_folder())?;
+        if !paths.config_file().exists() {
+            Self::save_config_at(&paths.config_file(), &RepositoryConfig::default())?;
+        }
+        Ok(Self { paths })
+    }
+
+    pub fn load_config(&self) -> io::Result<RepositoryConfig> {
+        Self::load_config_at(&self.paths.config_file())
+    }
+
+    pub fn save_config(&self, config: &RepositoryConfig) -> io::Result<()> {
+        Self::save_config_at(&self.paths.config_file(), config)
+    }
+
+    pub fn load_config_at(path: &Path) -> io::Result<RepositoryConfig> {
+        let text = read_utf8(path)?;
+        toml::from_str(&text).map_err(|error| io::Error::new(io::ErrorKind::InvalidData, error))
+    }
+
+    fn save_config_at(path: &Path, config: &RepositoryConfig) -> io::Result<()> {
+        let text = toml::to_string_pretty(config)
+            .map_err(|error| io::Error::new(io::ErrorKind::InvalidData, error))?;
+        let temporary = path.with_extension("toml.tmp");
+        fs::write(&temporary, text.as_bytes())?;
+        fs::rename(temporary, path)
+    }
+
+    pub fn set_source(&self, label: impl Into<String>, source: Source) -> io::Result<()> {
+        let label = label.into();
+        let mut config = self.load_config()?;
+        if label == config.profile.authoring_source && !source.writeable {
+            return Err(io::Error::new(
+                io::ErrorKind::InvalidInput,
+                "authoring source must be writeable",
+            ));
+        }
+        config.profile.sources.insert(label, source);
+        self.save_config(&config)
+    }
+
+    pub fn remove_source(&self, label: &str) -> io::Result<bool> {
+        let mut config = self.load_config()?;
+        if label == config.profile.authoring_source {
+            return Err(io::Error::new(
+                io::ErrorKind::InvalidInput,
+                "cannot remove authoring source",
+            ));
+        }
+        let removed = config.profile.sources.remove(label).is_some();
+        if removed {
+            self.save_config(&config)?;
+        }
+        Ok(removed)
+    }
+
+    pub fn set_authoring_source(&self, label: &str) -> io::Result<()> {
+        let mut config = self.load_config()?;
+        let source = config
+            .profile
+            .sources
+            .get(label)
+            .ok_or_else(|| io::Error::new(io::ErrorKind::NotFound, "source not found"))?;
+        if !source.writeable || source.r#type != SourceType::Local {
+            return Err(io::Error::new(
+                io::ErrorKind::InvalidInput,
+                "authoring source must be a writeable local source",
+            ));
+        }
+        config.profile.authoring_source = label.to_owned();
+        self.save_config(&config)
+    }
+
+    pub fn save_history<T: Serialize>(&self, reference: &str, value: &T) -> io::Result<PathBuf> {
+        let (source, task) = reference.split_once('@').ok_or_else(|| {
+            io::Error::new(
+                io::ErrorKind::InvalidInput,
+                "task reference must be source@task",
+            )
+        })?;
+        if source.is_empty() || task.is_empty() {
+            return Err(io::Error::new(
+                io::ErrorKind::InvalidInput,
+                "invalid task reference",
+            ));
+        }
+        let relative = Path::new(task);
+        if relative.is_absolute()
+            || relative
+                .components()
+                .any(|component| component == std::path::Component::ParentDir)
+        {
+            return Err(io::Error::new(
+                io::ErrorKind::InvalidInput,
+                "invalid task path",
+            ));
+        }
+        let folder = self.paths.history_folder().join(source).join(relative);
+        fs::create_dir_all(&folder)?;
+        let target = folder.join("run.json");
+        let temporary = target.with_extension("json.tmp");
+        let text = serde_json::to_vec_pretty(value)
+            .map_err(|error| io::Error::new(io::ErrorKind::InvalidData, error))?;
+        fs::write(&temporary, text)?;
+        fs::rename(&temporary, &target)?;
+        Ok(target)
+    }
+
+    pub fn history_paths(&self, reference: &str) -> io::Result<(PathBuf, PathBuf)> {
+        let (source, task) = reference.split_once('@').ok_or_else(|| {
+            io::Error::new(
+                io::ErrorKind::InvalidInput,
+                "task reference must be source@task",
+            )
+        })?;
+        if source.is_empty() || task.is_empty() {
+            return Err(io::Error::new(
+                io::ErrorKind::InvalidInput,
+                "invalid task reference",
+            ));
+        }
+        let relative = Path::new(task);
+        if relative.is_absolute()
+            || relative
+                .components()
+                .any(|component| component == std::path::Component::ParentDir)
+        {
+            return Err(io::Error::new(
+                io::ErrorKind::InvalidInput,
+                "invalid task path",
+            ));
+        }
+        let folder = self.paths.history_folder().join(source).join(relative);
+        Ok((folder.join("run.json"), folder.join("events.jsonl")))
+    }
+
+    pub fn history_events_folder(&self, reference: &str) -> io::Result<PathBuf> {
+        let (_, legacy_events) = self.history_paths(reference)?;
+        Ok(legacy_events.with_file_name("events"))
+    }
+
+    pub fn has_history_events(&self, reference: &str) -> io::Result<bool> {
+        let (_, legacy_events) = self.history_paths(reference)?;
+        if legacy_events.is_file() {
+            return Ok(true);
+        }
+        let folder = self.history_events_folder(reference)?;
+        Ok(folder.is_dir()
+            && fs::read_dir(folder)?.filter_map(Result::ok).any(|entry| {
+                entry
+                    .path()
+                    .extension()
+                    .is_some_and(|extension| extension == "jsonl")
+            }))
+    }
+
+    pub fn track_history_path(&self, reference: &str) -> io::Result<PathBuf> {
+        let (source, task) = reference.split_once('@').ok_or_else(|| {
+            io::Error::new(
+                io::ErrorKind::InvalidInput,
+                "task reference must be source@task",
+            )
+        })?;
+        let relative = Path::new(task);
+        if source.is_empty()
+            || task.is_empty()
+            || relative.is_absolute()
+            || relative
+                .components()
+                .any(|component| component == std::path::Component::ParentDir)
+        {
+            return Err(io::Error::new(
+                io::ErrorKind::InvalidInput,
+                "invalid task path",
+            ));
+        }
+        Ok(self
+            .paths
+            .track_folder()
+            .join(source)
+            .join(relative)
+            .join("track.jsonl"))
+    }
+
+    pub fn legacy_history_csv_path(&self) -> PathBuf {
+        self.paths.config_folder().join("history.csv")
+    }
+
+    pub fn legacy_log_folder(&self) -> PathBuf {
+        self.paths.log_folder()
+    }
+
+    pub fn append_history<T: Serialize>(&self, reference: &str, value: &T) -> io::Result<PathBuf> {
+        let (source, task) = reference.split_once('@').ok_or_else(|| {
+            io::Error::new(
+                io::ErrorKind::InvalidInput,
+                "task reference must be source@task",
+            )
+        })?;
+        if source.is_empty() || task.is_empty() {
+            return Err(io::Error::new(
+                io::ErrorKind::InvalidInput,
+                "invalid task reference",
+            ));
+        }
+        let relative = Path::new(task);
+        if relative.is_absolute()
+            || relative
+                .components()
+                .any(|component| component == std::path::Component::ParentDir)
+        {
+            return Err(io::Error::new(
+                io::ErrorKind::InvalidInput,
+                "invalid task path",
+            ));
+        }
+        let folder = self.paths.history_folder().join(source).join(relative);
+        let event: serde_json::Value = serde_json::to_value(value)
+            .map_err(|error| io::Error::new(io::ErrorKind::InvalidData, error))?;
+        let timestamp = event
+            .get("timestamp")
+            .and_then(serde_json::Value::as_str)
+            .and_then(|value| DateTime::parse_from_rfc3339(value).ok())
+            .map(|value| value.with_timezone(&Utc))
+            .unwrap_or_else(Utc::now);
+        let events_folder = folder.join("events");
+        fs::create_dir_all(&events_folder)?;
+        let target = events_folder.join(format!("{}.jsonl", timestamp.format("%Y-%m-%d-%H")));
+        let mut line = serde_json::to_vec(&event)
+            .map_err(|error| io::Error::new(io::ErrorKind::InvalidData, error))?;
+        line.push(b'\n');
+        fs::OpenOptions::new()
+            .create(true)
+            .append(true)
+            .open(&target)?
+            .write_all(&line)?;
+        Ok(target)
+    }
+
+    pub fn load_history<T: DeserializeOwned>(&self, reference: &str) -> io::Result<Vec<T>> {
+        let (source, task) = reference.split_once('@').ok_or_else(|| {
+            io::Error::new(
+                io::ErrorKind::InvalidInput,
+                "task reference must be source@task",
+            )
+        })?;
+        if source.is_empty() || task.is_empty() {
+            return Err(io::Error::new(
+                io::ErrorKind::InvalidInput,
+                "invalid task reference",
+            ));
+        }
+        let relative = Path::new(task);
+        if relative.is_absolute()
+            || relative
+                .components()
+                .any(|component| component == std::path::Component::ParentDir)
+        {
+            return Err(io::Error::new(
+                io::ErrorKind::InvalidInput,
+                "invalid task path",
+            ));
+        }
+        let folder = self.paths.history_folder().join(source).join(relative);
+        let legacy_events = folder.join("events.jsonl");
+        let events_folder = folder.join("events");
+        let mut event_files = Vec::new();
+        if legacy_events.is_file() {
+            event_files.push(legacy_events);
+        }
+        if events_folder.is_dir() {
+            event_files.extend(
+                fs::read_dir(&events_folder)?
+                    .filter_map(Result::ok)
+                    .map(|entry| entry.path())
+                    .filter(|path| {
+                        path.extension()
+                            .is_some_and(|extension| extension == "jsonl")
+                    }),
+            );
+        }
+        event_files.sort();
+        if !event_files.is_empty() {
+            let mut records = Vec::new();
+            for events in event_files {
+                records.extend(
+                    read_utf8(&events)?
+                        .lines()
+                        .enumerate()
+                        .filter(|(_, line)| !line.trim().is_empty())
+                        .map(|(index, line)| {
+                            serde_json::from_str(line).map_err(|error| {
+                                io::Error::new(
+                                    io::ErrorKind::InvalidData,
+                                    format!(
+                                        "{}:{}: invalid history event: {error}",
+                                        events.display(),
+                                        index + 1
+                                    ),
+                                )
+                            })
+                        })
+                        .collect::<io::Result<Vec<T>>>()?,
+                );
+            }
+            return Ok(records);
+        }
+        let legacy = folder.join("run.json");
+        if legacy.is_file() {
+            let text = read_utf8(&legacy)?;
+            let value = serde_json::from_str(&text)
+                .map_err(|error| io::Error::new(io::ErrorKind::InvalidData, error))?;
+            return Ok(vec![value]);
+        }
+        Ok(Vec::new())
+    }
+
+    pub fn load_history_events(&self, reference: &str) -> io::Result<Vec<HistoryEvent>> {
+        let events: Vec<HistoryEvent> = self.load_history(reference)?;
+        for (index, event) in events.iter().enumerate() {
+            event.validate(reference).map_err(|message| {
+                io::Error::new(
+                    io::ErrorKind::InvalidData,
+                    format!("history event {}:{}: {message}", reference, index + 1),
+                )
+            })?;
+        }
+        Ok(events)
+    }
+
+    pub fn migrate_history<T>(&self, reference: &str) -> io::Result<Option<PathBuf>>
+    where
+        T: DeserializeOwned + Serialize,
+    {
+        let (source, task) = reference.split_once('@').ok_or_else(|| {
+            io::Error::new(
+                io::ErrorKind::InvalidInput,
+                "task reference must be source@task",
+            )
+        })?;
+        if source.is_empty() || task.is_empty() {
+            return Err(io::Error::new(
+                io::ErrorKind::InvalidInput,
+                "invalid task reference",
+            ));
+        }
+        let relative = Path::new(task);
+        if relative.is_absolute()
+            || relative
+                .components()
+                .any(|component| component == std::path::Component::ParentDir)
+        {
+            return Err(io::Error::new(
+                io::ErrorKind::InvalidInput,
+                "invalid task path",
+            ));
+        }
+        let folder = self.paths.history_folder().join(source).join(relative);
+        if self.has_history_events(reference)? {
+            return Ok(None);
+        }
+        let legacy = folder.join("run.json");
+        if !legacy.is_file() {
+            return Ok(None);
+        }
+        let value: T = serde_json::from_str(&read_utf8(&legacy)?)
+            .map_err(|error| io::Error::new(io::ErrorKind::InvalidData, error))?;
+        self.append_history(reference, &value).map(Some)
+    }
+
+    pub fn migrate_track_history(&self, reference: &str) -> io::Result<Option<PathBuf>> {
+        let events = self.history_events_folder(reference)?;
+        let (source, task) = reference.split_once('@').expect("validated reference");
+        let track = self
+            .paths
+            .track_folder()
+            .join(source)
+            .join(Path::new(task))
+            .join("track.jsonl");
+        if self.has_history_events(reference)? || !track.is_file() {
+            return Ok(None);
+        }
+        for (number, line) in read_utf8(&track)?.lines().enumerate() {
+            if line.trim().is_empty() {
+                continue;
+            }
+            let value: serde_json::Value = serde_json::from_str(line).map_err(|error| {
+                io::Error::new(
+                    io::ErrorKind::InvalidData,
+                    format!(
+                        "{}:{}: invalid track JSONL: {error}",
+                        track.display(),
+                        number + 1
+                    ),
+                )
+            })?;
+            let timestamp = value
+                .get("timestamp")
+                .and_then(serde_json::Value::as_str)
+                .ok_or_else(|| {
+                    io::Error::new(io::ErrorKind::InvalidData, "track event has no timestamp")
+                })?;
+            let parsed = NaiveDateTime::parse_from_str(timestamp, "%Y-%m-%d_%H-%M-%S")
+                .map_err(|error| io::Error::new(io::ErrorKind::InvalidData, error))?;
+            let normalized = DateTime::<Utc>::from_naive_utc_and_offset(parsed, Utc)
+                .to_rfc3339_opts(chrono::SecondsFormat::Millis, true);
+            let event = serde_json::json!({
+                "schema_version": 1,
+                "timestamp": normalized,
+                "type": "track",
+                "reference": reference,
+                "result": value.get("result").cloned().unwrap_or(serde_json::Value::Null),
+                "files": value.get("files").cloned().unwrap_or_else(|| serde_json::json!([])),
+                "legacy_timestamp": timestamp,
+            });
+            self.append_history(reference, &event)?;
+        }
+        Ok(Some(events))
+    }
+
+    pub fn migrate_legacy_history_csv(&self) -> io::Result<usize> {
+        let path = self.legacy_history_csv_path();
+        if !path.is_file() {
+            return Ok(0);
+        }
+        let mut pending = Vec::new();
+        for (number, line) in read_utf8(&path)?.lines().enumerate() {
+            if line.trim().is_empty() {
+                continue;
+            }
+            let row = parse_csv_row(line).map_err(|message| {
+                io::Error::new(
+                    io::ErrorKind::InvalidData,
+                    format!(
+                        "{}:{}: invalid history.csv row: {message}",
+                        path.display(),
+                        number + 1
+                    ),
+                )
+            })?;
+            if row.len() >= 4 && row[2].eq_ignore_ascii_case("action") {
+                continue;
+            }
+            if row.len() < 5 {
+                return Err(io::Error::new(
+                    io::ErrorKind::InvalidData,
+                    format!(
+                        "{}:{}: history.csv requires at least five columns",
+                        path.display(),
+                        number + 1
+                    ),
+                ));
+            }
+            let timestamp = parse_legacy_timestamp(&row[1]).map_err(|message| {
+                io::Error::new(
+                    io::ErrorKind::InvalidData,
+                    format!(
+                        "{}:{}: invalid history.csv timestamp: {message}",
+                        path.display(),
+                        number + 1
+                    ),
+                )
+            })?;
+            let reference = row[3].clone();
+            self.history_paths(&reference)?;
+            let columns: serde_json::Map<String, serde_json::Value> = row
+                .iter()
+                .enumerate()
+                .map(|(index, value)| {
+                    (
+                        format!("column_{index}"),
+                        serde_json::Value::String(value.clone()),
+                    )
+                })
+                .collect();
+            pending.push((
+                reference.clone(),
+                serde_json::json!({
+                    "schema_version": 1, "timestamp": timestamp, "type": "legacy_history",
+                    "reference": reference, "columns": columns,
+                }),
+            ));
+        }
+        let mut migrated = 0;
+        for (reference, event) in pending {
+            if !self.has_history_events(&reference)? {
+                self.append_history(&reference, &event)?;
+                migrated += 1;
+            }
+        }
+        Ok(migrated)
+    }
+
+    pub fn migrate_legacy_logs(&self) -> io::Result<usize> {
+        let folder = self.legacy_log_folder();
+        if !folder.is_dir() {
+            return Ok(0);
+        }
+        let mut files: Vec<PathBuf> = fs::read_dir(&folder)?
+            .filter_map(Result::ok)
+            .map(|entry| entry.path())
+            .filter(|path| path.extension().is_some_and(|extension| extension == "log"))
+            .collect();
+        files.sort();
+        let mut pending = Vec::new();
+        for path in files {
+            for (number, line) in read_utf8(&path)?.lines().enumerate() {
+                if line.trim().is_empty() {
+                    continue;
+                }
+                let parts: Vec<&str> = line.split(", ").collect();
+                if parts.len() < 2 {
+                    return Err(io::Error::new(
+                        io::ErrorKind::InvalidData,
+                        format!(
+                            "{}:{}: invalid legacy log entry",
+                            path.display(),
+                            number + 1
+                        ),
+                    ));
+                }
+                let timestamp = parse_legacy_timestamp(parts[0]).map_err(|message| {
+                    io::Error::new(
+                        io::ErrorKind::InvalidData,
+                        format!(
+                            "{}:{}: invalid legacy log timestamp: {message}",
+                            path.display(),
+                            number + 1
+                        ),
+                    )
+                })?;
+                let mut fields = serde_json::Map::new();
+                let mut reference = None;
+                for part in &parts[2..] {
+                    if let Some((key, value)) = part.split_once(':') {
+                        let key = key.trim().to_owned();
+                        let value = value.trim().to_owned();
+                        if key == "k" {
+                            reference = Some(value.clone());
+                        }
+                        fields.insert(key, serde_json::Value::String(value));
+                    }
+                }
+                let reference = reference.ok_or_else(|| {
+                    io::Error::new(
+                        io::ErrorKind::InvalidData,
+                        format!(
+                            "{}:{}: legacy log entry has no task key",
+                            path.display(),
+                            number + 1
+                        ),
+                    )
+                })?;
+                self.history_paths(&reference)?;
+                pending.push((
+                    reference.clone(),
+                    serde_json::json!({
+                        "schema_version": 1, "timestamp": timestamp, "type": "legacy_log",
+                        "reference": reference, "log_type": parts[1], "fields": fields, "raw": line,
+                    }),
+                ));
+            }
+        }
+        let mut migrated = 0;
+        for (reference, event) in pending {
+            if !self.has_history_events(&reference)? {
+                self.append_history(&reference, &event)?;
+                migrated += 1;
+            }
+        }
+        Ok(migrated)
+    }
+}
+
+fn parse_legacy_timestamp(value: &str) -> Result<String, io::Error> {
+    let parsed = NaiveDateTime::parse_from_str(value.trim(), "%Y-%m-%d %H:%M:%S")
+        .map_err(|error| io::Error::new(io::ErrorKind::InvalidData, error))?;
+    Ok(DateTime::<Utc>::from_naive_utc_and_offset(parsed, Utc)
+        .to_rfc3339_opts(chrono::SecondsFormat::Millis, true))
+}
+
+fn parse_csv_row(line: &str) -> Result<Vec<String>, String> {
+    let mut row = Vec::new();
+    let mut field = String::new();
+    let mut quoted = false;
+    let mut chars = line.trim_end_matches('\r').chars().peekable();
+    while let Some(character) = chars.next() {
+        match (character, quoted) {
+            ('"', true) if chars.peek() == Some(&'"') => {
+                field.push('"');
+                chars.next();
+            }
+            ('"', _) => quoted = !quoted,
+            (',', false) => row.push(std::mem::take(&mut field)),
+            (character, _) => field.push(character),
+        }
+    }
+    if quoted {
+        return Err("unterminated quoted field".to_owned());
+    }
+    row.push(field);
+    Ok(row)
+}
+
+impl HistorySource for Repository {
+    fn read_events(&self, reference: &str) -> io::Result<Vec<HistoryEvent>> {
+        self.load_history_events(reference)
+    }
+}
+
+fn visit_repositories(folder: &Path, result: &mut Vec<PathBuf>) -> io::Result<()> {
+    let entries = match fs::read_dir(folder) {
+        Ok(entries) => entries,
+        Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok(()),
+        Err(error) => return Err(error),
+    };
+    for entry in entries {
+        let path = entry?.path();
+        if path
+            .file_name()
+            .is_some_and(|name| name == ".git" || name == ".tko")
+        {
+            continue;
+        }
+        if path.is_dir() {
+            let config = path.join(CONFIG_FOLDER).join(CONFIG_FILE);
+            let legacy = path.join(CONFIG_FOLDER).join(LEGACY_CONFIG_FILE);
+            if config.is_file() || legacy.is_file() {
+                result.push(path.clone());
+            }
+            visit_repositories(&path, result)?;
+        }
+    }
+    Ok(())
+}

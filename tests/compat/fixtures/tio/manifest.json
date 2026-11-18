@@ -1,0 +1,157 @@
+[
+  {
+    "id": "basic",
+    "file": "basic.tio",
+    "description": "Caso atual com entrada e saída multilinha."
+  },
+  {
+    "id": "empty",
+    "file": "empty.tio",
+    "description": "Entrada e saída vazias."
+  },
+  {
+    "id": "blank-lines",
+    "file": "blank-lines.tio",
+    "description": "Entrada e saída contendo uma quebra de linha."
+  },
+  {
+    "id": "spaces",
+    "file": "spaces.tio",
+    "description": "Preservação de espaços e tabs nos dados e no rótulo."
+  },
+  {
+    "id": "unicode",
+    "file": "unicode.tio",
+    "description": "Unicode e acento decomposto preservados pelo parser puro."
+  },
+  {
+    "id": "grade-valid",
+    "file": "grade-valid.tio",
+    "description": "Percentual inteiro final."
+  },
+  {
+    "id": "grade-signed",
+    "file": "grade-signed.tio",
+    "description": "Percentuais negativos, com sinal positivo e acima de 100."
+  },
+  {
+    "id": "grade-only",
+    "file": "grade-only.tio",
+    "description": "Percentual sem nome."
+  },
+  {
+    "id": "grade-invalid",
+    "file": "grade-invalid.tio",
+    "description": "Percentual textual, decimal ou sem número permanece rótulo."
+  },
+  {
+    "id": "grade-trailing-space",
+    "file": "grade-trailing-space.tio",
+    "description": "Espaço após percentual altera reconhecimento."
+  },
+  {
+    "id": "grade-double-space",
+    "file": "grade-double-space.tio",
+    "description": "Espaço adicional antes do percentual."
+  },
+  {
+    "id": "grade-tab",
+    "file": "grade-tab.tio",
+    "description": "Tab não é o separador usado no percentual."
+  },
+  {
+    "id": "no-final-newline",
+    "file": "no-final-newline.tio",
+    "description": "FINISH no fim do texto sem newline."
+  },
+  {
+    "id": "crlf-direct",
+    "file": "crlf-direct.tio",
+    "description": "Texto CRLF entregue diretamente ao parser, sem Decoder."
+  },
+  {
+    "id": "indented-markers",
+    "file": "indented-markers.tio",
+    "description": "Marcadores com espaços iniciais e comprimentos variáveis."
+  },
+  {
+    "id": "tab-indented-markers",
+    "file": "tab-indented-markers.tio",
+    "description": "Tab inicial não é espaço aceito no marcador atual."
+  },
+  {
+    "id": "multiple",
+    "file": "multiple.tio",
+    "description": "Ordem e casos repetidos preservados no parser."
+  },
+  {
+    "id": "markdown",
+    "file": "markdown.tio",
+    "description": "Casos dentro e fora de cercas são encontrados."
+  },
+  {
+    "id": "no-markers",
+    "file": "no-markers.tio",
+    "description": "Texto comum não produz casos."
+  },
+  {
+    "id": "empty-document",
+    "file": "empty-document.tio",
+    "description": "Documento vazio."
+  },
+  {
+    "id": "missing-finish",
+    "file": "missing-finish.tio",
+    "description": "Bloco atual incompleto."
+  },
+  {
+    "id": "wrong-case",
+    "file": "wrong-case.tio",
+    "description": "Palavras de controle minúsculas."
+  },
+  {
+    "id": "legacy-basic",
+    "file": "legacy-basic.tio",
+    "description": "Formato legado sem palavras de controle."
+  },
+  {
+    "id": "legacy-grade",
+    "file": "legacy-grade.tio",
+    "description": "Percentual no formato legado."
+  },
+  {
+    "id": "legacy-no-final-newline",
+    "file": "legacy-no-final-newline.tio",
+    "description": "Marcador final legado sem newline."
+  },
+  {
+    "id": "mixed-current-first",
+    "file": "mixed-current-first.tio",
+    "description": "Legado após atual: investigar fallback global."
+  },
+  {
+    "id": "mixed-legacy-first",
+    "file": "mixed-legacy-first.tio",
+    "description": "Legado antes de atual: investigar fallback global."
+  },
+  {
+    "id": "finish-with-suffix",
+    "file": "finish-with-suffix.tio",
+    "description": "Texto após FINISH impede fechamento atual."
+  },
+  {
+    "id": "marker-in-data",
+    "file": "marker-in-data.tio",
+    "description": "Marcadores de saída e fechamento dentro dos dados."
+  },
+  {
+    "id": "grade-integer-syntax",
+    "file": "grade-integer-syntax.tio",
+    "description": "Sintaxe int do Python: underscore e dígitos Unicode."
+  },
+  {
+    "id": "grade-large",
+    "file": "grade-large.tio",
+    "description": "Inteiro além de 64 bits, sem limite imposto pelo parser."
+  }
+]

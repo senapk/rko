@@ -1,0 +1,6 @@
+case=a
+input=x
+output=1
+case=b
+input=x
+output=2

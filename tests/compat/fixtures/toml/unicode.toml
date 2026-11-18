@@ -1,0 +1,4 @@
+[[tests]]
+label="ação"
+input="café"
+output="café"

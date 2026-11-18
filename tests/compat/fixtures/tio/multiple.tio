@@ -1,0 +1,10 @@
+>>>>>>>> INSERT primeiro
+x
+======== EXPECT
+1
+<<<<<<<< FINISH
+>>>>>>>> INSERT segundo
+x
+======== EXPECT
+2
+<<<<<<<< FINISH

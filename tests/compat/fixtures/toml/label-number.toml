@@ -1,0 +1,4 @@
+[[tests]]
+label=7
+input="x"
+output="y"

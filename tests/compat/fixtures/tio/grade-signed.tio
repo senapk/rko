@@ -1,0 +1,9 @@
+>>>>>>>> INSERT neg -5%
+======== EXPECT
+<<<<<<<< FINISH
+>>>>>>>> INSERT pos +25%
+======== EXPECT
+<<<<<<<< FINISH
+>>>>>>>> INSERT alto 150%
+======== EXPECT
+<<<<<<<< FINISH

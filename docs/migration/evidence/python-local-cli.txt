@@ -1,0 +1,33 @@
+                                                                                
+ Usage: tko [OPTIONS] COMMAND [ARGS]...                                         
+                                                                                
+ tko 12.6.0                                                                     
+                                                                                
+╭─ Options ────────────────────────────────────────────────────────────────────╮
+│ --settings     -S      PATH     Global Settings config directory             │
+│ --changedir    -C      PATH     Working directory [default: .]               │
+│ --width        -w      INTEGER  Terminal width                               │
+│ --ui-language  -L      [pt|en]  Interface language                           │
+│ --version      -v               Show version and exit                        │
+│ --mono         -m               Disable colors                               │
+│ --debug        -D               Enable debug mode                            │
+│ --update       -U               Force update in URL sources                  │
+│ --offline      -O               Offline - Disable update attempts            │
+│ --help         -h               Show this message and exit.                  │
+╰──────────────────────────────────────────────────────────────────────────────╯
+╭─ Commands ───────────────────────────────────────────────────────────────────╮
+│ run        Runs a task in raw terminal                                       │
+│ open       Open repository in interactive mode                               │
+│ review     Browse student TKO repositories in a folder                       │
+│ update     Update a script-managed TKO installation                          │
+│ uninstall  Remove a script-managed TKO installation                          │
+│ task       Manage individual tasks                                           │
+│ repo       Manage the current TKO repository                                 │
+│ config     Manage global preferences                                         │
+│ collect    Collect evaluation data                                           │
+│ build      Build task and index artifacts                                    │
+│ tests      List and convert test cases                                       │
+│ tool       Utility tools for one-off operations                              │
+│ git        Simplified Git commands                                           │
+╰──────────────────────────────────────────────────────────────────────────────╯
+

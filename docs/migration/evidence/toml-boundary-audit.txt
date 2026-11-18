@@ -1,0 +1,25 @@
+AUDITORIA ANTERIOR À CORREÇÃO: os dois casos abaixo passaram a integrar o corpus e estão equivalentes na validação final de 48 cenários.
+
+integer-beyond-i64
+Python inputs: ['123456789012345678901234567890\n']
+Rust report: {
+  "cases": [],
+  "error": null,
+  "stderr": "",
+  "stdout": ""
+}
+datetime-in-array
+Python inputs: ['[datetime.date(1979, 5, 27)]\n']
+Rust report: {
+  "cases": [
+    {
+      "expected": "x\n",
+      "input": "[1979-05-27]\n",
+      "name": "",
+      "toml": "[[tests]]\ninput = '''\n[1979-05-27]\n'''\noutput = '''\nx\n'''\n"
+    }
+  ],
+  "error": null,
+  "stderr": "",
+  "stdout": ""
+}

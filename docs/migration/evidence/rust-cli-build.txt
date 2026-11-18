@@ -1,0 +1,2 @@
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.03s
+     Running `target/debug/tko compat-tio tests/compat/fixtures/tio/manifest.json`

@@ -1,0 +1,9 @@
+>>>>>>>> INSERT nome abc%
+======== EXPECT
+<<<<<<<< FINISH
+>>>>>>>> INSERT nome 2.5%
+======== EXPECT
+<<<<<<<< FINISH
+>>>>>>>> INSERT nome %
+======== EXPECT
+<<<<<<<< FINISH

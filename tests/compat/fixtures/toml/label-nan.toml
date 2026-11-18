@@ -1,0 +1,4 @@
+[[tests]]
+label=nan
+input='x'
+output='y'

@@ -1,0 +1,75 @@
+{
+  "markdown": [
+    {
+      "cases": [
+        {
+          "expected": "one\n",
+          "grade": null,
+          "input": "1\n",
+          "name": "tio",
+          "source": "fixtures/markdown/all-formats.md"
+        },
+        {
+          "expected": "three\n",
+          "grade": null,
+          "input": "3\n",
+          "name": "toml",
+          "source": "fixtures/markdown/all-formats.md"
+        }
+      ],
+      "id": "all-formats"
+    },
+    {
+      "cases": [
+        {
+          "expected": "y\n",
+          "grade": null,
+          "input": "x\n",
+          "name": "",
+          "source": "fixtures/markdown/toml-only.md"
+        }
+      ],
+      "id": "toml-only"
+    },
+    {
+      "cases": [
+        {
+          "expected": "y\n",
+          "grade": null,
+          "input": "x\n",
+          "name": "atual",
+          "source": "fixtures/markdown/tio-and-cio.md"
+        },
+        {
+          "expected": "$z\nw\n$end\n",
+          "grade": null,
+          "input": "z\nend\n",
+          "name": "interativo",
+          "source": "fixtures/markdown/tio-and-cio.md"
+        }
+      ],
+      "id": "tio-and-cio"
+    },
+    {
+      "cases": [],
+      "id": "invalid-toml"
+    },
+    {
+      "cases": [
+        {
+          "expected": "aceito\n",
+          "grade": null,
+          "input": "sim\n",
+          "name": "",
+          "source": "fixtures/markdown/fence-language.md"
+        }
+      ],
+      "id": "fence-language"
+    },
+    {
+      "cases": [],
+      "id": "no-tests"
+    }
+  ],
+  "schema_version": 1
+}

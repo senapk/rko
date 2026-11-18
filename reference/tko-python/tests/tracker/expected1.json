@@ -1,0 +1,29 @@
+{
+    "patches": [
+        {
+            "label": "primeira",
+            "content": "@@ -1,5 +1,5 @@\n-H\n+h\n oje \n@@ -23,8 +23,8 @@\n r a \n-D\n+d\n eus\n",
+            "lines": "1"
+        },
+        {
+            "label": "segunda",
+            "content": "@@ -27,31 +27,4 @@\n Deus\n-%0Aem nos habita seu espirito\n",
+            "lines": "1"
+        },
+        {
+            "label": "terceira",
+            "content": "@@ -1,8 +1,9 @@\n+H\n oje eh t\n",
+            "lines": "2"
+        },
+        {
+            "label": "quarta",
+            "content": "@@ -27,26 +27,8 @@\n eus%0A\n-uma linha no meio%0A\n em n\n",
+            "lines": "2"
+        },
+        {
+            "label": "quinta",
+            "content": "oje eh tempo de louvar a Deus\numa linha no meio\nem nos habita seu espirito",
+            "lines": "3"
+        }
+    ]
+}

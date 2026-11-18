@@ -1,0 +1,69 @@
+   Compiling tko v0.1.0 (/home/tiger/Documents/ChatGPT/tko-rust-notebook)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.14s
+     Running unittests src/lib.rs (target/debug/deps/tko-07c0ed41b0acab74)
+
+running 1 test
+test parser::integer::tests::integer_grammar_and_reference_limit ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running unittests src/bin/tko.rs (target/debug/deps/tko-e95cb9dd715ab698)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/cio_markdown_compat.rs (target/debug/deps/cio_markdown_compat-3368df0a8a00940c)
+
+running 3 tests
+test cio_uses_only_fenced_blocks ... ok
+test cio_corpus_matches_python_oracle ... ok
+test markdown_loader_matches_python_oracle ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/file_io.rs (target/debug/deps/file_io-03b2fbcffcce6d36)
+
+running 2 tests
+test utf8_reader_preserves_newlines_and_unicode_form ... ok
+test utf8_reader_rejects_latin1_bytes ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/tio_compat.rs (target/debug/deps/tio_compat-0f7a2c439e7f5790)
+
+running 5 tests
+test help_is_available ... ok
+test missing_file_and_invalid_arguments_fail_without_json ... ok
+test single_file_uses_explicit_source_and_preserves_large_integer ... ok
+test corpus_rejects_escaping_path_and_duplicate_ids ... ok
+test all_31_scenarios_match_python_oracle ... ok
+
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+
+     Running tests/toml_compat.rs (target/debug/deps/toml_compat-d2e621ffe414c359)
+
+running 5 tests
+test export_keeps_reference_empty_string_behavior ... ok
+test invalid_document_does_not_call_reader ... ok
+test includes_are_processed_first_and_cycles_stop_with_injected_reader ... ok
+test warnings_survive_later_invalid_case_without_partial_units ... ok
+test all_46_toml_scenarios_match_python ... ok
+
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+
+     Running tests/vpl_compat.rs (target/debug/deps/vpl_compat-3a1f024669bbfd5c)
+
+running 3 tests
+test single_file_exports_vpl_with_literal_quotes ... ok
+test invalid_grade_fails_cli_without_partial_cases ... ok
+test all_34_vpl_scenarios_match_python_including_exports_and_errors ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+
+   Doc-tests tko
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+

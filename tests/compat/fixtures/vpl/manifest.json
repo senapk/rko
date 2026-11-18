@@ -1,0 +1,172 @@
+[
+  {
+    "id": "basic",
+    "file": "basic.cases",
+    "description": "basic"
+  },
+  {
+    "id": "empty",
+    "file": "empty.cases",
+    "description": "empty"
+  },
+  {
+    "id": "quotes",
+    "file": "quotes.cases",
+    "description": "quotes"
+  },
+  {
+    "id": "blank-lines",
+    "file": "blank-lines.cases",
+    "description": "blank-lines"
+  },
+  {
+    "id": "output-one-quote",
+    "file": "output-one-quote.cases",
+    "description": "output-one-quote"
+  },
+  {
+    "id": "output-unbalanced",
+    "file": "output-unbalanced.cases",
+    "description": "output-unbalanced"
+  },
+  {
+    "id": "spaces",
+    "file": "spaces.cases",
+    "description": "spaces"
+  },
+  {
+    "id": "unicode",
+    "file": "unicode.cases",
+    "description": "unicode"
+  },
+  {
+    "id": "capitalized",
+    "file": "capitalized.cases",
+    "description": "capitalized"
+  },
+  {
+    "id": "uppercase",
+    "file": "uppercase.cases",
+    "description": "uppercase"
+  },
+  {
+    "id": "embedded-header",
+    "file": "embedded-header.cases",
+    "description": "embedded-header"
+  },
+  {
+    "id": "indented",
+    "file": "indented.cases",
+    "description": "indented"
+  },
+  {
+    "id": "crlf",
+    "file": "crlf.cases",
+    "description": "crlf"
+  },
+  {
+    "id": "no-cases",
+    "file": "no-cases.cases",
+    "description": "no-cases"
+  },
+  {
+    "id": "empty-document",
+    "file": "empty-document.cases",
+    "description": "empty-document"
+  },
+  {
+    "id": "multiple",
+    "file": "multiple.cases",
+    "description": "multiple"
+  },
+  {
+    "id": "incomplete-next",
+    "file": "incomplete-next.cases",
+    "description": "incomplete-next"
+  },
+  {
+    "id": "missing-output",
+    "file": "missing-output.cases",
+    "description": "missing-output"
+  },
+  {
+    "id": "grade",
+    "file": "grade.cases",
+    "description": "grade"
+  },
+  {
+    "id": "grade-signed",
+    "file": "grade-signed.cases",
+    "description": "grade-signed"
+  },
+  {
+    "id": "grade-unicode",
+    "file": "grade-unicode.cases",
+    "description": "grade-unicode"
+  },
+  {
+    "id": "grade-large",
+    "file": "grade-large.cases",
+    "description": "grade-large"
+  },
+  {
+    "id": "grade-invalid",
+    "file": "grade-invalid.cases",
+    "description": "grade-invalid"
+  },
+  {
+    "id": "grade-decimal",
+    "file": "grade-decimal.cases",
+    "description": "grade-decimal"
+  },
+  {
+    "id": "grade-empty",
+    "file": "grade-empty.cases",
+    "description": "grade-empty"
+  },
+  {
+    "id": "grade-quotes",
+    "file": "grade-quotes.cases",
+    "description": "grade-quotes"
+  },
+  {
+    "id": "grade-multiple",
+    "file": "grade-multiple.cases",
+    "description": "grade-multiple"
+  },
+  {
+    "id": "grade-inline",
+    "file": "grade-inline.cases",
+    "description": "grade-inline"
+  },
+  {
+    "id": "grade-missing-percent",
+    "file": "grade-missing-percent.cases",
+    "description": "grade-missing-percent"
+  },
+  {
+    "id": "grade-invalid-second",
+    "file": "grade-invalid-second.cases",
+    "description": "grade-invalid-second"
+  },
+  {
+    "id": "inline-case-data",
+    "file": "inline-case-data.cases",
+    "description": "inline-case-data"
+  },
+  {
+    "id": "grade-limit",
+    "file": "grade-limit.cases",
+    "description": "grade-limit"
+  },
+  {
+    "id": "grade-long-invalid",
+    "file": "grade-long-invalid.cases",
+    "description": "grade-long-invalid"
+  },
+  {
+    "id": "grade-controls",
+    "file": "grade-controls.cases",
+    "description": "grade-controls"
+  }
+]

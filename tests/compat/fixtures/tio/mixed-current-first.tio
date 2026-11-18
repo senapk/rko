@@ -1,0 +1,10 @@
+>>>>>>>> INSERT atual
+a
+======== EXPECT
+b
+<<<<<<<< FINISH
+>>>>>>>> legado
+c
+========
+d
+<<<<<<<<

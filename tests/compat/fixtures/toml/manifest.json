@@ -1,0 +1,232 @@
+[
+  {
+    "id": "basic",
+    "file": "basic.toml",
+    "description": "basic"
+  },
+  {
+    "id": "empty-values",
+    "file": "empty-values.toml",
+    "description": "empty-values"
+  },
+  {
+    "id": "newlines",
+    "file": "newlines.toml",
+    "description": "newlines"
+  },
+  {
+    "id": "multiline",
+    "file": "multiline.toml",
+    "description": "multiline"
+  },
+  {
+    "id": "unicode",
+    "file": "unicode.toml",
+    "description": "unicode"
+  },
+  {
+    "id": "label-quotes",
+    "file": "label-quotes.toml",
+    "description": "label-quotes"
+  },
+  {
+    "id": "label-controls",
+    "file": "label-controls.toml",
+    "description": "label-controls"
+  },
+  {
+    "id": "literal-delimiter",
+    "file": "literal-delimiter.toml",
+    "description": "literal-delimiter"
+  },
+  {
+    "id": "missing-input",
+    "file": "missing-input.toml",
+    "description": "missing-input"
+  },
+  {
+    "id": "missing-output",
+    "file": "missing-output.toml",
+    "description": "missing-output"
+  },
+  {
+    "id": "missing-both",
+    "file": "missing-both.toml",
+    "description": "missing-both"
+  },
+  {
+    "id": "mixed-valid-invalid",
+    "file": "mixed-valid-invalid.toml",
+    "description": "mixed-valid-invalid"
+  },
+  {
+    "id": "non-dict-case",
+    "file": "non-dict-case.toml",
+    "description": "non-dict-case"
+  },
+  {
+    "id": "non-list-tests",
+    "file": "non-list-tests.toml",
+    "description": "non-list-tests"
+  },
+  {
+    "id": "no-tests",
+    "file": "no-tests.toml",
+    "description": "no-tests"
+  },
+  {
+    "id": "empty-document",
+    "file": "empty-document.toml",
+    "description": "empty-document"
+  },
+  {
+    "id": "syntax-error",
+    "file": "syntax-error.toml",
+    "description": "syntax-error"
+  },
+  {
+    "id": "duplicate-key",
+    "file": "duplicate-key.toml",
+    "description": "duplicate-key"
+  },
+  {
+    "id": "numeric-values",
+    "file": "numeric-values.toml",
+    "description": "numeric-values"
+  },
+  {
+    "id": "boolean-values",
+    "file": "boolean-values.toml",
+    "description": "boolean-values"
+  },
+  {
+    "id": "array-values",
+    "file": "array-values.toml",
+    "description": "array-values"
+  },
+  {
+    "id": "table-values",
+    "file": "table-values.toml",
+    "description": "table-values"
+  },
+  {
+    "id": "float-values",
+    "file": "float-values.toml",
+    "description": "float-values"
+  },
+  {
+    "id": "special-floats",
+    "file": "special-floats.toml",
+    "description": "special-floats"
+  },
+  {
+    "id": "label-number",
+    "file": "label-number.toml",
+    "description": "label-number"
+  },
+  {
+    "id": "label-false",
+    "file": "label-false.toml",
+    "description": "label-false"
+  },
+  {
+    "id": "label-array",
+    "file": "label-array.toml",
+    "description": "label-array"
+  },
+  {
+    "id": "load-ignored",
+    "file": "load-ignored.toml",
+    "description": "load-ignored"
+  },
+  {
+    "id": "load-relative",
+    "file": "load-relative.toml",
+    "description": "load-relative"
+  },
+  {
+    "id": "load-absolute",
+    "file": "load-absolute.toml",
+    "description": "load-absolute"
+  },
+  {
+    "id": "load-missing",
+    "file": "load-missing.toml",
+    "description": "load-missing"
+  },
+  {
+    "id": "load-cycle",
+    "file": "load-cycle.toml",
+    "description": "load-cycle"
+  },
+  {
+    "id": "load-invalid",
+    "file": "load-invalid.toml",
+    "description": "load-invalid"
+  },
+  {
+    "id": "crlf",
+    "file": "crlf.toml",
+    "description": "crlf"
+  },
+  {
+    "id": "integer-beyond-i64",
+    "file": "integer-beyond-i64.toml",
+    "description": "integer-beyond-i64"
+  },
+  {
+    "id": "large-hex",
+    "file": "large-hex.toml",
+    "description": "large-hex"
+  },
+  {
+    "id": "large-in-string",
+    "file": "large-in-string.toml",
+    "description": "large-in-string"
+  },
+  {
+    "id": "large-invalid-leading-zero",
+    "file": "large-invalid-leading-zero.toml",
+    "description": "large-invalid-leading-zero"
+  },
+  {
+    "id": "load-bigint",
+    "file": "load-bigint.toml",
+    "description": "load-bigint"
+  },
+  {
+    "id": "label-bigint",
+    "file": "label-bigint.toml",
+    "description": "label-bigint"
+  },
+  {
+    "id": "datetime-in-array",
+    "file": "datetime-in-array.toml",
+    "description": "datetime-in-array"
+  },
+  {
+    "id": "datetime-scalar",
+    "file": "datetime-scalar.toml",
+    "description": "datetime-scalar"
+  },
+  {
+    "id": "label-datetime",
+    "file": "label-datetime.toml",
+    "description": "label-datetime"
+  },
+  {
+    "id": "label-nan",
+    "file": "label-nan.toml",
+    "description": "label-nan"
+  },
+  {
+    "id": "nested-table-bigint",
+    "file": "nested-table-bigint.toml",
+    "description": "nested-table-bigint"
+  },
+  {
+    "id": "bigint-numeric-key",
+    "file": "bigint-numeric-key.toml",
+    "description": "bigint-numeric-key"
+  }
+]

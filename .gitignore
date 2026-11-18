@@ -1,0 +1,7 @@
+/target/
+/git-data/
+__pycache__/
+*.pyc
+.pytest_cache/
+
+/reference/tko-python/.venv/

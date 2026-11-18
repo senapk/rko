@@ -1,0 +1,43 @@
+F
+=================================== FAILURES ===================================
+____________________________ Test.test_simple_list1 ____________________________
+
+self = <test_list.Test object at 0x7f7afa768a10>
+capsys = <_pytest.capture.CaptureFixture object at 0x7f7af9c03ad0>
+
+    def test_simple_list1(self, capsys: pytest.CaptureFixture[str]):
+>       Compare.list(capsys, "out1", ["-m", "run", "cases.tio"])
+
+/home/tiger/dropbox/gits/tools/tko/tests/02_list/test_list.py:12: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+/home/tiger/dropbox/gits/tools/tko/src/tko/util/compare.py:53: in list
+    expected, received = Compare.load_and_save(file, received)
+                         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+filename = 'out1'
+received = '╌╌╌╌╌╌╌╌╌Nenhum arquivo de código encontrado. Listando casos de teste.╌╌╌╌╌╌╌╌╌╌\nCódigos:[] Testes:[cases.tio(10)]\n...10 cases.tio (dividindo por zero          )\n(» não_verificado_)[09] GR:010 cases.tio (gastando bateria            )\n'
+
+    @staticmethod
+    def load_and_save(filename: str, received: str) -> tuple[str, str]:
+        folder = "compare"
+        if not os.path.isdir(folder):
+            os.mkdir(folder)
+        rec = os.path.join(folder, filename + ".rec")
+        exp = os.path.join(folder, filename + ".exp")
+>       open(rec, "w").write(received)
+        ^^^^^^^^^^^^^^
+E       OSError: [Errno 30] Read-only file system: 'compare/out1.rec'
+
+/home/tiger/dropbox/gits/tools/tko/src/tko/util/compare.py:17: OSError
+=============================== warnings summary ===============================
+../../../dropbox/gits/tools/tko/.venv/lib/python3.12/site-packages/typer/main.py:1131
+../../../dropbox/gits/tools/tko/.venv/lib/python3.12/site-packages/typer/main.py:1131
+  /home/tiger/dropbox/gits/tools/tko/.venv/lib/python3.12/site-packages/typer/main.py:1131: PytestCollectionWarning: cannot collect 'tests_app' because it is not a function.
+    def __call__(self, *args: Any, **kwargs: Any) -> Any:
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+=========================== short test summary info ============================
+FAILED ../../../dropbox/gits/tools/tko/tests/02_list/test_list.py::Test::test_simple_list1
+!!!!!!!!!!!!!!!!!!!!!!!!!! stopping after 1 failures !!!!!!!!!!!!!!!!!!!!!!!!!!!
+1 failed, 2 warnings in 0.52s

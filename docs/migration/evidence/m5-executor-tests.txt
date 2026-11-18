@@ -1,0 +1,15 @@
+# M5 executor validation — 2026-11-17
+
+Commands:
+
+    cargo test --locked --offline
+    cargo clippy --locked --offline --all-targets -- -D warnings
+    cargo fmt --check
+    printf 'abc\n' | cargo run --locked --offline --quiet --bin tko -- run-command 1000 cat
+
+Results:
+
+- Rust regression suites passed, including 4 executor tests and all previous loader/parser suites.
+- Clippy passed with `-D warnings`.
+- Formatting passed.
+- CLI smoke test captured `abc\n` with return code 0, empty stderr and `timed_out: false`.

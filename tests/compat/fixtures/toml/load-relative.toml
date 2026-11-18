@@ -1,0 +1,5 @@
+load="includes/child.toml"
+[[tests]]
+label="pai"
+input="p"
+output="P"

@@ -1,0 +1,473 @@
+{
+  "schema_version": 1,
+  "scenarios": [
+    {
+      "id": "basic",
+      "cases": [
+        {
+          "name": "soma",
+          "input": "1 2\n",
+          "expected": "3\n",
+          "grade": null,
+          "source": "fixtures/vpl/basic.cases",
+          "vpl": "case=soma\ninput=1 2\noutput=\"3\n\"\n"
+        }
+      ],
+      "stdout": "",
+      "stderr": "",
+      "error": null
+    },
+    {
+      "id": "empty",
+      "cases": [
+        {
+          "name": "",
+          "input": "\n",
+          "expected": "\n",
+          "grade": null,
+          "source": "fixtures/vpl/empty.cases",
+          "vpl": "case=\ninput=\noutput=\"\n\"\n"
+        }
+      ],
+      "stdout": "",
+      "stderr": "",
+      "error": null
+    },
+    {
+      "id": "quotes",
+      "cases": [
+        {
+          "name": "q",
+          "input": "\"a\"\n",
+          "expected": "b\n",
+          "grade": null,
+          "source": "fixtures/vpl/quotes.cases",
+          "vpl": "case=q\ninput=\"a\"\noutput=\"b\n\"\n"
+        }
+      ],
+      "stdout": "",
+      "stderr": "",
+      "error": null
+    },
+    {
+      "id": "blank-lines",
+      "cases": [
+        {
+          "name": "b",
+          "input": "\n\n",
+          "expected": "\n",
+          "grade": null,
+          "source": "fixtures/vpl/blank-lines.cases",
+          "vpl": "case=b\ninput=\n\noutput=\"\n\"\n"
+        }
+      ],
+      "stdout": "",
+      "stderr": "",
+      "error": null
+    },
+    {
+      "id": "output-one-quote",
+      "cases": [
+        {
+          "name": "q",
+          "input": "x\n",
+          "expected": "\n",
+          "grade": null,
+          "source": "fixtures/vpl/output-one-quote.cases",
+          "vpl": "case=q\ninput=x\noutput=\"\n\"\n"
+        }
+      ],
+      "stdout": "",
+      "stderr": "",
+      "error": null
+    },
+    {
+      "id": "output-unbalanced",
+      "cases": [
+        {
+          "name": "q",
+          "input": "x\n",
+          "expected": "\"abc\n",
+          "grade": null,
+          "source": "fixtures/vpl/output-unbalanced.cases",
+          "vpl": "case=q\ninput=x\noutput=\"\"abc\n\"\n"
+        }
+      ],
+      "stdout": "",
+      "stderr": "",
+      "error": null
+    },
+    {
+      "id": "spaces",
+      "cases": [
+        {
+          "name": "nome  ",
+          "input": " x  \n",
+          "expected": " y  \n",
+          "grade": null,
+          "source": "fixtures/vpl/spaces.cases",
+          "vpl": "case=nome  \ninput= x  \noutput=\" y  \n\"\n"
+        }
+      ],
+      "stdout": "",
+      "stderr": "",
+      "error": null
+    },
+    {
+      "id": "unicode",
+      "cases": [
+        {
+          "name": "ação",
+          "input": "café\n",
+          "expected": "café\n",
+          "grade": null,
+          "source": "fixtures/vpl/unicode.cases",
+          "vpl": "case=ação\ninput=café\noutput=\"café\n\"\n"
+        }
+      ],
+      "stdout": "",
+      "stderr": "",
+      "error": null
+    },
+    {
+      "id": "capitalized",
+      "cases": [
+        {
+          "name": "nome",
+          "input": "x\n",
+          "expected": "y\n",
+          "grade": null,
+          "source": "fixtures/vpl/capitalized.cases",
+          "vpl": "case=nome\ninput=x\noutput=\"y\n\"\n"
+        }
+      ],
+      "stdout": "",
+      "stderr": "",
+      "error": null
+    },
+    {
+      "id": "uppercase",
+      "cases": [],
+      "stdout": "",
+      "stderr": "",
+      "error": null
+    },
+    {
+      "id": "embedded-header",
+      "cases": [
+        {
+          "name": "nome",
+          "input": "x\n",
+          "expected": "y\n",
+          "grade": null,
+          "source": "fixtures/vpl/embedded-header.cases",
+          "vpl": "case=nome\ninput=x\noutput=\"y\n\"\n"
+        }
+      ],
+      "stdout": "",
+      "stderr": "",
+      "error": null
+    },
+    {
+      "id": "indented",
+      "cases": [
+        {
+          "name": "nome",
+          "input": "x\n",
+          "expected": "y\n",
+          "grade": null,
+          "source": "fixtures/vpl/indented.cases",
+          "vpl": "case=nome\ninput=x\noutput=\"y\n\"\n"
+        }
+      ],
+      "stdout": "",
+      "stderr": "",
+      "error": null
+    },
+    {
+      "id": "crlf",
+      "cases": [],
+      "stdout": "",
+      "stderr": "",
+      "error": null
+    },
+    {
+      "id": "no-cases",
+      "cases": [],
+      "stdout": "",
+      "stderr": "",
+      "error": null
+    },
+    {
+      "id": "empty-document",
+      "cases": [],
+      "stdout": "",
+      "stderr": "",
+      "error": null
+    },
+    {
+      "id": "multiple",
+      "cases": [
+        {
+          "name": "a",
+          "input": "x\n",
+          "expected": "1\n",
+          "grade": null,
+          "source": "fixtures/vpl/multiple.cases",
+          "vpl": "case=a\ninput=x\noutput=\"1\n\"\n"
+        },
+        {
+          "name": "b",
+          "input": "x\n",
+          "expected": "2\n",
+          "grade": null,
+          "source": "fixtures/vpl/multiple.cases",
+          "vpl": "case=b\ninput=x\noutput=\"2\n\"\n"
+        }
+      ],
+      "stdout": "",
+      "stderr": "",
+      "error": null
+    },
+    {
+      "id": "incomplete-next",
+      "cases": [
+        {
+          "name": "a",
+          "input": "x\n",
+          "expected": "1\n",
+          "grade": null,
+          "source": "fixtures/vpl/incomplete-next.cases",
+          "vpl": "case=a\ninput=x\noutput=\"1\n\"\n"
+        }
+      ],
+      "stdout": "",
+      "stderr": "",
+      "error": null
+    },
+    {
+      "id": "missing-output",
+      "cases": [
+        {
+          "name": "a",
+          "input": "x\ncase=b\ninput=y\n",
+          "expected": "z\n",
+          "grade": null,
+          "source": "fixtures/vpl/missing-output.cases",
+          "vpl": "case=a\ninput=x\ncase=b\ninput=y\noutput=\"z\n\"\n"
+        }
+      ],
+      "stdout": "",
+      "stderr": "",
+      "error": null
+    },
+    {
+      "id": "grade",
+      "cases": [
+        {
+          "name": "g",
+          "input": "x\n",
+          "expected": "y\n",
+          "grade": 25,
+          "source": "fixtures/vpl/grade.cases",
+          "vpl": "case=g\ninput=x\noutput=\"y\n\"\ngrade reduction=25%\n"
+        }
+      ],
+      "stdout": "",
+      "stderr": "",
+      "error": null
+    },
+    {
+      "id": "grade-signed",
+      "cases": [
+        {
+          "name": "g",
+          "input": "x\n",
+          "expected": "y\n",
+          "grade": -5,
+          "source": "fixtures/vpl/grade-signed.cases",
+          "vpl": "case=g\ninput=x\noutput=\"y\n\"\ngrade reduction=-5%\n"
+        }
+      ],
+      "stdout": "",
+      "stderr": "",
+      "error": null
+    },
+    {
+      "id": "grade-unicode",
+      "cases": [
+        {
+          "name": "g",
+          "input": "x\n",
+          "expected": "y\n",
+          "grade": 25,
+          "source": "fixtures/vpl/grade-unicode.cases",
+          "vpl": "case=g\ninput=x\noutput=\"y\n\"\ngrade reduction=25%\n"
+        }
+      ],
+      "stdout": "",
+      "stderr": "",
+      "error": null
+    },
+    {
+      "id": "grade-large",
+      "cases": [
+        {
+          "name": "g",
+          "input": "x\n",
+          "expected": "y\n",
+          "grade": 123456789012345678901234567890,
+          "source": "fixtures/vpl/grade-large.cases",
+          "vpl": "case=g\ninput=x\noutput=\"y\n\"\ngrade reduction=123456789012345678901234567890%\n"
+        }
+      ],
+      "stdout": "",
+      "stderr": "",
+      "error": null
+    },
+    {
+      "id": "grade-invalid",
+      "cases": [],
+      "stdout": "",
+      "stderr": "",
+      "error": {
+        "type": "ValueError",
+        "message": "invalid literal for int() with base 10: 'oops'"
+      }
+    },
+    {
+      "id": "grade-decimal",
+      "cases": [],
+      "stdout": "",
+      "stderr": "",
+      "error": {
+        "type": "ValueError",
+        "message": "invalid literal for int() with base 10: '2.5'"
+      }
+    },
+    {
+      "id": "grade-empty",
+      "cases": [],
+      "stdout": "",
+      "stderr": "",
+      "error": {
+        "type": "ValueError",
+        "message": "invalid literal for int() with base 10: ''"
+      }
+    },
+    {
+      "id": "grade-quotes",
+      "cases": [],
+      "stdout": "",
+      "stderr": "",
+      "error": {
+        "type": "ValueError",
+        "message": "invalid literal for int() with base 10: \"a'b\""
+      }
+    },
+    {
+      "id": "grade-multiple",
+      "cases": [
+        {
+          "name": "g",
+          "input": "x\n",
+          "expected": "y\ngrade reduction=10%\nother\n",
+          "grade": 20,
+          "source": "fixtures/vpl/grade-multiple.cases",
+          "vpl": "case=g\ninput=x\noutput=\"y\ngrade reduction=10%\nother\n\"\ngrade reduction=20%\n"
+        }
+      ],
+      "stdout": "",
+      "stderr": "",
+      "error": null
+    },
+    {
+      "id": "grade-inline",
+      "cases": [
+        {
+          "name": "g",
+          "input": "x\n",
+          "expected": "abc \n",
+          "grade": 10,
+          "source": "fixtures/vpl/grade-inline.cases",
+          "vpl": "case=g\ninput=x\noutput=\"abc \n\"\ngrade reduction=10%\n"
+        }
+      ],
+      "stdout": "",
+      "stderr": "",
+      "error": null
+    },
+    {
+      "id": "grade-missing-percent",
+      "cases": [
+        {
+          "name": "g",
+          "input": "x\n",
+          "expected": "y\ngrade reduction=10\n",
+          "grade": null,
+          "source": "fixtures/vpl/grade-missing-percent.cases",
+          "vpl": "case=g\ninput=x\noutput=\"y\ngrade reduction=10\n\"\n"
+        }
+      ],
+      "stdout": "",
+      "stderr": "",
+      "error": null
+    },
+    {
+      "id": "grade-invalid-second",
+      "cases": [],
+      "stdout": "",
+      "stderr": "",
+      "error": {
+        "type": "ValueError",
+        "message": "invalid literal for int() with base 10: 'bad'"
+      }
+    },
+    {
+      "id": "inline-case-data",
+      "cases": [
+        {
+          "name": "a",
+          "input": "x\n",
+          "expected": "case=literal\n",
+          "grade": null,
+          "source": "fixtures/vpl/inline-case-data.cases",
+          "vpl": "case=a\ninput=x\noutput=\"case=literal\n\"\n"
+        }
+      ],
+      "stdout": "",
+      "stderr": "",
+      "error": null
+    },
+    {
+      "id": "grade-limit",
+      "cases": [],
+      "stdout": "",
+      "stderr": "",
+      "error": {
+        "type": "ValueError",
+        "message": "Exceeds the limit (4300 digits) for integer string conversion: value has 4301 digits; use sys.set_int_max_str_digits() to increase the limit"
+      }
+    },
+    {
+      "id": "grade-long-invalid",
+      "cases": [],
+      "stdout": "",
+      "stderr": "",
+      "error": {
+        "type": "ValueError",
+        "message": "invalid literal for int() with base 10: 'xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+      }
+    },
+    {
+      "id": "grade-controls",
+      "cases": [],
+      "stdout": "",
+      "stderr": "",
+      "error": {
+        "type": "ValueError",
+        "message": "invalid literal for int() with base 10: 'a\\tb\\\\c'"
+      }
+    }
+  ]
+}

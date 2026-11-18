@@ -1,0 +1,7 @@
+═══════════════════ Testando o código com os casos de teste ════════════════════
+=> Códigos:[draft.ts] Testes:[cases.tio(10)] [c c c c c c c c c c] 0%
+npm error code ENOTCACHED
+npm error request to https://registry.npmjs.org/esbuild failed: cache mode is 'only-if-cached' but no cached response is available.
+npm error Log files were not written due to an error writing to the directory: /home/tiger/.npm/_logs
+npm error You can rerun the command with `--loglevel=verbose` to see the logs in your terminal
+

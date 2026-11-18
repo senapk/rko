@@ -1,0 +1,4 @@
+load="includes/invalid.toml"
+[[tests]]
+input="p"
+output="P"

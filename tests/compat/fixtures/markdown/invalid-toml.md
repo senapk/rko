@@ -1,0 +1,4 @@
+```toml
+[[tests]
+input = "x"
+```

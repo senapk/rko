@@ -1,0 +1,7 @@
+case=a
+input=x
+output=y
+case=b
+input=x
+output=y
+grade reduction=bad%

@@ -1,0 +1,3 @@
+[[tests]]
+input="x\n\n"
+output="y\n\n"

@@ -1,0 +1,395 @@
+.................F...................................................... [  8%]
+........................................................................ [ 17%]
+........................................................................ [ 26%]
+........................................................................ [ 34%]
+........................................................................ [ 43%]
+........................................................................ [ 52%]
+........................................................................ [ 60%]
+........................................................................ [ 69%]
+........................................................................ [ 78%]
+........................................................................ [ 86%]
+........................................................................ [ 95%]
+....................................                                     [100%]
+=================================== FAILURES ===================================
+________________________________ Test.test_all _________________________________
+
+self = <test_failures.Test object at 0x7fcc78e5d9a0>
+capsys = <_pytest.capture.CaptureFixture object at 0x7fcc77c6ce00>
+
+    def test_all(self, capsys: pytest.CaptureFixture[str]) -> None:
+>       Compare.text(capsys, "out1", "-w 80 -m run cases.tio draft.ts --all --down")
+
+/home/tiger/Documents/ChatGPT/tko-rust-notebook/reference/tko-python/tests/06_failures/test_failures.py:12: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+/home/tiger/Documents/ChatGPT/tko-rust-notebook/reference/tko-python/src/tko/util/compare.py:27: in text
+    Compare.list(capsys, file, cmd.split(" "))
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+capsys = <_pytest.capture.CaptureFixture object at 0x7fcc77c6ce00>
+file = 'out1'
+cmd_list = ['-w', '80', '-m', 'run', 'cases.tio', 'draft.ts', ...]
+
+    @staticmethod
+    def list(capsys: pytest.CaptureFixture[str], file: str, cmd_list: Sequence[str]) -> None:
+        full_cmd = cmd_list if "--ui-language" in cmd_list else ["--ui-language", "pt", *cmd_list]
+        received = Compare.run(full_cmd)
+        expected, received = Compare.load_and_save(file, received)
+        if expected != received:
+            diff = "\n".join(difflib.unified_diff(
+                expected.splitlines(),
+                received.splitlines(),
+                fromfile=f"{file}.exp",
+                tofile=f"{file}.rec",
+                lineterm=""
+            ))
+>           raise AssertionError(
+                f"Output mismatch for {file}\n"
+                f"command: {' '.join(full_cmd)}\n{diff}"
+            )
+E           AssertionError: Output mismatch for out1
+E           command: --ui-language pt -w 80 -m run cases.tio draft.ts --all --down
+E           --- out1.exp
+E           +++ out1.rec
+E           @@ -1,322 +1,7 @@
+E            ═══════════════════ Testando o código com os casos de teste ════════════════════
+E           -=> Códigos:[draft.ts] Testes:[cases.tio(10)] [ω ω ω ω ω ω ω ω ω ω] 0%
+E           -(ω saída_incorreta)[00] GR:010 cases.tio (inicializar      )
+E           -(ω saída_incorreta)[01] GR:010 cases.tio (entrar           )
+E           -(ω saída_incorreta)[02] GR:010 cases.tio (limite           )
+E           -(ω saída_incorreta)[03] GR:010 cases.tio (sair             )
+E           -(ω saída_incorreta)[04] GR:010 cases.tio (limite saida     )
+E           -(ω saída_incorreta)[05] GR:010 cases.tio (abastecer        )
+E           -(ω saída_incorreta)[06] GR:010 cases.tio (dirigir vazio    )
+E           -(ω saída_incorreta)[07] GR:010 cases.tio (dirigir          )
+E           -(ω saída_incorreta)[08] GR:010 cases.tio (para longe       )
+E           -(ω saída_incorreta)[09] GR:010 cases.tio (enchendo o tanque)
+E           -╭──────────────────────────────────────────────────────────────────────────────╮
+E           -│         (ω saída_incorreta)[00] GR:010 cases.tio (inicializar      )         │
+E           -├────────────────────────────────── INSERIDO ──────────────────────────────────┤
+E           -│ show                                                                         │
+E           -│ end                                                                          │
+E           -├────────────────────────────────── ESPERADO ──────────────────────────────────╯
+E           -│ $show
+E           -├ pass: 0, gas: 0, km: 0
+E           -│ $end
+E           -├────────────────────────────────── RECEBIDO ───────────────────────────────────
+E           -│ $show
+E           -├ pass: 0, gas: 1, km: 0
+E           -│ $end
+E           -├────────────────────────────────── DESIGUAL ──────────────────────────────────╮
+E           -│ pass:·0,·gas:·0,·km:·0↲ (esperado)                                           │
+E           -│ pass:·0,·gas:·1,·km:·0↲ (recebido)                                           │
+E           -│               ↑         (primeiro)                                           │
+E           -╰──────────────────────────────────────────────────────────────────────────────╯
+E           -╭──────────────────────────────────────────────────────────────────────────────╮
+E           -│         (ω saída_incorreta)[01] GR:010 cases.tio (entrar           )         │
+E           -├────────────────────────────────── INSERIDO ──────────────────────────────────┤
+E           -│ show                                                                         │
+E           -│ enter                                                                        │
+E           -│ enter                                                                        │
+E           -│ show                                                                         │
+E           -│ end                                                                          │
+E           -├────────────────────────────────── ESPERADO ──────────────────────────────────╯
+E           -│ $show
+E           -├ pass: 0, gas: 0, km: 0
+E           -├ $enter
+E           -├ $enter
+E           -├ $show
+E           -├ pass: 2, gas: 0, km: 0
+E           -├ $end
+E           -├────────────────────────────────── RECEBIDO ───────────────────────────────────
+E           -│ $show
+E           -├ pass: 0, gas: 1, km: 0
+E           -├ $end
+E           -├────────────────────────────────── DESIGUAL ──────────────────────────────────╮
+E           -│ pass:·0,·gas:·0,·km:·0↲ (esperado)                                           │
+E           -│ pass:·0,·gas:·1,·km:·0↲ (recebido)                                           │
+E           -│               ↑         (primeiro)                                           │
+E           -╰──────────────────────────────────────────────────────────────────────────────╯
+E           -╭──────────────────────────────────────────────────────────────────────────────╮
+E           -│         (ω saída_incorreta)[02] GR:010 cases.tio (limite           )         │
+E           -├────────────────────────────────── INSERIDO ──────────────────────────────────┤
+E           -│ show                                                                         │
+E           -│ enter                                                                        │
+E           -│ enter                                                                        │
+E           -│ show                                                                         │
+E           -│ enter                                                                        │
+E           -│ show                                                                         │
+E           -│ end                                                                          │
+E           -├────────────────────────────────── ESPERADO ──────────────────────────────────╯
+E           -│ $show
+E           -├ pass: 0, gas: 0, km: 0
+E           -├ $enter
+E           -├ $enter
+E           -├ $show
+E           -├ pass: 2, gas: 0, km: 0
+E           -├ $enter
+E           -├ fail: limite de pessoas atingido
+E           -├ $show
+E           -├ pass: 2, gas: 0, km: 0
+E           -├ $end
+E           -├────────────────────────────────── RECEBIDO ───────────────────────────────────
+E           -│ $show
+E           -├ pass: 0, gas: 1, km: 0
+E           -├ $end
+E           -├────────────────────────────────── DESIGUAL ──────────────────────────────────╮
+E           -│ pass:·0,·gas:·0,·km:·0↲ (esperado)                                           │
+E           -│ pass:·0,·gas:·1,·km:·0↲ (recebido)                                           │
+E           -│               ↑         (primeiro)                                           │
+E           -╰──────────────────────────────────────────────────────────────────────────────╯
+E           -╭──────────────────────────────────────────────────────────────────────────────╮
+E           -│         (ω saída_incorreta)[03] GR:010 cases.tio (sair             )         │
+E           -├────────────────────────────────── INSERIDO ──────────────────────────────────┤
+E           -│ show                                                                         │
+E           -│ enter                                                                        │
+E           -│ enter                                                                        │
+E           -│ show                                                                         │
+E           -│ enter                                                                        │
+E           -│ show                                                                         │
+E           -│ leave                                                                        │
+E           -│ show                                                                         │
+E           -│ end                                                                          │
+E           -├────────────────────────────────── ESPERADO ──────────────────────────────────╯
+E           -│ $show
+E           -├ pass: 0, gas: 0, km: 0
+E           -├ $enter
+E           -├ $enter
+E           -├ $show
+E           -├ pass: 2, gas: 0, km: 0
+E           -├ $enter
+E           -├ fail: limite de pessoas atingido
+E           -├ $show
+E           -├ pass: 2, gas: 0, km: 0
+E           -├ $leave
+E           -├ $show
+E           -├ pass: 1, gas: 0, km: 0
+E           -├ $end
+E           -├────────────────────────────────── RECEBIDO ───────────────────────────────────
+E           -│ $show
+E           -├ pass: 0, gas: 1, km: 0
+E           -├ $end
+E           -├────────────────────────────────── DESIGUAL ──────────────────────────────────╮
+E           -│ pass:·0,·gas:·0,·km:·0↲ (esperado)                                           │
+E           -│ pass:·0,·gas:·1,·km:·0↲ (recebido)                                           │
+E           -│               ↑         (primeiro)                                           │
+E           -╰──────────────────────────────────────────────────────────────────────────────╯
+E           -╭──────────────────────────────────────────────────────────────────────────────╮
+E           -│         (ω saída_incorreta)[04] GR:010 cases.tio (limite saida     )         │
+E           -├────────────────────────────────── INSERIDO ──────────────────────────────────┤
+E           -│ show                                                                         │
+E           -│ enter                                                                        │
+E           -│ enter                                                                        │
+E           -│ show                                                                         │
+E           -│ enter                                                                        │
+E           -│ show                                                                         │
+E           -│ leave                                                                        │
+E           -│ show                                                                         │
+E           -│ leave                                                                        │
+E           -│ leave                                                                        │
+E           -│ show                                                                         │
+E           -│ end                                                                          │
+E           -├────────────────────────────────── ESPERADO ──────────────────────────────────╯
+E           -│ $show
+E           -├ pass: 0, gas: 0, km: 0
+E           -├ $enter
+E           -├ $enter
+E           -├ $show
+E           -├ pass: 2, gas: 0, km: 0
+E           -├ $enter
+E           -├ fail: limite de pessoas atingido
+E           -├ $show
+E           -├ pass: 2, gas: 0, km: 0
+E           -├ $leave
+E           -├ $show
+E           -├ pass: 1, gas: 0, km: 0
+E           -├ $leave
+E           -├ $leave
+E           -├ fail: nao ha ninguem no carro
+E           -├ $show
+E           -├ pass: 0, gas: 0, km: 0
+E           -├ $end
+E           -├────────────────────────────────── RECEBIDO ───────────────────────────────────
+E           -│ $show
+E           -├ pass: 0, gas: 1, km: 0
+E           -├ $end
+E           -├────────────────────────────────── DESIGUAL ──────────────────────────────────╮
+E           -│ pass:·0,·gas:·0,·km:·0↲ (esperado)                                           │
+E           -│ pass:·0,·gas:·1,·km:·0↲ (recebido)                                           │
+E           -│               ↑         (primeiro)                                           │
+E           -╰──────────────────────────────────────────────────────────────────────────────╯
+E           -╭──────────────────────────────────────────────────────────────────────────────╮
+E           -│         (ω saída_incorreta)[05] GR:010 cases.tio (abastecer        )         │
+E           -├────────────────────────────────── INSERIDO ──────────────────────────────────┤
+E           -│ fuel 60                                                                      │
+E           -│ show                                                                         │
+E           -│ end                                                                          │
+E           -├────────────────────────────────── ESPERADO ──────────────────────────────────╯
+E           -├ $fuel 60
+E           -├ $show
+E           -├ pass: 0, gas: 60, km: 0
+E           -├ $end
+E           -├────────────────────────────────── RECEBIDO ───────────────────────────────────
+E           -├ $show
+E           -├ pass: 0, gas: 1, km: 0
+E           -├ $end
+E           -├────────────────────────────────── DESIGUAL ──────────────────────────────────╮
+E           -│ $fuel·60↲ (esperado)                                                         │
+E           -│ $show↲    (recebido)                                                         │
+E           -│  ↑        (primeiro)                                                         │
+E           -╰──────────────────────────────────────────────────────────────────────────────╯
+E           -╭──────────────────────────────────────────────────────────────────────────────╮
+E           -│         (ω saída_incorreta)[06] GR:010 cases.tio (dirigir vazio    )         │
+E           -├────────────────────────────────── INSERIDO ──────────────────────────────────┤
+E           -│ fuel 60                                                                      │
+E           -│ show                                                                         │
+E           -│ drive 10                                                                     │
+E           -│ end                                                                          │
+E           -├────────────────────────────────── ESPERADO ──────────────────────────────────╯
+E           -├ $fuel 60
+E           -├ $show
+E           -├ pass: 0, gas: 60, km: 0
+E           -├ $drive 10
+E           -├ fail: nao ha ninguem no carro
+E           -├ $end
+E           -├────────────────────────────────── RECEBIDO ───────────────────────────────────
+E           -├ $show
+E           -├ pass: 0, gas: 1, km: 0
+E           -├ $end
+E           -├────────────────────────────────── DESIGUAL ──────────────────────────────────╮
+E           -│ $fuel·60↲ (esperado)                                                         │
+E           -│ $show↲    (recebido)                                                         │
+E           -│  ↑        (primeiro)                                                         │
+E           -╰──────────────────────────────────────────────────────────────────────────────╯
+E           -╭──────────────────────────────────────────────────────────────────────────────╮
+E           -│         (ω saída_incorreta)[07] GR:010 cases.tio (dirigir          )         │
+E           -├────────────────────────────────── INSERIDO ──────────────────────────────────┤
+E           -│ fuel 60                                                                      │
+E           -│ show                                                                         │
+E           -│ drive 10                                                                     │
+E           -│ enter                                                                        │
+E           -│ drive 10                                                                     │
+E           -│ show                                                                         │
+E           -│ end                                                                          │
+E           -├────────────────────────────────── ESPERADO ──────────────────────────────────╯
+E           -├ $fuel 60
+E           -├ $show
+E           -├ pass: 0, gas: 60, km: 0
+E           -├ $drive 10
+E           -├ fail: nao ha ninguem no carro
+E           -├ $enter
+E           -├ $drive 10
+E           -├ $show
+E           -├ pass: 1, gas: 50, km: 10
+E           -├ $end
+E           -├────────────────────────────────── RECEBIDO ───────────────────────────────────
+E           -├ $show
+E           -├ pass: 0, gas: 1, km: 0
+E           -├ $end
+E           -├────────────────────────────────── DESIGUAL ──────────────────────────────────╮
+E           -│ $fuel·60↲ (esperado)                                                         │
+E           -│ $show↲    (recebido)                                                         │
+E           -│  ↑        (primeiro)                                                         │
+E           -╰──────────────────────────────────────────────────────────────────────────────╯
+E           -╭──────────────────────────────────────────────────────────────────────────────╮
+E           -│         (ω saída_incorreta)[08] GR:010 cases.tio (para longe       )         │
+E           -├────────────────────────────────── INSERIDO ──────────────────────────────────┤
+E           -│ fuel 60                                                                      │
+E           -│ show                                                                         │
+E           -│ drive 10                                                                     │
+E           -│ enter                                                                        │
+E           -│ drive 10                                                                     │
+E           -│ show                                                                         │
+E           -│ drive 70                                                                     │
+E           -│ drive 10                                                                     │
+E           -│ show                                                                         │
+E           -│ end                                                                          │
+E           -├────────────────────────────────── ESPERADO ──────────────────────────────────╯
+E           -├ $fuel 60
+E           -├ $show
+E           -├ pass: 0, gas: 60, km: 0
+E           -├ $drive 10
+E           -├ fail: nao ha ninguem no carro
+E           -├ $enter
+E           -├ $drive 10
+E           -├ $show
+E           -├ pass: 1, gas: 50, km: 10
+E           -├ $drive 70
+E           -├ fail: tanque vazio apos andar 50 km
+E           -├ $drive 10
+E           -├ fail: tanque vazio
+E           -├ $show
+E           -├ pass: 1, gas: 0, km: 60
+E           -├ $end
+E           -├────────────────────────────────── RECEBIDO ───────────────────────────────────
+E           -├ $show
+E           -├ pass: 0, gas: 1, km: 0
+E           -├ $end
+E           -├────────────────────────────────── DESIGUAL ──────────────────────────────────╮
+E           -│ $fuel·60↲ (esperado)                                                         │
+E           -│ $show↲    (recebido)                                                         │
+E           -│  ↑        (primeiro)                                                         │
+E           -╰──────────────────────────────────────────────────────────────────────────────╯
+E           -╭──────────────────────────────────────────────────────────────────────────────╮
+E           -│         (ω saída_incorreta)[09] GR:010 cases.tio (enchendo o tanque)         │
+E           -├────────────────────────────────── INSERIDO ──────────────────────────────────┤
+E           -│ fuel 60                                                                      │
+E           -│ show                                                                         │
+E           -│ drive 10                                                                     │
+E           -│ enter                                                                        │
+E           -│ drive 10                                                                     │
+E           -│ show                                                                         │
+E           -│ drive 70                                                                     │
+E           -│ drive 10                                                                     │
+E           -│ show                                                                         │
+E           -│ fuel 200                                                                     │
+E           -│ show                                                                         │
+E           -│ end                                                                          │
+E           -├────────────────────────────────── ESPERADO ──────────────────────────────────╯
+E           -├ $fuel 60
+E           -├ $show
+E           -├ pass: 0, gas: 60, km: 0
+E           -├ $drive 10
+E           -├ fail: nao ha ninguem no carro
+E           -├ $enter
+E           -├ $drive 10
+E           -├ $show
+E           -├ pass: 1, gas: 50, km: 10
+E           -├ $drive 70
+E           -├ fail: tanque vazio apos andar 50 km
+E           -├ $drive 10
+E           -├ fail: tanque vazio
+E           -├ $show
+E           -├ pass: 1, gas: 0, km: 60
+E           -├ $fuel 200
+E           -├ $show
+E           -├ pass: 1, gas: 100, km: 60
+E           -├ $end
+E           -├────────────────────────────────── RECEBIDO ───────────────────────────────────
+E           -├ $show
+E           -├ pass: 0, gas: 1, km: 0
+E           -├ $end
+E           -├────────────────────────────────── DESIGUAL ──────────────────────────────────╮
+E           -│ $fuel·60↲ (esperado)                                                         │
+E           -│ $show↲    (recebido)                                                         │
+E           -│  ↑        (primeiro)                                                         │
+E           -╰──────────────────────────────────────────────────────────────────────────────╯
+E           +=> Códigos:[draft.ts] Testes:[cases.tio(10)] [c c c c c c c c c c] 0%
+E           +npm error code ENOTCACHED
+E           +npm error request to https://registry.npmjs.org/esbuild failed: cache mode is 'only-if-cached' but no cached response is available.
+E           +npm error Log files were not written due to an error writing to the directory: /home/tiger/.npm/_logs
+E           +npm error You can rerun the command with `--loglevel=verbose` to see the logs in your terminal
+E           +
+
+/home/tiger/Documents/ChatGPT/tko-rust-notebook/reference/tko-python/src/tko/util/compare.py:62: AssertionError
+=============================== warnings summary ===============================
+reference/tko-python/.venv/lib/python3.12/site-packages/typer/main.py:1131
+reference/tko-python/.venv/lib/python3.12/site-packages/typer/main.py:1131
+  /home/tiger/Documents/ChatGPT/tko-rust-notebook/reference/tko-python/.venv/lib/python3.12/site-packages/typer/main.py:1131: PytestCollectionWarning: cannot collect 'tests_app' because it is not a function.
+    def __call__(self, *args: Any, **kwargs: Any) -> Any:
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+=========================== short test summary info ============================
+FAILED reference/tko-python/tests/06_failures/test_failures.py::Test::test_all
+1 failed, 827 passed, 2 warnings in 16.46s
+
+exit_code=1

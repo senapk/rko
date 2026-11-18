@@ -1,0 +1,33 @@
+{
+  "reference_commit": "66b1b77827146e0ab2091c75cad87b9f0061594d",
+  "python_version": "3.12.13",
+  "sources_sha256": {
+    "tko/loader/cio_parser.py": "6d4ebf73bd54189bca1fc88448f14060169718e072d4524ae4a542a269c8eba6",
+    "tko/loader/loader.py": "8166a5921dc85af3f3695daad4164dd48f947698156a350591c383deded25edc",
+    "tko/loader/tio_parser.py": "c888af0a303a2c9558f6c94880961fb1732466953e4587f5bd6103dee84c264b",
+    "tko/loader/toml_parser.py": "c6e0fa9e75af514e170c15d8a28e87e600640824190a9491e9cb9a516e0172f7"
+  },
+  "fixtures_sha256": {
+    "tests/compat/fixtures/cio/basic.md": "b5868747ed32e3bca6df77c7a5a349b4ad9399c59e0a762476d5d876af6a5fab",
+    "tests/compat/fixtures/cio/empty.md": "740a31fab9100d317da06165447f4e8418a16a62b934ad2f777552a9c9d8b70a",
+    "tests/compat/fixtures/cio/comments.md": "f0912178f2abbe258dcdde698a06798f87211f3fd86496d5d2c2c995674aed7c",
+    "tests/compat/fixtures/cio/continuous.md": "a406e2ab91b313ea9e0427a7f3e9e77e22bb032c8ac5d041bb559a34943491b3",
+    "tests/compat/fixtures/cio/fenced.md": "252d9ea6aee1ebd92be8ca540e6f626969ecb985c0581ffbaae441c21f6b05d3",
+    "tests/compat/fixtures/cio/manifest.json": "a1d98b1f6a435996005a8cae8a47a544a7ec0f4af53777200c3433c6eb128efa",
+    "tests/compat/fixtures/cio/unfinished.md": "99798b9b943522922f220c0bc197d5f8c054db36fb443ce3683c573121f2f137",
+    "tests/compat/fixtures/cio/dollar-lines.md": "d5363eba1cd6de66fa15d29dfe878d3eafc4283e48ce3f1ad0918989e32a93a5",
+    "tests/compat/fixtures/cio/crlf.md": "ce8294f6d6583cc7ea4c4775d52e9cc7f6ad5130f4ed308708dd553928132620",
+    "tests/compat/fixtures/cio/two-cases.md": "3af4f2ffbf878ac36ec3648a9d35693db6f1d8a0bf961971debb4f3ae139bfab",
+    "tests/compat/fixtures/cio/headers.md": "79590d644b48ce67d2d3559712bc67d50ea2cb057eecad40eac008edb083067d",
+    "tests/compat/fixtures/markdown/toml-only.md": "6e59d2ff8d3e5442251ee3e38ddae53cbecb628d73646d6d8ae15413bc054442",
+    "tests/compat/fixtures/markdown/tio-and-cio.md": "7aedb40d565db90529e21effe2389740d0490c99437ee17c8c24266ec92b4663",
+    "tests/compat/fixtures/markdown/manifest.json": "6b02cabc380ecd05dd6762415882b3010eb1681ff85677a37fff31e78304849f",
+    "tests/compat/fixtures/markdown/all-formats.md": "1dec98ad715387a9f5016172dc90c63b770f7e6939009ed76151ca6b342e9a83",
+    "tests/compat/fixtures/markdown/no-tests.md": "2abe9927104ed9ae9269477c4f26eee3b1bc8b00694a0cfcc5996a4e95a2c9c7",
+    "tests/compat/fixtures/markdown/fence-language.md": "52adcdf7d52e5a4382490baf58dd0c348d197a74a122195c440c1fad7d39d3b4",
+    "tests/compat/fixtures/markdown/invalid-toml.md": "3cb96c157f0c7b59bef8db7f09c4f319159c4f55b1a8aba844b3d60541910283"
+  },
+  "normalizations": [
+    "origens lógicas relativas; Loader.parse_source usa Decoder na entrada Markdown"
+  ]
+}

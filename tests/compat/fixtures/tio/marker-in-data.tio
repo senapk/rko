@@ -1,0 +1,9 @@
+>>>>>>>> INSERT dados
+linha
+== EXPECT
+intermediário
+======== EXPECT
+fim
+<< FINISH
+restante
+<<<<<<<< FINISH

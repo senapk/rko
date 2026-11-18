@@ -1,0 +1,3 @@
+case=a
+input=x
+output=case=literal

@@ -1,0 +1,633 @@
+{
+  "empty_template": "[[tests]]\nlabel = ''\ninput = '''\n'''\noutput = '''\n'''\n",
+  "scenarios": [
+    {
+      "cases": [
+        {
+          "expected": "3\n",
+          "input": "1 2\n",
+          "name": "soma",
+          "toml": "[[tests]]\nlabel = 'soma'\ninput = '''\n1 2\n'''\noutput = '''\n3\n'''\n"
+        }
+      ],
+      "error": null,
+      "id": "basic",
+      "stderr": "",
+      "stdout": ""
+    },
+    {
+      "cases": [
+        {
+          "expected": "",
+          "input": "",
+          "name": "",
+          "toml": "[[tests]]\ninput = '''\n\n'''\noutput = '''\n\n'''\n"
+        }
+      ],
+      "error": null,
+      "id": "empty-values",
+      "stderr": "",
+      "stdout": ""
+    },
+    {
+      "cases": [
+        {
+          "expected": "y\n\n",
+          "input": "x\n\n",
+          "name": "",
+          "toml": "[[tests]]\ninput = '''\nx\n\n'''\noutput = '''\ny\n\n'''\n"
+        }
+      ],
+      "error": null,
+      "id": "newlines",
+      "stderr": "",
+      "stdout": ""
+    },
+    {
+      "cases": [
+        {
+          "expected": "c\n",
+          "input": "a\nb\n",
+          "name": "linha",
+          "toml": "[[tests]]\nlabel = 'linha'\ninput = '''\na\nb\n'''\noutput = '''\nc\n'''\n"
+        }
+      ],
+      "error": null,
+      "id": "multiline",
+      "stderr": "",
+      "stdout": ""
+    },
+    {
+      "cases": [
+        {
+          "expected": "café\n",
+          "input": "café\n",
+          "name": "ação",
+          "toml": "[[tests]]\nlabel = 'ação'\ninput = '''\ncafé\n'''\noutput = '''\ncafé\n'''\n"
+        }
+      ],
+      "error": null,
+      "id": "unicode",
+      "stderr": "",
+      "stdout": ""
+    },
+    {
+      "cases": [
+        {
+          "expected": "y\n",
+          "input": "x\n",
+          "name": "a'b",
+          "toml": "[[tests]]\nlabel = \"a'b\"\ninput = '''\nx\n'''\noutput = '''\ny\n'''\n"
+        }
+      ],
+      "error": null,
+      "id": "label-quotes",
+      "stderr": "",
+      "stdout": ""
+    },
+    {
+      "cases": [
+        {
+          "expected": "y\n",
+          "input": "x\n",
+          "name": "a\tb\n",
+          "toml": "[[tests]]\nlabel = 'a\\tb\\n'\ninput = '''\nx\n'''\noutput = '''\ny\n'''\n"
+        }
+      ],
+      "error": null,
+      "id": "label-controls",
+      "stderr": "",
+      "stdout": ""
+    },
+    {
+      "cases": [
+        {
+          "expected": "x\n",
+          "input": "a'''b\n",
+          "name": "",
+          "toml": "[[tests]]\ninput = '''\na'''b\n'''\noutput = '''\nx\n'''\n"
+        }
+      ],
+      "error": null,
+      "id": "literal-delimiter",
+      "stderr": "",
+      "stdout": ""
+    },
+    {
+      "cases": [],
+      "error": null,
+      "id": "missing-input",
+      "stderr": "",
+      "stdout": "aviso: caso 1 inválido: {'label': 'faltando', 'output': 'x'}\n"
+    },
+    {
+      "cases": [],
+      "error": null,
+      "id": "missing-output",
+      "stderr": "",
+      "stdout": "aviso: caso 1 inválido: {'input': 'x'}\n"
+    },
+    {
+      "cases": [],
+      "error": null,
+      "id": "missing-both",
+      "stderr": "",
+      "stdout": "aviso: caso 1 inválido: {}\n"
+    },
+    {
+      "cases": [
+        {
+          "expected": "y\n",
+          "input": "x\n",
+          "name": "",
+          "toml": "[[tests]]\ninput = '''\nx\n'''\noutput = '''\ny\n'''\n"
+        },
+        {
+          "expected": "b\n",
+          "input": "a\n",
+          "name": "",
+          "toml": "[[tests]]\ninput = '''\na\n'''\noutput = '''\nb\n'''\n"
+        }
+      ],
+      "error": null,
+      "id": "mixed-valid-invalid",
+      "stderr": "",
+      "stdout": "aviso: caso 2 inválido: {'label': 'sem'}\n"
+    },
+    {
+      "cases": [],
+      "error": {
+        "message": "caso 2 inválido",
+        "type": "ValueError"
+      },
+      "id": "non-dict-case",
+      "stderr": "",
+      "stdout": ""
+    },
+    {
+      "cases": [],
+      "error": null,
+      "id": "non-list-tests",
+      "stderr": "",
+      "stdout": ""
+    },
+    {
+      "cases": [],
+      "error": null,
+      "id": "no-tests",
+      "stderr": "",
+      "stdout": ""
+    },
+    {
+      "cases": [],
+      "error": null,
+      "id": "empty-document",
+      "stderr": "",
+      "stdout": ""
+    },
+    {
+      "cases": [],
+      "error": null,
+      "id": "syntax-error",
+      "stderr": "",
+      "stdout": ""
+    },
+    {
+      "cases": [],
+      "error": null,
+      "id": "duplicate-key",
+      "stderr": "",
+      "stdout": ""
+    },
+    {
+      "cases": [
+        {
+          "expected": "-17\n",
+          "input": "42\n",
+          "name": "",
+          "toml": "[[tests]]\ninput = '''\n42\n'''\noutput = '''\n-17\n'''\n"
+        }
+      ],
+      "error": null,
+      "id": "numeric-values",
+      "stderr": "",
+      "stdout": ""
+    },
+    {
+      "cases": [
+        {
+          "expected": "False\n",
+          "input": "True\n",
+          "name": "",
+          "toml": "[[tests]]\ninput = '''\nTrue\n'''\noutput = '''\nFalse\n'''\n"
+        }
+      ],
+      "error": null,
+      "id": "boolean-values",
+      "stderr": "",
+      "stdout": ""
+    },
+    {
+      "cases": [
+        {
+          "expected": "[]\n",
+          "input": "[1, 'x', True]\n",
+          "name": "",
+          "toml": "[[tests]]\ninput = '''\n[1, 'x', True]\n'''\noutput = '''\n[]\n'''\n"
+        }
+      ],
+      "error": null,
+      "id": "array-values",
+      "stderr": "",
+      "stdout": ""
+    },
+    {
+      "cases": [
+        {
+          "expected": "{'b': False}\n",
+          "input": "{'z': 1, 'a': 'x'}\n",
+          "name": "",
+          "toml": "[[tests]]\ninput = '''\n{'z': 1, 'a': 'x'}\n'''\noutput = '''\n{'b': False}\n'''\n"
+        }
+      ],
+      "error": null,
+      "id": "table-values",
+      "stderr": "",
+      "stdout": ""
+    },
+    {
+      "cases": [
+        {
+          "expected": "1e+20\n",
+          "input": "1.0\n",
+          "name": "",
+          "toml": "[[tests]]\ninput = '''\n1.0\n'''\noutput = '''\n1e+20\n'''\n"
+        }
+      ],
+      "error": null,
+      "id": "float-values",
+      "stderr": "",
+      "stdout": ""
+    },
+    {
+      "cases": [
+        {
+          "expected": "-inf\n",
+          "input": "nan\n",
+          "name": "",
+          "toml": "[[tests]]\ninput = '''\nnan\n'''\noutput = '''\n-inf\n'''\n"
+        }
+      ],
+      "error": null,
+      "id": "special-floats",
+      "stderr": "",
+      "stdout": ""
+    },
+    {
+      "cases": [
+        {
+          "expected": "y\n",
+          "input": "x\n",
+          "name": 7,
+          "toml": "[[tests]]\nlabel = 7\ninput = '''\nx\n'''\noutput = '''\ny\n'''\n"
+        }
+      ],
+      "error": null,
+      "id": "label-number",
+      "stderr": "",
+      "stdout": ""
+    },
+    {
+      "cases": [
+        {
+          "expected": "y\n",
+          "input": "x\n",
+          "name": false,
+          "toml": "[[tests]]\ninput = '''\nx\n'''\noutput = '''\ny\n'''\n"
+        }
+      ],
+      "error": null,
+      "id": "label-false",
+      "stderr": "",
+      "stdout": ""
+    },
+    {
+      "cases": [
+        {
+          "expected": "y\n",
+          "input": "x\n",
+          "name": [
+            1,
+            "a"
+          ],
+          "toml": "[[tests]]\nlabel = [1, 'a']\ninput = '''\nx\n'''\noutput = '''\ny\n'''\n"
+        }
+      ],
+      "error": null,
+      "id": "label-array",
+      "stderr": "",
+      "stdout": ""
+    },
+    {
+      "cases": [
+        {
+          "expected": "y\n",
+          "input": "x\n",
+          "name": "",
+          "toml": "[[tests]]\ninput = '''\nx\n'''\noutput = '''\ny\n'''\n"
+        }
+      ],
+      "error": null,
+      "id": "load-ignored",
+      "stderr": "",
+      "stdout": ""
+    },
+    {
+      "cases": [
+        {
+          "expected": "C\n",
+          "input": "c\n",
+          "name": "filho",
+          "toml": "[[tests]]\nlabel = 'filho'\ninput = '''\nc\n'''\noutput = '''\nC\n'''\n"
+        },
+        {
+          "expected": "P\n",
+          "input": "p\n",
+          "name": "pai",
+          "toml": "[[tests]]\nlabel = 'pai'\ninput = '''\np\n'''\noutput = '''\nP\n'''\n"
+        }
+      ],
+      "error": null,
+      "id": "load-relative",
+      "stderr": "",
+      "stdout": ""
+    },
+    {
+      "cases": [
+        {
+          "expected": "C\n",
+          "input": "c\n",
+          "name": "filho",
+          "toml": "[[tests]]\nlabel = 'filho'\ninput = '''\nc\n'''\noutput = '''\nC\n'''\n"
+        }
+      ],
+      "error": null,
+      "id": "load-absolute",
+      "stderr": "",
+      "stdout": ""
+    },
+    {
+      "cases": [],
+      "error": {
+        "message": "[Errno 2] No such file or directory: '{ROOT}/missing.toml'",
+        "type": "FileNotFoundError"
+      },
+      "id": "load-missing",
+      "stderr": "",
+      "stdout": ""
+    },
+    {
+      "cases": [
+        {
+          "expected": "C\n",
+          "input": "c\n",
+          "name": "ciclo",
+          "toml": "[[tests]]\nlabel = 'ciclo'\ninput = '''\nc\n'''\noutput = '''\nC\n'''\n"
+        },
+        {
+          "expected": "R\n",
+          "input": "r\n",
+          "name": "raiz",
+          "toml": "[[tests]]\nlabel = 'raiz'\ninput = '''\nr\n'''\noutput = '''\nR\n'''\n"
+        }
+      ],
+      "error": null,
+      "id": "load-cycle",
+      "stderr": "",
+      "stdout": ""
+    },
+    {
+      "cases": [
+        {
+          "expected": "P\n",
+          "input": "p\n",
+          "name": "",
+          "toml": "[[tests]]\ninput = '''\np\n'''\noutput = '''\nP\n'''\n"
+        }
+      ],
+      "error": null,
+      "id": "load-invalid",
+      "stderr": "",
+      "stdout": ""
+    },
+    {
+      "cases": [
+        {
+          "expected": "olá\n",
+          "input": "café\n",
+          "name": "",
+          "toml": "[[tests]]\ninput = '''\ncafé\n'''\noutput = '''\nolá\n'''\n"
+        }
+      ],
+      "error": null,
+      "id": "load-latin1",
+      "stderr": "",
+      "stdout": ""
+    },
+    {
+      "cases": [
+        {
+          "expected": "x\n",
+          "input": "café\n",
+          "name": "",
+          "toml": "[[tests]]\ninput = '''\ncafé\n'''\noutput = '''\nx\n'''\n"
+        }
+      ],
+      "error": null,
+      "id": "load-nfc",
+      "stderr": "",
+      "stdout": ""
+    },
+    {
+      "cases": [
+        {
+          "expected": "y\n",
+          "input": "x\n",
+          "name": "",
+          "toml": "[[tests]]\ninput = '''\nx\n'''\noutput = '''\ny\n'''\n"
+        }
+      ],
+      "error": null,
+      "id": "crlf",
+      "stderr": "",
+      "stdout": ""
+    },
+    {
+      "cases": [
+        {
+          "expected": "-123456789012345678901234567890\n",
+          "input": "123456789012345678901234567890\n",
+          "name": "",
+          "toml": "[[tests]]\ninput = '''\n123456789012345678901234567890\n'''\noutput = '''\n-123456789012345678901234567890\n'''\n"
+        }
+      ],
+      "error": null,
+      "id": "integer-beyond-i64",
+      "stderr": "",
+      "stdout": ""
+    },
+    {
+      "cases": [
+        {
+          "expected": "36893488147419103231\n",
+          "input": "79228162514264337593543950335\n",
+          "name": "",
+          "toml": "[[tests]]\ninput = '''\n79228162514264337593543950335\n'''\noutput = '''\n36893488147419103231\n'''\n"
+        }
+      ],
+      "error": null,
+      "id": "large-hex",
+      "stderr": "",
+      "stdout": ""
+    },
+    {
+      "cases": [
+        {
+          "expected": "__tko_bigint_0\n",
+          "input": "123456789012345678901234567890\n",
+          "name": "",
+          "toml": "[[tests]]\ninput = '''\n123456789012345678901234567890\n'''\noutput = '''\n__tko_bigint_0\n'''\n"
+        }
+      ],
+      "error": null,
+      "id": "large-in-string",
+      "stderr": "",
+      "stdout": ""
+    },
+    {
+      "cases": [],
+      "error": null,
+      "id": "large-invalid-leading-zero",
+      "stderr": "",
+      "stdout": ""
+    },
+    {
+      "cases": [
+        {
+          "expected": "y\n",
+          "input": "x\n",
+          "name": "",
+          "toml": "[[tests]]\ninput = '''\nx\n'''\noutput = '''\ny\n'''\n"
+        }
+      ],
+      "error": null,
+      "id": "load-bigint",
+      "stderr": "",
+      "stdout": ""
+    },
+    {
+      "cases": [
+        {
+          "expected": "y\n",
+          "input": "x\n",
+          "name": 123456789012345678901234567890,
+          "toml": "[[tests]]\nlabel = 123456789012345678901234567890\ninput = '''\nx\n'''\noutput = '''\ny\n'''\n"
+        }
+      ],
+      "error": null,
+      "id": "label-bigint",
+      "stderr": "",
+      "stdout": ""
+    },
+    {
+      "cases": [
+        {
+          "expected": "[datetime.datetime(1979, 5, 27, 7, 32, tzinfo=datetime.timezone.utc)]\n",
+          "input": "[datetime.date(1979, 5, 27), datetime.time(7, 32)]\n",
+          "name": "",
+          "toml": "[[tests]]\ninput = '''\n[datetime.date(1979, 5, 27), datetime.time(7, 32)]\n'''\noutput = '''\n[datetime.datetime(1979, 5, 27, 7, 32, tzinfo=datetime.timezone.utc)]\n'''\n"
+        }
+      ],
+      "error": null,
+      "id": "datetime-in-array",
+      "stderr": "",
+      "stdout": ""
+    },
+    {
+      "cases": [
+        {
+          "expected": "07:32:00.001000\n",
+          "input": "1979-05-27 07:32:00.123456-03:00\n",
+          "name": "",
+          "toml": "[[tests]]\ninput = '''\n1979-05-27 07:32:00.123456-03:00\n'''\noutput = '''\n07:32:00.001000\n'''\n"
+        }
+      ],
+      "error": null,
+      "id": "datetime-scalar",
+      "stderr": "",
+      "stdout": ""
+    },
+    {
+      "cases": [
+        {
+          "expected": "y\n",
+          "input": "x\n",
+          "name": {
+            "$python_type": "datetime",
+            "iso": "1979-05-27T07:32:00+00:00"
+          },
+          "toml": "[[tests]]\nlabel = datetime.datetime(1979, 5, 27, 7, 32, tzinfo=datetime.timezone.utc)\ninput = '''\nx\n'''\noutput = '''\ny\n'''\n"
+        }
+      ],
+      "error": null,
+      "id": "label-datetime",
+      "stderr": "",
+      "stdout": ""
+    },
+    {
+      "cases": [
+        {
+          "expected": "y\n",
+          "input": "x\n",
+          "name": {
+            "$python_float": "nan"
+          },
+          "toml": "[[tests]]\nlabel = nan\ninput = '''\nx\n'''\noutput = '''\ny\n'''\n"
+        }
+      ],
+      "error": null,
+      "id": "label-nan",
+      "stderr": "",
+      "stdout": ""
+    },
+    {
+      "cases": [
+        {
+          "expected": "[123456789012345678901234567890]\n",
+          "input": "{'large': 123456789012345678901234567890}\n",
+          "name": "",
+          "toml": "[[tests]]\ninput = '''\n{'large': 123456789012345678901234567890}\n'''\noutput = '''\n[123456789012345678901234567890]\n'''\n"
+        }
+      ],
+      "error": null,
+      "id": "nested-table-bigint",
+      "stderr": "",
+      "stdout": ""
+    },
+    {
+      "cases": [
+        {
+          "expected": "x\n",
+          "input": "{'123456789012345678901234567890': 'value'}\n",
+          "name": "",
+          "toml": "[[tests]]\ninput = '''\n{'123456789012345678901234567890': 'value'}\n'''\noutput = '''\nx\n'''\n"
+        }
+      ],
+      "error": null,
+      "id": "bigint-numeric-key",
+      "stderr": "",
+      "stdout": ""
+    }
+  ],
+  "schema_version": 1
+}

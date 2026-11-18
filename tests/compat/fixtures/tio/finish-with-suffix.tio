@@ -1,0 +1,5 @@
+>>>>>>>> INSERT nome
+a
+======== EXPECT
+b
+<<<<<<<< FINISH extra

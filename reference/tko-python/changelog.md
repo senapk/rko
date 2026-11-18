@@ -1,0 +1,874 @@
+# Changelog
+
+- Unreleased
+  - docs: renovação do README (badges, visão geral, quick start e navegação por perfis)
+  - docs: migração de conteúdo longo de criação/conversão de testes para a wiki
+  - docs: padronização editorial dos guias principais (nomenclatura e links)
+  - docs: adição de template de PR com checklist obrigatório de documentação
+  - docs: adição de template de issue para bugs de documentação
+  - docs: adição de workflow CI para validação de links de README/wiki
+
+- 9.2.0
+  - add: layout improvements
+  - refactor: task logic and types
+- 9.0.0
+  - add: new help panel with more detailed instructions and tips
+  - refactor: all grammar to describe tasks and quests in a more intuitive way
+  - remove cluster concept
+- 8.5.3
+  - fix: creating settings dir if not exists
+- 8.5.2
+  - fix: zig language draft
+- 8.5.1
+  - fix: Path error if space in path for runner
+- 8.5.0
+  - add: new drafts and languagens can be added by users in languages.toml
+- 8.4.0
+  - add: change to pathlib Path instead str
+  - fix: source remote add url
+  
+- 8.3.2
+  - fix: remove charset-normalizer and chardet dependencies and code
+  - add: improved drafts generation
+  - fix: yaml front matter formatting
+- 8.3.1
+  - fix: drafts templates
+- 8.3.0:
+  - add: changing Readme.md to README.md in all places
+  - add: changing default drafts to .cache/drafts
+- 8.2.1:
+  - fix: error in argparse for global cache
+  - refactor: quest_view
+- 8.2.0:
+  - add: argparse changes to simplify usage and add help messages
+- 8.1.0
+  - add: daily cache access for tko version
+  - add: feno and mico integrated in tko build
+- 8.0.0
+  - add: rep sources working without mapi file
+- 7.9.1 
+  - fix: tasktree width calculation
+  - add: change time to t, self evaluation to a, palette to p
+  - add: many small improvements in gui and calibration
+- 7.9.0
+  - refactor: tasktree to add feedback symbol and separate logic
+  - add: shift T to toggle time
+- 7.8.1
+  - fix: reload game erasing tasks
+  - fix: tasks not saving after grading 
+- 7.8.0
+  - fix: error in xray when log in cache fixed
+  - fix: floaging not loading all text
+- 7.7.0
+  - add: adding .toml support for test cases
+  - add: changing go mode to use go build instead of go run.
+  - add: creating drafts using r(rascunho) na tela principal.
+  - add: renaming config to palette
+- 7.6.0
+  - add: xray mode to see task versions with X key
+  - add: unfold task versions to temp folder with V key
+  - add: open versions with default opener cmd
+  - add: time graph and runs graph
+- 7.5.0
+  - add: improved xray and patch log opener with X and V
+- 7.4.6
+  - fix: remove debug msg
+- 7.4.5
+  - fix: remote legacy error
+- 7.4.4
+  - fix: clone mode fix if cache missing
+  - fix: link and file rewrite in RepSource
+- 7.4.3
+  - fix: windows \ fixed in Absolute
+- 7.4.2
+  - fix: os.sep erros on local download for windows
+- 7.4.1
+  - fix: relative link do local folder figures in clone or external file rep mode
+- 7.4.0
+  - add: new local source mode
+  - fix: better error messages
+  - default repositories using git clone mode
+  - parameter changed from -r to -g for 'init' and 'source' add
+- 7.3.2
+  - fix: local source working
+- 7.3.1
+  - fix ts run
+  - fix all tests
+- 7.3.0
+  - spaces and accents problem fixed
+  - paths with spaces fixed
+- 7.2.2
+  - add: multi source mode
+- 7.0.0
+  - del: legacy code for XP, old log loading, old task markup
+- 6.5.0
+  - add: betters colors for task tree
+  - add: better logic for download tasks again
+  - add: config option to delete task folder
+  - fix: round error in percentage
+- 6.4.1
+  - fix: search mode error
+  - fix: better msg error for parsing Readme.md
+- 6.4.0
+  - add: filter controls enabled
+- 6.3.3
+  - fix: track error sum floats
+- 6.3.2
+  - fix: track error if no tracks defined
+- 6.3.1
+  - add: show track on quest title
+- 6.3.0
+  - fix: track calculation
+- 6.2.0
+  - add: main bar showing only opened skills
+- 6.1.1
+  - fix: floating grade grade error
+- 6.1.1
+  - fix: run outside repository
+  - fix: patch pytest
+- 6.1.0
+  - add: mico classroom scripts
+- 6.0.7
+  - add: changing x label for daily graph for week count
+- 6.0.6
+  - add: mono color mode for tko rep graph
+- 6.0.5
+  - add: fix tko rep graph and tko rep resume
+- 6.0.4
+  - add: fix not loading cove tag for coverage
+- 6.0.3
+  - add: daily progress throughout the course
+- 6.0.2
+  - add: adjusted skill calculation
+- 6.0.1
+  - add: change task value to use sigmoid
+  - fix: skills and xp in task tree
+  - fix: color in floating feedback
+  - fix: fix old values for edge 5 if flow < 6
+  - fix: erro opening a non existing repository
+- 6.0.0
+  - add: refactored all log system
+- 5.3.14
+  - add: eval change lines to len
+- 5.3.13
+  - add: feno grading mode to load config or readme
+- 5.2.12
+  - rm: unused dependencies
+  - add: padding in eval mode
+- 5.2.11
+  - add: eval mode option to use --none or --all to show all diffs or none diffs
+- 5.2.10
+  - add: default timeout for eval now are 30 seconds
+- 5.2.9
+  - add: eval default uses first diff mode to better debug
+- 5.2.8
+  - add: eval dont store log or file version and add a pad after label
+- 5.2.7
+  - add: better self eval mode setting autonomy depending approach and if is leet code
+- 5.2.6
+  - add: better self eval mode setting autonomy depending approach
+- 5.2.5
+  - fix: regex to load .tio not accepting empty spaces after FINISH
+- 5.2.4
+  - fix: fix task graph colors
+  - fix: fix task graph line and time calculation
+- 5.2.3
+  - add: eval with report file option
+- 5.2.2
+  - add: eval mode without unicode symbols
+- 5.2.1
+  - add: improvements on eval mode with timeout and abort in exec errors
+- 5.2.0
+  - add: eval mode in tko run
+  - refactor: modes --none and --all for show all diffs or none diffs
+- 5.1.6
+  - add: if task outside a repo, load any language in autoload
+- 5.1.5
+  - add: runner with FORCE_COLOR=0 and NO_COLOR=1
+- 5.1.4
+  - fix: compact dont hide diff, use --none for this
+- 5.1.3
+  - rm : eval mode no more forces quiet output
+- 5.1.2
+  - add: repository remote can be null or '' or removed to load only local files
+- 5.1.1
+  - add: changed run --eval info order
+  - fix: elapsed time if time decreases
+- 5.1.0
+- 5.0.0
+  - fix: \r\n error in diff
+  - add: eval mode in tko run
+- 4.9.0
+  - fix: all error of types in tests
+  - add: python command now uses python3 instead of python
+  - add: % in the end of the line in tko run
+- 4.8.1
+  - add: improved standalone diff output
+- 4.8.0
+  - add: tko diff now suport text comparison instead of only files
+- 4.7.2
+  - fix: refator all files to remove typing List, Dict, Tuple, Set, Union, Optional
+- 4.7.1
+  - add: call tui from run using --tui or -t
+  - add: better error msgs creating a repo inside another
+- 4.7.0
+  - fix: standalone run and tui generating log entries
+- 4.6.3
+  - add: return should be 0 if no error in tko run
+- 4.6.2
+  - add: Change gui mode to tui mode
+- 4.6.1
+  - add: Inserting html in mapi.json without using pandoc
+- 4.6.0
+  - add: Text class improved for better color handling
+  - add: tko run uses raw mode
+  - add: tko gui open curses mode
+  - add: config files for pytest find path correctly
+  - add: removing html from mapi.json
+  - add: .hide and .exec files to setup required and keep files
+  - add: remove old config.json support
+- 4.5.0
+  - add: better floating messages
+  - add: html filter for pandoc versions
+- 4.4.0
+  - add: improved diff colors and layout
+- 4.3.0
+  - add: graph progression improved
+  - add: graph cache
+- 4.2.0
+  - fix: backspace in floating choice
+  - add: dealing with git merge tags in yaml config files
+- 4.1.3
+  - fix: calibrate avoiding duplicate key
+- 4.1.2
+  - fix: feno indexer refactor
+- 4.1.1
+  - add: changing "tko test" to "tko exec"
+- 4.1.0
+  - add: haskell support
+- 4.0.2
+  - add: support to remote repositories beyond fup, ed, poo
+- 4.0.1
+  - add: clear buffer in tester run
+  - add: windows error erasing read-only files
+- 4.0.0
+  - add: calibrate key up, left, down, right
+- 3.9.6
+  - fix: search empty going down
+  - add: using u to open url
+  - add: adding HJLK to move
+- 3.9.5
+  - add: new imagens
+- 3.9.4
+  - fix: index error in diff
+- 3.9.2
+  - add: stars in percent
+- 3.9.0
+  - add: feedback improved with description, desire, effort
+- 3.8.0
+  - add: modo gamer
+  - add: loading xp from tasks
+  - add: quest percent loading using opt
+- 3.7.0
+  - fix: error in uniplot
+  - fix: refactor to pyright strict
+- 3.6.3
+  - Adding .mod to drafts in filter
+- 3.6.1
+  - fix: error opening readme as language draft
+- 3.6.0
+  - add: better download messages for down problem
+  - add: Opener now opens all md files in the folder with drafts
+- 3.5.6
+  - add: download problem again makes a backup of the previous version in label+index
+- 3.5.3
+  - fix: command not found error
+- 3.5.2
+  - fix: fix opening editing files with spaces
+- 3.5.1
+  - fix: interactive mode in paths with spaces
+- 3.5.0
+  - add: stop execution tests after first runtime error
+- 3.4.1
+  - add: improving layout to show WASD option in all modes
+- 3.4.0
+  - add: using ASDW to move up and down in all modes, search, grade, tree, tester
+- 3.3.1
+  - add: [] to move up and down in all modes
+- 3.3.0
+  - add: using backup mode for repository.yaml and settings.yaml
+- 3.2.0
+  - fix: error in paths with spaces
+- 3.1.1
+  - fix: renaming name conflicts to improve mypy tests
+- 3.1.0
+  - add: feno integration
+- 3.0.0
+  - add: s ranking in approach
+- 2.9.0
+  - add: backup action to preserve repository.yaml
+  - add: filter tree by language
+- 2.8.5
+  - add: update message inside tko open gui
+  - fix: error not loading all test cases in problem
+- 2.8.4
+  - fix: error in graph loading many times set_log_files
+- 2.8.3
+  - moving requirement and minimun inside text
+- 2.8.2
+  - fixed weird behavior in graph in codespace generating str instead list\[str\]
+- 2.8.1
+  - fixed weird behavior in graph in codespace generating str instead list\[str\]
+- 2.8.0
+  - fixed time icon in tester
+  - fixed naming of all buttons
+  - fixed graph showing in play
+  - graph selector with g in 3 options
+  - removed reward from tasktree
+- 2.7.0
+  - add: feedback evaluate changed and keys for evaluate
+  - add: using hjkl instead asdw
+- 2.6.8
+  - fix: error if selecting .hpp file in c++ mode
+- 2.6.7
+  - fix: bug invalid idx in tester
+- 2.6.6
+  - fix: compilation error
+- 2.6.5
+  - fix: init
+- 2.6.3
+  - fix: init
+- 2.6.1
+  - week graphs on cluster, day graphs on quests
+- 2.6.0
+  - add: week and day graphs
+- 2.5.5
+  - fix: windows curses using pyproject.toml
+- 2.5.4
+  - change task info in repo to {} key value string
+- 2.5.3
+  - settings.json moved to settings.yaml
+- 2.5.2
+  - task types refactored to # and @
+  - remote source from rep can be url, inside readme or outside readme
+  - task source can be static inside database, remote url or import from outside database folder
+  - history store pick and back actions
+  - rm draft old pattern outside mapi.json
+- 2.5.1
+  - add: pipx message
+  - add: better bars for understanding
+- 2.5.0
+  - add: task graph at the side of the tree task
+- 2.4.3
+  - add: filter updated to // ADD! instead //ADD!
+- 2.4.1
+  - add: draft for ts fixed
+  - add: code for replace input in ts improved
+- 2.4.0
+  - add: new input for typescript
+- 2.3.1
+  - fix: error in search
+- 2.3.0
+  - add: new evaluate menu
+- 2.2.3
+  - fix: change diff mode
+- 2.2.2
+  - refactor tasktree with yellow markers for dependencies
+- 2.2.0
+  - refactor tasktree quest dependencies
+- 2.1.0
+  - tester screen refactored and interactive mode improved
+- 2.0.5
+  - fix: main image owl
+  - fix: stop open cases.tio in opener
+- 2.0.4
+  - fix: critical error in search
+  - fix: error sending { } as output of program
+- 2.0.3
+  - fix: fix version migration
+- 2.0.2
+  - fix: small error in init
+- 2.0.1
+  - fix: critical bug initializing rep with remote source
+- 2.0.0
+  - fix: open rep with json error
+  - fix: open history.csv with git diff markers
+  - fix: rename remote to database
+  - fix: change repository.json to repository.yaml
+  - fix: grade message feedback
+  - fix: colors and order in task view
+- 1.9.4
+  - fix: rec folder search in play
+  - fix: filter mode eating last new line
+- 1.9.3
+  - fix: tracker storing percentage using ljust instead rjust
+  - fix: changed symbol to focus test case to ()
+  - fix: dealing with crlf in windows
+  - fix: adding -Wno-deprecated to c++ compiler
+- 1.9.2
+  - add: removed global folders, only cmds tko init and tko play are avaliable now
+- 1.9.1
+  - add: dependence mismatch
+- 1.9.0
+  - add: tracker now uses incremental patches do store changes in a single json per file
+- 1.8.6
+  - fix: change esbuild command to npx esbuild to allow local instalation
+- 1.8.5
+  - fix: interactive msg
+- 1.8.4
+  - fix: rewriting ts and js files without changes in tracking
+- 1.8.3
+  - fix: searching error if empty entry
+- 1.8.1
+  - add: splitlines instead split("\n")
+- 1.8.0
+  - add: yaml file to support any language
+  - rm: old description in Readme
+- 1.7.1
+  - fix: image shortcuts
+  - fix: better error msg for start and play
+- 1.7.0
+  - fix: regex loading pattern for tio
+  - refactor: pytests
+- 1.6.2
+  - fix: encoding error
+- 1.6.1
+  - fix: progress cache invalidation on logger
+- 1.6.0
+  - add: added daily.json to keep track of daily progress
+- 1.5.0
+  - add: refactored local repositories and commands
+- 1.4.3
+  - fix: downloading required, keep and upload
+- 1.4.2
+  - fix: removing debug messages
+- 1.4.1
+  - fix: cases with simple readme mode in play
+- 1.4.0
+  - fix: removing tracker from cmds
+  - fix: ajusting tracker extensions
+  - add: activate change label according with task action
+  - fix: diff with test --all
+- 1.3.4
+  - fix: regex error in windows
+- 1.3.3
+  - add: version in repository.cfg
+  - add: tko rep upgrade folder
+- 1.3.2
+  - add: readme.md to autoload testes if any .tio, .vpl or .cases file is found
+- 1.3.1
+  - add: simple model to describe readme tasks, quests and clusters
+  - fix: tasks without quest or cluster added in unamed quests and clusters
+- 1.3.0
+  - add: local rep mode
+  - fix: filter mode
+- 1.2.2
+  - fix: regex improved for .vpl files
+- 1.2.1
+  - add: change .cache to .tko_cache
+- 1.2.0
+  - fix: self reference bug in quests
+- 1.1.4
+  - add: refactor filter mode and pattern
+- 1.1.0
+  - refactor: down
+  - update: quest and task parsers and models
+- 1.0.1
+  - add: support to old tio model
+- 1.0.0
+  - add: changed tio model to #INPUT, #OUTPUT, #END
+- 0.35.2
+  - add: mass mark on palette
+  - fix: bug in search mode when no results
+  - fix: bug in search mode when need activate admin
+  - fix: bug in admin mode frame color
+- 0.35.1
+  - rm: bug in set language
+- 0.35.0
+  - rm. removed dependence from graphviz using pydot instead
+- 0.34.2
+  - add: better search mode
+- 0.34.1
+  - add: small bug fixes
+- 0.34.0
+  - add: command palette
+- 0.33.0
+  - add: self grade
+- 0.32.0
+  - add: message with self grade meaning
+- 0.31.0
+  - add: log mode enabled
+- 0.30.0
+  - add: time and diff view in tester arrow
+- 0.29.0
+  - add: improved drafts for ts and js
+- 0.28.0
+  - add: config options to borders and hud
+- 0.27.0
+  - fix: removed ts-node dependence
+  - add: change go command to test command
+- 0.26.0
+  - add: auto change mode in diff or free for typescript and javascript
+- 0.25.1
+  - fix: golang support multifiles
+- 0.25.0
+  - add: ts-node and readline-sync support for typescript
+- 0.24.4
+  - add: check update function
+- 0.24.3
+  - fix: many small desing features
+  - add: editor command working in run
+  - refactor: editor command
+- 0.24.0
+  - add: new config mode
+- 0.23.7
+  - fix: message to choose rep
+- 0.23.6
+  - fix: webbroser msgs on screen
+- 0.23.5
+  - refactor: style using self, pcolor class created
+- 0.23.3
+  - refactor: play_actions
+  - refactor: search
+  - add: graph
+- 0.23.2
+  - add: update border symbol for non nerdfonts
+  - fix: entering cdiff after quit
+  - add: min value for max_title
+- 0.23.1
+  - fix: remove default borders for linux
+- 0.23.0
+  - change Principal apperence in cdiff
+- 0.22.9
+  - add: disable fortune messages
+- 0.22.8
+  - fix: new items bug
+- 0.22.7
+  - fix: reset solver in run
+- 0.22.6
+  - refactor: settings files
+- 0.22.5
+  - fix: esc_delay for windows
+- 0.22.4
+  - add: tko run skip intro
+- 0.22.3
+  - fix: fix in cdiff help
+- 0.22.2
+  - add: go to end of the diff auto
+  - fix: timeout 0
+  - add: button align
+- 0.22.0
+  - add: small align fixes
+- 0.21.4
+  - add: small fixed when no internet
+- 0.21.3
+  - add: search mode with tree joins
+- 0.21.1
+  - add: random images on opening
+- 0.21.0
+  - add: auto ajustment in config and inventary bar
+- 0.20.8
+  - search finished
+- 0.20.6
+  - border default for linux
+  - align of buttons in other mode
+- 0.20.1
+  - add: timeout to execution
+- 0.20.0
+  - add: lock unit to test
+- 0.19.6
+  - add: floating if trying download without internet
+  - add: after success, dont focus unit
+- 0.19.5
+  - add: command not found open as a floating
+- 0.19.4
+  - add: better msg after open code command
+  - fix: cdiff showing focused unit only in wrong output
+- 0.19.3
+  - add: better error dealing when compiler not found
+- 0.19.2
+  - fix: enconding for windows downloading
+- 0.19.1
+  - fix: error in compile mode
+- 0.18.9
+  - add: changind default editor to open files instead folder
+- 0.18.8
+  - fix: improved help message on opening
+- 0.18.7
+  - fix: tko run loading wrong files
+- 0.18.6
+  - fix: error opening new rep
+- 0.18.4
+  - add: fix align bottom bar
+  - add: fix scrollbar
+- 0.18.3
+  - add: changing increase and decrease to + e -
+- 0.18.1
+  - add: cache mode
+- 0.17.5
+  - add: tasks show progress
+  - add: [] used to increase and decrease grade
+- 0.17.4
+  - fix: free run mode missing
+- 0.17.2
+  - add: added golang support
+  - add: improved drafts for all languages
+- 0.17.0
+  - fix: compilling error on play
+  - fix: missing entries on keys
+  - add: open folder on replit and pc using code
+  - add: geral settings with editor option
+- 0.16.0
+  - add: select main file in play
+  - add: loop in exec mode
+- 0.15.7
+  - add: auto update on replit
+  - add: xpbar moved to top
+- 0.15.6
+  - add: saving index on rep
+  - add: change message for control D in Windows
+- 0.15.5
+  - add: adding rounded corners using nerdfonts and mono color
+- 0.15.4
+  - add: each rep has his own json file inside rep folder
+- 0.15.3
+  - fix: bug on play loading errors in wrong order
+- 0.15.2
+  - add: filter solver in autoload by rep language
+  - add: show downloaded in play only if selected language was found
+  - add: rebuild wdir for better error dealing
+- 0.15.0
+  - add: compilling msgs in execution and testing
+- 0.14.8
+  - fix:.format fix
+- 0.14.7
+  - add: free run mode on play
+- 0.14.5
+  - add: cdiff show first the errors, and show count while processing
+- 0.14.4
+  - add: changing filter name to filter_code
+- 0.14.0
+  - add: tko fortune on play quit
+  - add: key not found in play mode
+- 0.13.5
+  - add: tko down downloads to rootdir instead localdir
+- 0.13.1
+  - add: help msg improved
+- 0.13.0
+  - add: root and lang set by default in replit
+- 0.12.16
+  - fix: showing path in run based in cases.tio
+- 0.12.15
+  - fix: removing .h from autoloading
+- 0.12.14
+  - fix: adjustments in interface
+- 0.12.2
+  - fix: lutil c compiler on windows
+- 0.12.1
+  - fix: down error in print
+- 0.12.0
+  - add: better warnings
+- 0.11.9
+  - add: help improved
+- 0.11.8
+  - add: color for help bar improved
+  - add: if rep empty, show help in start
+- 0.11.6
+  - add: playrun integrated
+- 0.11.5
+  - add: visual dots for incomplete path
+- 0.11.3
+  - fix: default settings
+- 0.11.1
+  - fix: help in play mode bug
+- 0.11.0
+  - add: tests using pytest
+  - run with curses polished
+- 0.10.3
+  - add: run in curses mode
+- 0.9.93
+  - add: down working with curses and with print
+- 0.9.7
+  - add: curses as requirement
+  - add: Input class for errors
+- 0.9.6
+  - add: adaptative frame mode
+- 0.9.0
+  - add: frame mode improved
+- 0.8.7
+  - fix: missing __init__py for run module
+- 0.8.6
+  - fix: module dependencies
+- 0.8.5
+  - add: subfolders and color fix
+- 0.8.0
+  - add: curses mode on tko play
+- 0.7.2
+  - fix: not loading case names
+- 0.7.1
+  - fix: error loading coding tasks
+- 0.7.0
+  - add: color adjustments
+- 0.6.13
+  - fix: better error msgs in parsing quests
+  - fix: Optional instead | None
+- 0.6.12
+  - fix: 3.10 compatibility
+- 0.6.11
+  - add: opt mode
+- 0.6.9:
+  - fix: 3.8 compatibility
+- 0.6.7
+  - fix: error imports
+- 0.6.6
+  - fix: clear for windows
+- 0.6.5
+  - fix: skills count
+- 0.6.4
+  - add: basic xp features
+- 0.6.3
+  - add: tkote quest text
+- 0.6.2
+  - add: graph with textcolor white black for opt
+  - fix: change italic to opt
+- 0.6.1
+  - add: total xp
+- 0.6.0
+  - fix: minimum requirement
+  - fix: opt in tasks
+  - add: global root for tko
+  - add: small improvements in interface
+- 0.5.9
+  - add: png mode in graph for default
+- 0.5.8
+  - fix: quests parser with tags
+  - add: change in play view, tmin changes color on marks
+  - fix: graph view
+- 0.5.7
+  - add: counter and perc moved to the right
+- 0.5.6
+  - add: graph mode standalone and inside play
+- 0.5.4
+  - add: separator in Complete|Iniciado|Pendente
+- 0.5.3
+  - fix: task cut to term size
+- 0.5.2
+  - fix ascii and color
+- 0.5.1
+  - fix: windows compatibility
+  - add: small improvements in visual guides
+- 0.5.0
+  - add: repo mode
+  - add: play mode
+  - add: settings update
+- 0.4.2
+  - fix: removed debug on down
+  - add: improved description
+- 0.4.1
+  - fix: removing duplicated parameters in run command
+- 0.4.0
+- 0.3.9
+  - fix: down dont create src folder
+- 0.3.8
+  - fix: filter mode calling filter command from feno package
+- 0.3.7
+  - fix: filter mode with empty files
+  - fix: action class to poo mode
+  - fix: remove auto select entry point for java and typescript
+  - fix: remove download keep and required from config to use drafts only
+- 0.3.6
+  - add compact mode to run
+- 0.3.5:
+  - update filter mode
+- 0.3.4:
+  - cio mode update parser
+- 0.3.3:
+  - improved filter mode for fun
+  - fixed bud in grade reduction show for build a .tio file
+- 0.3.2:
+  - search for "public static void main" in multi file java solvers
+  - search for file without "export" in multi file typescript solvers
+- 0.3.1:
+  - update filter class
+- 0.3.0:
+  - multi-file tko download
+- 0.2.8:
+  - search for "public static void main" in multi file java solvers
+  - only filter and copy source files
+- 0.2.7:
+  - Filter mode updated to only source files and all source files in folder
+- 0.2.6:
+  - Guides updated: tko -g and tko -b
+  - Added filter mode on run command to make it easier to create problems and drafts
+  - Creating a replit version without dependencies
+- 0.2.5: 11/mar/2024
+  - remove folder if empty and no problem has been downloaded
+  - fix bashrc for replit
+- 0.2.4: 11/mar/2024
+  - new improvements on guide and config
+  - fix: error in message when problem without draft was downloaded
+- 0.2.3: 11/mar/2024
+  - new improvements on guide and config
+  - updating config
+- 0.2.2
+  - removing \[local][home] option
+  - adding \[local][lang] for default extension language
+- 0.2.1
+  - improving SettingsParser
+  - creating entry \[LOCAL][home] in settings for problems directory
+  - adding config --home to set home directory
+- 0.2.0
+  - use up_down diff auto if term size is low
+  - rename from solver. to draft.
+  - added min_term_size config
+  - change down to "down course activity -l language"
+- 0.1.9
+  - change name in diff from MISMATCH to WHITESPACE
+  - fixing encoding problems in windows
+- 0.1.8
+  - remove ├ marks in execution errors
+- 0.1.7
+  - removed resume from free run
+  - added sqlite3 native support
+  - fixed unequal char to ├
+  - remove mismatch field in execution errors
+- 0.1.6
+  - flushing after each execution
+  - support for bash commands in run
+  - more test cases
+  - fixed unequal char to ╪, that looks better than ≠
+- 0.1.5
+  - fixed draft for typescript
+- 0.1.4
+  - fixed acesso invalido no caso de não haver erro de execução
+- 0.1.3
+  - fixed diff first failure mode
+- 0.1.2
+  - added tko config -d to change default diff mode
+  - added tko run \[--updown | --sideby] to select diff mode
+  - added more tests for run mode
+  - checking if target files exist before run
+  - integrating list, exec and run in tko
+  - disabling update subcommand
+- 0.1.1
+  - added -m monocolor option
+  - improved layout for both diff
+- 0.1.0
+  - added bash guide with -b
+  - added tko guide with -g
+- 0.0.9
+  - removed tab from wdir.resume
+  - fixed type in whitespace
+  - added mismatch arrow
+  - added -g option to show simple guide
+- 0.0.8
+  - add colors in diff inside the line
+- 0.0.7
+  - fix esbuild incompatibility in windows
+- 0.0.6
+  - fix wls incompatibility
+- 0.0.5
+  - adding draft models to down
+  - removing conversion in js and ts entry code
+  - adding --config to tko
+  - changing @ for _ in downloaded problems folder name

@@ -1,0 +1,6 @@
+>>>>>>>> INSERT soma
+1 2
+3
+======== EXPECT
+6
+<<<<<<<< FINISH

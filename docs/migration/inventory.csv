@@ -1,0 +1,293 @@
+file,module,subsystem,lines,summary,symbols,internal_dependencies,responsibility_review,rust_target,migration_status
+src/tko/__init__.py,tko,root,1,,,,pending,,mapped_static
+src/tko/__main__.py,tko.__main__,__main__,129,,main_callback; main,tko; tko.cli.cli_build; tko.cli.cli_collect; tko.cli.cli_config; tko.cli.cli_git; tko.cli.cli_main; tko.cli.cli_repo; tko.cli.cli_task; tko.cli.cli_tests; tko.cli.cli_tools; tko.config.settings; tko.i18n; tko.logger.loguru_settings; tko.repository.task_data_format; tko.util.Renderer; tko.util.console; tko.util.raw_terminal,pending,,mapped_static
+src/tko/cli/__init__.py,tko.cli,cli,1,,,,pending,,mapped_static
+src/tko/cli/audit_preview.py,tko.cli.audit_preview,cli,313,,sanitize_filename; build_output_path; unpack_patch_history; unpack_audit_jsonl; _materialize_audit_history; _collect_preview_files; _build_preview_index; _load_preview_index; _preview_command; _context_args; _snapshot_timestamp; _format_elapsed; _run_captured; _write; _render_file; _render_diff; render_audit_preview; _run_audit_fzf; run_audit_preview; main,tko.logger.patch_history; tko.logger.versions_writer,pending,,mapped_static
+src/tko/cli/cli_audit.py,tko.cli.cli_audit,cli,106,,audit_start; audit_preview; audit_unpack,tko.cli.audit_preview; tko.cli.common; tko.config.settings; tko.i18n; tko.repository.audit_coordinator; tko.repository.repository_watcher; tko.util.console,pending,,mapped_static
+src/tko/cli/cli_build.py,tko.cli.cli_build,cli,11,Commands that build task and index artifacts.,,tko.cli.cli_index; tko.cli.cli_task,pending,,mapped_static
+src/tko/cli/cli_collect.py,tko.cli.cli_collect,cli,77,,collect_tasks; collect_skills; collect_repo,tko.collect.collect_many; tko.collect.collect_single; tko.config.settings; tko.repository.repository_paths; tko.util.console,pending,,mapped_static
+src/tko/cli/cli_config.py,tko.cli.cli_config,cli,223,,_completion_context; completion_install; completion_show; completion_uninstall; config_set; config_list; config_reset; self_update_cmd; uninstall_cmd,tko.cmds.cmd_config; tko.config.languages_settings; tko.config.settings; tko.config.user_data; tko.enums.diff_mode; tko.installation; tko.repository.git_cache; tko.util.console; tko.util.rt,pending,,mapped_static
+src/tko/cli/cli_config_audit.py,tko.cli.cli_config_audit,cli,65,,audit_on; audit_off; audit_status,tko.cli.cli_audit; tko.cli.common; tko.config.settings; tko.i18n; tko.repository.audit_coordinator; tko.repository.repository_config; tko.util.console,pending,,mapped_static
+src/tko/cli/cli_git.py,tko.cli.cli_git,cli,42,Simplified Git commands for students.,git_reset_to_remote; git_sync,tko.git.console; tko.git.repository; tko.git.reset_remote; tko.git.sync,pending,,mapped_static
+src/tko/cli/cli_index.py,tko.cli.cli_index,cli,156,,_Materialization; _selected_paths; _without_legacy_key; _materialize; index_sync; index_pull,tko.config.user_data; tko.feno.indexer; tko.feno.task_source; tko.game.task_matcher; tko.repository.git_cache; tko.util.git_hub_url,pending,,mapped_static
+src/tko/cli/cli_main.py,tko.cli.cli_main,cli,122,,register_main_commands,tko.cli.cli_config; tko.cli.common; tko.cmds.cmd_open; tko.cmds.cmd_run; tko.config.check_version; tko.config.settings; tko.enums.diff_count; tko.enums.diff_mode; tko.play.review; tko.repository.repository_starter; tko.repository.repository_watcher; tko.util.param,pending,,mapped_static
+src/tko/cli/cli_profile.py,tko.cli.cli_profile,cli,102,,profile_link; profile_status; profile_update; profile_unlink; _parse_time,tko.cli.common; tko.config.settings; tko.i18n; tko.repository.linked_profile; tko.repository.repository_config; tko.util.console,pending,,mapped_static
+src/tko/cli/cli_repo.py,tko.cli.cli_repo,cli,87,,repo_init; repo_list; repo_migrate,tko.cli.cli_config_audit; tko.cli.cli_profile; tko.cli.cli_source; tko.cli.common; tko.cmds.cmd_open; tko.config.settings; tko.repository.repository_starter; tko.repository.task_migration; tko.repository.task_migration_transaction,pending,,mapped_static
+src/tko/cli/cli_source.py,tko.cli.cli_source,cli,79,,source_list; source_remove; source_add; source_set,tko.cli.common; tko.config.settings; tko.repository.source_actions,pending,,mapped_static
+src/tko/cli/cli_task.py,tko.cli.cli_task,cli,191,"Commands for building, inspecting and running individual activities.",_repository; _validate_paths; _languages_for_activity; _check_activity; task_build; task_check; _selected_task; task_show; task_open; task_download,tko.cli.common; tko.cli.task_selector; tko.cmds.cmd_down; tko.cmds.cmd_run; tko.cmds.cmd_task; tko.config.run_settings; tko.config.settings; tko.enums.diff_count; tko.feno.build; tko.game.task; tko.repository.repository; tko.util.param,pending,,mapped_static
+src/tko/cli/cli_tests.py,tko.cli.cli_tests,cli,131,,tests_convert; tests_list; tests_update_outputs,tko.cmds.cmd_build; tko.config.settings; tko.loader.test_discovery; tko.run.solver_builder; tko.run.unit; tko.util.param; tko.util.runner,pending,,mapped_static
+src/tko/cli/cli_tools.py,tko.cli.cli_tools,cli,182,,tool_mdpp; tool_older; tool_diff; tool_rebase_links; tool_filter; tool_html,tko.cli.cli_audit; tko.cmds.cmd_diff; tko.config.settings; tko.enums.diff_mode; tko.feno.filter; tko.feno.html; tko.feno.link_rebase; tko.feno.mdpp; tko.feno.older; tko.feno.title; tko.i18n; tko.util.console; tko.util.decoder; tko.util.git_hub_url_downloader,pending,,mapped_static
+src/tko/cli/common.py,tko.cli.common,cli,10,,load_repo,tko.config.run_settings; tko.repository.repository; tko.repository.repository_builder,pending,,mapped_static
+src/tko/cli/selector.py,tko.cli.selector,cli,73,,select_with_fzf; select_with_number,,pending,,mapped_static
+src/tko/cli/task_selector.py,tko.cli.task_selector,cli,121,,TaskSelector,tko.cli.selector; tko.cmds.cmd_open; tko.config.settings; tko.game.task; tko.repository.repository,pending,,mapped_static
+src/tko/cmds/__init__.py,tko.cmds,cmds,0,,,,pending,,mapped_static
+src/tko/cmds/cmd_build.py,tko.cmds.cmd_build,cmds,56,,CmdBuild,tko.config.settings; tko.i18n; tko.run.wdir; tko.run.writer; tko.util.param; tko.util.pattern_loader,pending,,mapped_static
+src/tko/cmds/cmd_config.py,tko.cmds.cmd_config,cmds,75,,ConfigParams; CmdConfig,tko.config.settings; tko.enums.diff_mode; tko.i18n; tko.util.console; tko.util.rt,pending,,mapped_static
+src/tko/cmds/cmd_diff.py,tko.cmds.cmd_diff,cmds,26,,cmd_diff,tko.enums.diff_mode; tko.run.diff_builder_down; tko.run.diff_builder_side; tko.run.unit; tko.util.console; tko.util.raw_terminal,pending,,mapped_static
+src/tko/cmds/cmd_down.py,tko.cmds.cmd_down,cmds,308,,CmdLineDown; CmdDown; DownActions,tko.cmds.default_draft_creator; tko.cmds.drafts_finder_cached; tko.config.settings; tko.feno.filter; tko.feno.link_rebase; tko.game.game; tko.game.task; tko.i18n; tko.loader.toml_parser; tko.repository.game_coordinator; tko.repository.repository; tko.repository.repository_config; tko.util.console; tko.util.decoder; tko.util.rt,pending,,mapped_static
+src/tko/cmds/cmd_open.py,tko.cmds.cmd_open,cmds,73,,CmdOpen,tko.config.settings; tko.game.task; tko.i18n; tko.play.play; tko.play_tree.task_formatter; tko.play_tree.task_tree; tko.repository.repository; tko.repository.repository_watcher; tko.util.console,pending,,mapped_static
+src/tko/cmds/cmd_run.py,tko.cmds.cmd_run,cmds,143,,Run,tko.config.settings; tko.game.task; tko.i18n; tko.play.opener; tko.repository.repository; tko.repository.repository_watcher; tko.run.run_config; tko.run.run_context; tko.run.run_executor; tko.run.run_loader; tko.run.run_presenter; tko.tester; tko.util.console; tko.util.param; tko.util.rt,pending,,mapped_static
+src/tko/cmds/cmd_task.py,tko.cmds.cmd_task,cmds,92,,CmdTask,tko.cmds.drafts_finder_cached; tko.config.settings; tko.game.task; tko.play.task_graph; tko.repository.repository; tko.util.console; tko.util.raw_terminal,pending,,mapped_static
+src/tko/cmds/default_draft_creator.py,tko.cmds.default_draft_creator,cmds,20,,DefaultDraftCreator,tko.config.settings,pending,,mapped_static
+src/tko/cmds/drafts_finder_cached.py,tko.cmds.drafts_finder_cached,cmds,122,,DraftsFinderCached,,pending,,mapped_static
+src/tko/collect/__init__.py,tko.collect,collect,0,,,,pending,,mapped_static
+src/tko/collect/collect_actions.py,tko.collect.collect_actions,collect,73,,CollectActions,tko.collect.quest_game_data; tko.collect.task_collected; tko.collect.task_game_data; tko.game.xp_resume; tko.logger.log_sort; tko.logger.logger; tko.play.daily_graph; tko.repository.repository,pending,,mapped_static
+src/tko/collect/collect_many.py,tko.collect.collect_many,collect,125,,CollectMany,tko.collect.collect_actions; tko.collect.task_collected; tko.config.run_settings; tko.config.user_data; tko.game.game; tko.i18n; tko.repository.git_cache; tko.repository.remote; tko.repository.remote_resolver; tko.repository.repository; tko.repository.repository_builder; tko.repository.repository_paths; tko.util.console; tko.util.rt,pending,,mapped_static
+src/tko/collect/collect_single.py,tko.collect.collect_single,collect,88,,CollectParams; CollectSingle,tko.collect.collect_actions; tko.collect.collected; tko.collect.task_collected; tko.config.run_settings; tko.repository.repository_builder; tko.util.console,pending,,mapped_static
+src/tko/collect/collected.py,tko.collect.collected,collect,67,,Collected,tko.collect.quest_game_data; tko.collect.task_collected; tko.i18n; tko.util.console,pending,,mapped_static
+src/tko/collect/csv_tools.py,tko.collect.csv_tools,collect,46,,CSV,,pending,,mapped_static
+src/tko/collect/quest_game_data.py,tko.collect.quest_game_data,collect,34,,QuestGameData,tko.collect.task_game_data,pending,,mapped_static
+src/tko/collect/skills_collected.py,tko.collect.skills_collected,collect,48,,SkillsCollected,tko.collect.task_collected_resume,pending,,mapped_static
+src/tko/collect/task_collected.py,tko.collect.task_collected,collect,101,,TaskCollected,tko.collect.task_collected_resume; tko.game.task; tko.game.task_info; tko.logger.log_sort,pending,,mapped_static
+src/tko/collect/task_collected_resume.py,tko.collect.task_collected_resume,collect,54,,TaskCollectedResume,tko.logger.delta; tko.logger.log_sort,pending,,mapped_static
+src/tko/collect/task_game_data.py,tko.collect.task_game_data,collect,36,,TaskGameData,,pending,,mapped_static
+src/tko/config/__init__.py,tko.config,config,0,,,,pending,,mapped_static
+src/tko/config/app_settings.py,tko.config.app_settings,config,82,,ToggleOption; AppSettings,tko.enums.diff_mode; tko.util.rt,pending,,mapped_static
+src/tko/config/check_version.py,tko.config.check_version,config,54,,CheckVersion,tko; tko.config.settings; tko.installation,pending,,mapped_static
+src/tko/config/flags.py,tko.config.flags,config,253,,Flag; BoolFlag; ViewMode; PanelMode; TaskGraphMode; QuestGraphMode; Flags,tko.play.gui_keys,pending,,mapped_static
+src/tko/config/languages_drafts.py,tko.config.languages_drafts,config,106,,,,pending,,mapped_static
+src/tko/config/languages_settings.py,tko.config.languages_settings,config,123,,LanguagesSettings,tko.config.languages_drafts; tko.config.languages_setup; tko.i18n; tko.util.decoder,pending,,mapped_static
+src/tko/config/languages_setup.py,tko.config.languages_setup,config,21,,LanguageSetup,,pending,,mapped_static
+src/tko/config/run_settings.py,tko.config.run_settings,config,36,,RunSettings,tko.repository.git_cache,pending,,mapped_static
+src/tko/config/sandbox_drafts.py,tko.config.sandbox_drafts,config,30,,SandboxDrafts,tko.config.languages_drafts,pending,,mapped_static
+src/tko/config/settings.py,tko.config.settings,config,220,,Settings,tko.config.app_settings; tko.config.languages_settings; tko.config.run_settings; tko.config.user_data; tko.i18n; tko.util.decoder; tko.util.rt; tko.widget.colors,pending,,mapped_static
+src/tko/config/user_data.py,tko.config.user_data,config,19,,UserData,,pending,,mapped_static
+src/tko/enums/__init__.py,tko.enums,enums,0,,,,pending,,mapped_static
+src/tko/enums/diff_count.py,tko.enums.diff_count,enums,6,,DiffCount,,pending,,mapped_static
+src/tko/enums/diff_mode.py,tko.enums.diff_mode,enums,7,,DiffMode,,pending,,mapped_static
+src/tko/enums/execution_result.py,tko.enums.execution_result,enums,37,,ExecutionResult,tko.i18n; tko.util.rt; tko.util.symbols,pending,,mapped_static
+src/tko/feno/__init__.py,tko.feno,feno,0,,,,pending,,mapped_static
+src/tko/feno/build.py,tko.feno.build,feno,198,,Actions; build_task,tko.config.settings; tko.feno.cases; tko.feno.embed_local_assets; tko.feno.filter; tko.feno.html; tko.feno.log; tko.feno.mdpp; tko.feno.older; tko.feno.title; tko.i18n; tko.util.console; tko.util.decoder,pending,,mapped_static
+src/tko/feno/cases.py,tko.feno.cases,feno,29,,Cases,tko.cmds.cmd_build; tko.config.settings; tko.util.param,pending,,mapped_static
+src/tko/feno/embed_local_assets.py,tko.feno.embed_local_assets,feno,302,Embed task-local file references in Markdown as data URIs.,LocalAssetError; _unescape_path; _AssetResolver; _rewrite_destination; _rewrite_html_tag; _closing_bracket; _inline_destination_span; _rewrite_inline_links; _rewrite_markup; _rewrite_prose; _rewrite_markdown; embed_local_assets; validate_local_assets,,pending,,mapped_static
+src/tko/feno/filter.py,tko.feno.filter,feno,436,,Mode; Mark; Directive; get_comment; is_offset_in_string; Filter; clean_com; Action; DeepFilter; CodeFilter,tko.i18n; tko.util.console; tko.util.decoder; tko.util.rt,pending,,mapped_static
+src/tko/feno/grading.py,tko.feno.grading,feno,172,,Const; Problem; MyTest; Grading; running_prefix; grading_prefix,tko.i18n; tko.util.console,pending,,mapped_static
+src/tko/feno/html.py,tko.feno.html,feno,174,,convert_lists_to_4_spaces; convert_markdown_to_html,tko.i18n,pending,,mapped_static
+src/tko/feno/indexer.py,tko.feno.indexer,feno,427,,Elements; Renderer; Finder; Merger; fix_readme,tko.feno.indexer_md; tko.feno.quest_line; tko.feno.task_line; tko.game.eval_mode_spec; tko.game.task_enums; tko.i18n; tko.util.console; tko.util.decoder; tko.util.rt,pending,,mapped_static
+src/tko/feno/indexer_md.py,tko.feno.indexer_md,feno,69,,IndexerMd,tko.i18n; tko.util.console,pending,,mapped_static
+src/tko/feno/jsontools.py,tko.feno.jsontools,feno,98,,FileType; JsonFile; JsonVPL,tko.util.decoder,pending,,mapped_static
+src/tko/feno/link_rebase.py,tko.feno.link_rebase,feno,138,,LinkRebase,tko.feno.task_source; tko.game.task_matcher; tko.util.git_hub_url,pending,,mapped_static
+src/tko/feno/log.py,tko.feno.log,feno,20,,Log,tko.util.console,pending,,mapped_static
+src/tko/feno/mdpp.py,tko.feno.mdpp,feno,570,,Action; MdppBlock; _marker_payload; _opening_marker; _is_legacy_close; _line_fence; _find_blocks; _replace_blocks; TocMaker; Toc; TocTable; Toch; Links; LoadParams; Load; Tests; MdppMain; Mdpp,tko.feno.filter; tko.i18n; tko.loader.toml_parser; tko.loader.unit_data; tko.util.decoder,pending,,mapped_static
+src/tko/feno/older.py,tko.feno.older,feno,25,,Older,,pending,,mapped_static
+src/tko/feno/quest_line.py,tko.feno.quest_line,feno,32,,QuestLine,tko.feno.task_line; tko.game.quest; tko.game.quest_matcher; tko.game.quest_parser,pending,,mapped_static
+src/tko/feno/task_line.py,tko.feno.task_line,feno,132,,TestsFinder; TaskLine,tko.config.settings; tko.feno.task_source; tko.game.task_enums; tko.game.task_matcher; tko.i18n; tko.run.wdir; tko.util.git_hub_url,pending,,mapped_static
+src/tko/feno/task_source.py,tko.feno.task_source,feno,91,"Remote-origin metadata for materialized activity tasks.
+
+The activity link remains the location used by the game.  A ``source`` comment
+is deliberately only provenance for the index materialization commands.",validate_source_url; activity_path_from_source_url; activity_path_from_local_link; source_url_from_line; strip_source_comments; source_comment; replace_source_comment,tko.util.git_hub_url,pending,,mapped_static
+src/tko/feno/title.py,tko.feno.title,feno,15,,FenoTitle,tko.util.decoder,pending,,mapped_static
+src/tko/game/__init__.py,tko.game,game,0,,,,pending,,mapped_static
+src/tko/game/eval_mode_spec.py,tko.game.eval_mode_spec,game,30,,EvalModeSpec; get_eval_mode_spec,tko.game.task_enums,pending,,mapped_static
+src/tko/game/feedback.py,tko.game.feedback,game,131,,FeedbackStatus; Feedback,tko.game.task; tko.repository.repository,pending,,mapped_static
+src/tko/game/game.py,tko.game.game,game,103,,load_html_tags; Game,tko.game.game_builder; tko.game.game_validator; tko.game.quest; tko.game.task; tko.i18n; tko.repository.remote; tko.repository.remote_resolver; tko.util.git_hub_url,pending,,mapped_static
+src/tko/game/game_builder.py,tko.game.game_builder,game,180,,GameBuilder,tko.game.quest; tko.game.quest_parser; tko.game.source_xp_config; tko.game.task; tko.game.task_parser; tko.i18n; tko.util.decoder,pending,,mapped_static
+src/tko/game/game_validator.py,tko.game.game_validator,game,56,,GameValidator,tko.game.quest; tko.game.task; tko.i18n,pending,,mapped_static
+src/tko/game/quest.py,tko.game.quest,game,41,,Quest,tko.game.quest_config; tko.game.quest_progress; tko.game.quest_source; tko.game.task; tko.game.tree_item,pending,,mapped_static
+src/tko/game/quest_config.py,tko.game.quest_config,game,9,,QuestGame,,pending,,mapped_static
+src/tko/game/quest_grader.py,tko.game.quest_grader,game,24,,QuestGrader,,pending,,mapped_static
+src/tko/game/quest_matcher.py,tko.game.quest_matcher,game,86,,QuestMatcher,tko.game.quest,pending,,mapped_static
+src/tko/game/quest_parser.py,tko.game.quest_parser,game,51,,QuestParser,tko.game.quest; tko.game.quest_matcher; tko.util.get_md_link,pending,,mapped_static
+src/tko/game/quest_progress.py,tko.game.quest_progress,game,36,,QuestProgress,tko.game.quest_grader; tko.game.task,pending,,mapped_static
+src/tko/game/quest_source.py,tko.game.quest_source,game,8,,QuestSource,,pending,,mapped_static
+src/tko/game/source_xp_config.py,tko.game.source_xp_config,game,173,,XpExpressionError; SourceXpConfig,,pending,,mapped_static
+src/tko/game/task.py,tko.game.task,game,60,,Task,tko.game.task_config; tko.game.task_game; tko.game.task_grader; tko.game.task_info; tko.game.task_location; tko.game.tree_item,pending,,mapped_static
+src/tko/game/task_config.py,tko.game.task_config,game,36,,TaskConfig,tko.game.eval_mode_spec; tko.game.task_enums,pending,,mapped_static
+src/tko/game/task_enums.py,tko.game.task_enums,game,11,,EvalMode; Materialization,,pending,,mapped_static
+src/tko/game/task_game.py,tko.game.task_game,game,46,,TaskGame,tko.util.rt; tko.util.symbols,pending,,mapped_static
+src/tko/game/task_grader.py,tko.game.task_grader,game,34,,TaskGrader,tko.game.task_info,pending,,mapped_static
+src/tko/game/task_info.py,tko.game.task_info,game,67,,TaskSelfInfo,,pending,,mapped_static
+src/tko/game/task_location.py,tko.game.task_location,game,47,,TaskLocation,tko.game.task_enums; tko.util.git_hub_url,pending,,mapped_static
+src/tko/game/task_matcher.py,tko.game.task_matcher,game,177,,remove_emojis; TaskMatcher,tko.feno.task_source; tko.game.source_xp_config; tko.game.task_enums,pending,,mapped_static
+src/tko/game/task_parser.py,tko.game.task_parser,game,135,,TaskParser,tko.feno.task_source; tko.game.source_xp_config; tko.game.task; tko.game.task_config; tko.game.task_location; tko.game.task_matcher; tko.i18n; tko.util.git_hub_url,pending,,mapped_static
+src/tko/game/task_resolver.py,tko.game.task_resolver,game,53,,TaskResolver,tko.game.task; tko.game.task_enums; tko.game.task_location; tko.repository.git_cache,pending,,mapped_static
+src/tko/game/tree_item.py,tko.game.tree_item,game,51,,TreeUi; TreeBasic; TreeItem; IsTreeItem,,pending,,mapped_static
+src/tko/game/xp_display.py,tko.game.xp_display,game,13,,format_task_xp; truncate_total_xp,,pending,,mapped_static
+src/tko/game/xp_resume.py,tko.game.xp_resume,game,67,,SkillResume; XPResume,tko.game.quest,pending,,mapped_static
+src/tko/git/__init__.py,tko.git,git,1,Student-friendly Git operations.,,,pending,,mapped_static
+src/tko/git/console.py,tko.git.console,git,68,Localized terminal output and persistent logs for Git commands.,translate; SyncReporter; SyncConsole; create_console,tko.config.user_data; tko.i18n,pending,,mapped_static
+src/tko/git/repository.py,tko.git.repository,git,208,Typed subprocess boundary for the educational Git sync flow.,GitError; GitSyncOps; GitRepository,tko.git.console,pending,,mapped_static
+src/tko/git/reset_remote.py,tko.git.reset_remote,git,115,Replace working trees in several repositories with their remote branches.,ResetResult; RemoteReset,tko.git.console; tko.util.console,pending,,mapped_static
+src/tko/git/sync.py,tko.git.sync,git,217,Educational synchronization of a student's origin/main repository.,UserCancelled; MergeCompleted; SyncApplication,tko.git.console; tko.git.repository,pending,,mapped_static
+src/tko/i18n/__init__.py,tko.i18n,i18n,43,,normalize_language; get_language; set_language,tko.i18n.message,pending,,mapped_static
+src/tko/i18n/message.py,tko.i18n.message,i18n,28,,Msg,tko.i18n; tko.util.rt,pending,,mapped_static
+src/tko/installation.py,tko.installation,installation,90,Detect and maintain the optional script-managed TKO installation.,InstallationMethod; ManagedInstallation; installation_method; self_update_command; run_self_update; remove_managed_installation,,pending,,mapped_static
+src/tko/loader/__init__.py,tko.loader,loader,0,,,,pending,,mapped_static
+src/tko/loader/case_data.py,tko.loader.case_data,loader,25,,CaseData,,pending,,mapped_static
+src/tko/loader/cio_parser.py,tko.loader.cio_parser,loader,50,,CioParser,tko.run.unit,pending,,mapped_static
+src/tko/loader/dir_parser.py,tko.loader.dir_parser,loader,41,,DirParser,tko.i18n; tko.run.unit; tko.util.decoder; tko.util.pattern_loader,pending,,mapped_static
+src/tko/loader/loader.py,tko.loader.loader,loader,82,,Loader,tko.i18n; tko.loader.cio_parser; tko.loader.dir_parser; tko.loader.tio_parser; tko.loader.toml_parser; tko.loader.vpl_parser; tko.run.unit; tko.util.console; tko.util.decoder; tko.util.pattern_loader,pending,,mapped_static
+src/tko/loader/test_discovery.py,tko.loader.test_discovery,loader,43,,TestDiscovery,tko.loader.loader; tko.run.unit,pending,,mapped_static
+src/tko/loader/tio_parser.py,tko.loader.tio_parser,loader,74,,TioParser,tko.run.unit,pending,,mapped_static
+src/tko/loader/toml_parser.py,tko.loader.toml_parser,loader,111,,TomlParser,tko.i18n; tko.loader.unit_data; tko.util.console; tko.util.decoder,pending,,mapped_static
+src/tko/loader/unit_data.py,tko.loader.unit_data,loader,7,,UnitData,,pending,,mapped_static
+src/tko/loader/vpl_parser.py,tko.loader.vpl_parser,loader,37,,VplParser,tko.loader.case_data,pending,,mapped_static
+src/tko/logger/__init__.py,tko.logger,logger,0,,,,pending,,mapped_static
+src/tko/logger/audit_tracker.py,tko.logger.audit_tracker,logger,200,,LastElement; AuditPaths; AuditRepository; AuditTracker,tko.logger.history; tko.logger.versions_writer; tko.repository.task_data_format; tko.util.decoder,pending,,mapped_static
+src/tko/logger/daily_listener.py,tko.logger.daily_listener,logger,57,,DayInfo; DailyListener,tko.logger.delta; tko.logger.log_item_base; tko.logger.log_sort,pending,,mapped_static
+src/tko/logger/delta.py,tko.logger.delta,logger,130,,DeltaAction; DeltaMode; Delta,tko.i18n,pending,,mapped_static
+src/tko/logger/delta_list.py,tko.logger.delta_list,logger,16,,DeltaList,tko.logger.delta; tko.logger.log_item_base,pending,,mapped_static
+src/tko/logger/file_monitor.py,tko.logger.file_monitor,logger,116,,FileActionObserver; _EventManipulator; FileMonitor,,pending,,mapped_static
+src/tko/logger/history.py,tko.logger.history,logger,47,Unified activity history events shared by execution tracking and audit.,HistoryEvent; append_event; event_timestamp,,pending,,mapped_static
+src/tko/logger/kv.py,tko.logger.kv,logger,23,,KV,,pending,,mapped_static
+src/tko/logger/log_history.py,tko.logger.log_history,logger,122,,LogHistory,tko.config.run_settings; tko.i18n; tko.logger.delta; tko.logger.log_item_base; tko.logger.log_item_exec; tko.logger.log_item_move; tko.logger.log_item_self; tko.repository.repository_paths; tko.repository.task_data_format; tko.util.decoder,pending,,mapped_static
+src/tko/logger/log_item_base.py,tko.logger.log_item_base,logger,90,,LogItemBaseType; LogItemBase,tko.logger.delta; tko.logger.kv,pending,,mapped_static
+src/tko/logger/log_item_exec.py,tko.logger.log_item_exec,logger,80,,LogItemExec,tko.logger.log_item_base,pending,,mapped_static
+src/tko/logger/log_item_move.py,tko.logger.log_item_move,logger,32,,LogItemMoveMode; LogItemMove,tko.logger.log_item_base,pending,,mapped_static
+src/tko/logger/log_item_self.py,tko.logger.log_item_self,logger,34,,LogItemSelf,tko.game.task; tko.game.task_info; tko.logger.kv; tko.logger.log_item_base,pending,,mapped_static
+src/tko/logger/log_sort.py,tko.logger.log_sort,logger,68,,LogSort,tko.logger.delta; tko.logger.delta_list; tko.logger.log_item_base; tko.logger.log_item_exec; tko.logger.log_item_move; tko.logger.log_item_self,pending,,mapped_static
+src/tko/logger/logger.py,tko.logger.logger,logger,20,,Logger,tko.config.run_settings; tko.logger.daily_listener; tko.logger.log_history; tko.logger.log_item_base; tko.logger.task_listener; tko.repository.repository_paths,pending,,mapped_static
+src/tko/logger/loguru_settings.py,tko.logger.loguru_settings,logger,59,,ConsoleSink; configure_loguru,tko.util.console; tko.util.rt,pending,,mapped_static
+src/tko/logger/old_log_loader.py,tko.logger.old_log_loader,logger,233,,LogAction; AType; TrackerLoader; OldLogLoader,tko.config.run_settings; tko.logger.log_item_base; tko.logger.log_item_exec; tko.logger.log_item_move; tko.logger.log_item_self; tko.logger.patch_history; tko.logger.tracker; tko.logger.versions_writer; tko.repository.repository_paths; tko.util.decoder,pending,,mapped_static
+src/tko/logger/patch_history.py,tko.logger.patch_history,logger,100,,PatchInfo; PatchHistory,,pending,,mapped_static
+src/tko/logger/task_listener.py,tko.logger.task_listener,logger,82,,TaskLookup; TaskListener,tko.collect.task_collected; tko.game.task; tko.logger.delta; tko.logger.delta_list; tko.logger.log_item_base; tko.logger.log_sort,pending,,mapped_static
+src/tko/logger/tracker.py,tko.logger.tracker,logger,323,,Track; load_track_jsonl; load_track_csv; Tracker,tko.i18n; tko.logger.history; tko.logger.log_sort; tko.logger.patch_history; tko.logger.versions_writer; tko.util.console; tko.util.decoder,pending,,mapped_static
+src/tko/logger/versions_writer.py,tko.logger.versions_writer,logger,388,,InvalidHistoryError; remove_git_conflict_markers; DiffOp; AuditElement; VersionSnapshot; VersionHistory; VersionsWriter,,pending,,mapped_static
+src/tko/play/__init__.py,tko.play,play,0,,,,pending,,mapped_static
+src/tko/play/daily_graph.py,tko.play.daily_graph,play,98,,DailyGraph,tko.logger.logger; tko.util.rt; tko.widget.terminal_chart,pending,,mapped_static
+src/tko/play/flags.py,tko.play.flags,play,11,,,tko.config.flags,pending,,mapped_static
+src/tko/play/gui_actions_names.py,tko.play.gui_actions_names,play,27,,GuiActionsNames,tko.i18n,pending,,mapped_static
+src/tko/play/gui_keys.py,tko.play.gui_keys,play,43,,GuiKeys,,pending,,mapped_static
+src/tko/play/images.py,tko.play.images,play,793,,random_get,,pending,,mapped_static
+src/tko/play/language_setter.py,tko.play.language_setter,play,44,,LanguageSetter,tko.config.settings; tko.i18n; tko.repository.repository; tko.repository.repository_config,pending,,mapped_static
+src/tko/play/opener.py,tko.play.opener,play,39,,Opener,tko.cmds.drafts_finder_cached; tko.config.settings,pending,,mapped_static
+src/tko/play/play.py,tko.play.play,play,42,,Play,tko.config.settings; tko.play.language_setter; tko.play.review_context; tko.repository.repository; tko.repository.repository_watcher; tko.ui_textual,pending,,mapped_static
+src/tko/play/preview_service.py,tko.play.preview_service,play,40,,PreviewSourceResolver; PreviewResult; PreviewService,tko.game.task,pending,,mapped_static
+src/tko/play/review.py,tko.play.review,play,109,Open student repositories one at a time in the normal TKO interface.,ReviewFolderError; student_repositories; ReviewSession,tko.config.settings; tko.play.language_setter; tko.play.review_context; tko.play.review_loader; tko.play.review_overview; tko.repository.repository; tko.repository.repository_paths; tko.repository.repository_watcher; tko.ui_textual.app; tko.util.console,pending,,mapped_static
+src/tko/play/review_context.py,tko.play.review_context,play,31,View context shared while browsing student repositories.,ReviewContext; ReviewLocation; ReviewNavigation; ReviewTarget,,pending,,mapped_static
+src/tko/play/review_loader.py,tko.play.review_loader,play,38,"Load a student repository, migrating its task data when required.",ReviewMigrationError; load_review_repository,tko.config.run_settings; tko.repository.repository; tko.repository.repository_builder; tko.repository.task_data_format; tko.repository.task_migration; tko.util.console,pending,,mapped_static
+src/tko/play/review_overview.py,tko.play.review_overview,play,105,Typed per-task summary shared by the class table and its CSV export.,ReviewTaskRow; ReviewOverviewService,tko.config.run_settings; tko.play.review_loader; tko.repository.repository,pending,,mapped_static
+src/tko/play/search.py,tko.play.search,play,39,,Search,tko.play.search_service; tko.play.search_session_service; tko.play_tree.task_tree,pending,,mapped_static
+src/tko/play/search_service.py,tko.play.search_service,play,49,,SearchService,tko.game.quest; tko.game.task; tko.game.tree_item; tko.play_tree.task_tree,pending,,mapped_static
+src/tko/play/search_session_service.py,tko.play.search_session_service,play,23,,SearchSessionService,tko.play_tree.task_tree,pending,,mapped_static
+src/tko/play/task_action.py,tko.play.task_action,play,13,,TaskAction,tko.i18n,pending,,mapped_static
+src/tko/play/task_graph.py,tko.play.task_graph,play,150,,TaskGraph,tko.config.settings; tko.logger.delta; tko.logger.log_item_base; tko.logger.log_item_exec; tko.logger.log_sort; tko.repository.repository; tko.util.rbuffer; tko.util.rt; tko.widget.terminal_chart,pending,,mapped_static
+src/tko/play/weekly_study_table.py,tko.play.weekly_study_table,play,75,Render repository study time as one row per calendar week.,WeeklyStudyTable,tko.logger.daily_listener; tko.logger.logger; tko.util.rt,pending,,mapped_static
+src/tko/play_gui/__init__.py,tko.play_gui,play_gui,0,,,,pending,,mapped_static
+src/tko/play_gui/gui_graph_panel.py,tko.play_gui.gui_graph_panel,play_gui,42,,GuiGraphPanel,tko.collect.task_collected; tko.config.flags; tko.config.settings; tko.game.quest; tko.play.daily_graph; tko.play.task_graph; tko.repository.repository; tko.util.rt,pending,,mapped_static
+src/tko/play_gui/gui_help_info.py,tko.play_gui.gui_help_info,play_gui,87,,_GuiHelpMsg; GuiHelpInfo,tko.i18n; tko.play.gui_keys; tko.util.rt; tko.util.symbols,pending,,mapped_static
+src/tko/play_gui/gui_skills_bar.py,tko.play_gui.gui_skills_bar,play_gui,37,,GuiSkillsBar,tko.config.flags; tko.game.game; tko.game.xp_display; tko.game.xp_resume; tko.util.rt; tko.widget.bar_builder; tko.widget.colors,pending,,mapped_static
+src/tko/play_tree/__init__.py,tko.play_tree,play_tree,17,,,tko.play_tree.task_tree; tko.play_tree.tree_builder; tko.play_tree.tree_layout; tko.play_tree.tree_navigator; tko.play_tree.tree_renderer; tko.play_tree.tree_repository; tko.play_tree.tree_state,pending,,mapped_static
+src/tko/play_tree/quest_formatter.py,tko.play_tree.quest_formatter,play_tree,11,,QuestFormatter,tko.game.quest; tko.util.rt,pending,,mapped_static
+src/tko/play_tree/task_formatter.py,tko.play_tree.task_formatter,play_tree,76,,TaskFormatter,tko.cmds.drafts_finder_cached; tko.config.settings; tko.game.task; tko.game.task_enums; tko.repository.repository; tko.util.rt; tko.util.symbols,pending,,mapped_static
+src/tko/play_tree/task_tree.py,tko.play_tree.task_tree,play_tree,123,,TaskTree,tko.config.settings; tko.game.tree_item; tko.play_tree.quest_formatter; tko.play_tree.task_formatter; tko.play_tree.time_formatter; tko.play_tree.tree_builder; tko.play_tree.tree_filter_policy; tko.play_tree.tree_layout; tko.play_tree.tree_presentation_service; tko.play_tree.tree_renderer; tko.play_tree.tree_repository; tko.play_tree.tree_selection_service; tko.play_tree.tree_state; tko.play_tree.tree_state_service; tko.play_tree.tree_visibility_service; tko.repository.repository; tko.repository.repository_config; tko.util.rt; tko.util.to_asc,pending,,mapped_static
+src/tko/play_tree/time_formatter.py,tko.play_tree.time_formatter,play_tree,70,,TimeFormatter,tko.game.quest; tko.game.task; tko.repository.repository; tko.util.rt; tko.util.symbols,pending,,mapped_static
+src/tko/play_tree/tree_builder.py,tko.play_tree.tree_builder,play_tree,23,,TreeBuilder,tko.game.game; tko.game.tree_item; tko.play_tree.tree_filter_policy; tko.play_tree.tree_presentation_service; tko.play_tree.tree_state; tko.play_tree.tree_visibility_service,pending,,mapped_static
+src/tko/play_tree/tree_filter_policy.py,tko.play_tree.tree_filter_policy,play_tree,61,,TreeFilterPolicy,tko.game.game; tko.play_tree.task_formatter; tko.play_tree.tree_state; tko.util.to_asc,pending,,mapped_static
+src/tko/play_tree/tree_layout.py,tko.play_tree.tree_layout,play_tree,66,,TreeLayout,tko.config.flags; tko.game.game; tko.play_tree.task_formatter,pending,,mapped_static
+src/tko/play_tree/tree_navigator.py,tko.play_tree.tree_navigator,play_tree,83,,TreeNavigator,tko.game.quest; tko.game.task; tko.game.tree_item; tko.play_tree.tree_state,pending,,mapped_static
+src/tko/play_tree/tree_presentation_service.py,tko.play_tree.tree_presentation_service,play_tree,21,,TreePresentationService,tko.game.game; tko.game.task; tko.game.tree_item; tko.play_tree.tree_state; tko.util.rt,pending,,mapped_static
+src/tko/play_tree/tree_renderer.py,tko.play_tree.tree_renderer,play_tree,119,,TreeRenderer,tko.config.flags; tko.config.settings; tko.game.quest; tko.game.task; tko.game.tree_item; tko.game.xp_display; tko.play_tree.quest_formatter; tko.play_tree.task_formatter; tko.play_tree.time_formatter; tko.play_tree.tree_layout; tko.play_tree.tree_state; tko.util.rbuffer; tko.util.rt; tko.util.symbols; tko.util.to_asc,pending,,mapped_static
+src/tko/play_tree/tree_repository.py,tko.play_tree.tree_repository,play_tree,30,,TreeRepository,tko.game.game; tko.play_tree.tree_state; tko.repository.repository,pending,,mapped_static
+src/tko/play_tree/tree_selection_service.py,tko.play_tree.tree_selection_service,play_tree,36,,TreeSelectionService,tko.game.tree_item; tko.play_tree.tree_navigator; tko.play_tree.tree_state,pending,,mapped_static
+src/tko/play_tree/tree_state.py,tko.play_tree.tree_state,play_tree,86,,TreeFilter; TreeState,tko.game.tree_item,pending,,mapped_static
+src/tko/play_tree/tree_state_service.py,tko.play_tree.tree_state_service,play_tree,23,,TreeStateService,tko.game.game; tko.play_tree.tree_repository; tko.play_tree.tree_state,pending,,mapped_static
+src/tko/play_tree/tree_visibility_service.py,tko.play_tree.tree_visibility_service,play_tree,9,,TreeVisibilityService,tko.game.game,pending,,mapped_static
+src/tko/repository/__init__.py,tko.repository,repository,0,,,,pending,,mapped_static
+src/tko/repository/audit_coordinator.py,tko.repository.audit_coordinator,repository,65,,AuditAlreadyRunning; AuditCoordinator,,pending,,mapped_static
+src/tko/repository/audit_logger.py,tko.repository.audit_logger,repository,26,,AuditSink; AuditLogger,tko.game.task; tko.repository.task_path_lookup,pending,,mapped_static
+src/tko/repository/edit_logger.py,tko.repository.edit_logger,repository,29,,LogSink; EditLogger,tko.game.task; tko.logger.log_item_base; tko.logger.log_item_move; tko.repository.task_path_lookup,pending,,mapped_static
+src/tko/repository/game_coordinator.py,tko.repository.game_coordinator,repository,83,,GameCoordinator,tko.feno.indexer; tko.game.task; tko.i18n; tko.logger.log_sort; tko.repository.remote_resolver; tko.repository.repository; tko.repository.repository_config,pending,,mapped_static
+src/tko/repository/git_cache.py,tko.repository.git_cache,repository,319,,UpdateMode; GitResult; GitRunner; _git; GitCache,tko.i18n; tko.util.git_hub_url; tko.util.has_internet,pending,,mapped_static
+src/tko/repository/linked_profile.py,tko.repository.linked_profile,repository,211,,LoadedProfile; LinkedProfileService,tko.config.languages_settings; tko.i18n; tko.repository.git_cache; tko.repository.remote; tko.repository.repository; tko.repository.repository_data; tko.util.decoder; tko.util.git_hub_url,pending,,mapped_static
+src/tko/repository/remote.py,tko.repository.remote,repository,158,,SourceKeys; SourceType; Source,tko.util.git_hub_url,pending,,mapped_static
+src/tko/repository/remote_resolver.py,tko.repository.remote_resolver,repository,103,,SourceResolver,tko.i18n; tko.repository.git_cache; tko.repository.remote; tko.util.git_hub_url,pending,,mapped_static
+src/tko/repository/repository.py,tko.repository.repository,repository,121,,Repository,tko.config.flags; tko.config.run_settings; tko.config.user_data; tko.game.game; tko.game.task; tko.game.task_resolver; tko.logger.logger; tko.repository.git_cache; tko.repository.remote; tko.repository.remote_resolver; tko.repository.repository_data; tko.repository.repository_paths; tko.repository.task_data_format,pending,,mapped_static
+src/tko/repository/repository_builder.py,tko.repository.repository_builder,repository,43,,RepositoryBuilder,tko.config.run_settings; tko.config.user_data; tko.i18n; tko.repository.game_coordinator; tko.repository.git_cache; tko.repository.repository; tko.repository.repository_config; tko.repository.repository_paths; tko.util.console,pending,,mapped_static
+src/tko/repository/repository_config.py,tko.repository.repository_config,repository,267,,ConfigMergeConflictError; _toml_value; _toml_key; _config_dict; _string_dict; dumps_repository_toml; atomic_write_toml; RepositoryLoader,tko.i18n; tko.repository.linked_profile; tko.repository.repository; tko.repository.repository_data; tko.repository.task_data_format; tko.util.decoder,pending,,mapped_static
+src/tko/repository/repository_config_migration.py,tko.repository.repository_config_migration,repository,102,Convert pre-profile repository configuration before normal repository loading.,_mapping; _legacy_sources; canonical_repository_config,tko.repository.remote; tko.repository.task_data_format,pending,,mapped_static
+src/tko/repository/repository_data.py,tko.repository.repository_data,repository,314,,AuditConfig; ProfileLink; RepositoryData,tko.i18n; tko.repository.git_cache; tko.repository.remote; tko.repository.remote_resolver,pending,,mapped_static
+src/tko/repository/repository_paths.py,tko.repository.repository_paths,repository,101,,RepositoryPaths,tko.config.run_settings; tko.repository.repository_data,pending,,mapped_static
+src/tko/repository/repository_starter.py,tko.repository.repository_starter,repository,178,,RepositoryStarter,tko.config.settings; tko.config.user_data; tko.i18n; tko.play.language_setter; tko.repository.git_cache; tko.repository.linked_profile; tko.repository.repository; tko.repository.repository_config; tko.repository.repository_paths; tko.repository.source_actions; tko.util.console; tko.util.rt,pending,,mapped_static
+src/tko/repository/repository_watcher.py,tko.repository.repository_watcher,repository,95,,RepositoryWatcher,tko.logger.audit_tracker; tko.logger.file_monitor; tko.logger.versions_writer; tko.repository.audit_coordinator; tko.repository.audit_logger; tko.repository.edit_logger; tko.repository.repository,pending,,mapped_static
+src/tko/repository/source_actions.py,tko.repository.source_actions,repository,244,,SourceSettings; SourceActions,tko.i18n; tko.repository.remote; tko.repository.repository; tko.repository.repository_config; tko.util.console; tko.util.git_hub_url; tko.util.rt,pending,,mapped_static
+src/tko/repository/task_data_format.py,tko.repository.task_data_format,repository,141,Version boundary for persisted task identities (independent of log versions).,MigrationRequiredError; data_value; read_config; atomic_bytes; migration_command; require_current_task_data; task_format_version; is_current_format; initialize_task_data,,pending,,mapped_static
+src/tko/repository/task_migration.py,tko.repository.task_migration,repository,502,Offline migration of task references; never materializes or edits indexes.,_merge_history_bytes; read_mapping; validate_full_key; _sources; _toml_value; _config_bytes; TaskDataMigration,tko.feno.task_source; tko.game.quest_parser; tko.game.task_matcher; tko.logger.history; tko.logger.log_history; tko.logger.tracker; tko.logger.versions_writer; tko.repository.remote; tko.repository.repository_config_migration; tko.repository.task_data_format; tko.repository.task_migration_transaction; tko.repository.task_migration_workspace; tko.util.git_hub_url,pending,,mapped_static
+src/tko/repository/task_migration_transaction.py,tko.repository.task_migration_transaction,repository,272,File-based transaction for the offline task migration.,digest; safe_path; FileChange; DirectoryChange; tree_entries; _write_change; MigrationPlan; persisted_files; recover_migration; _optional_int,tko.repository.task_data_format,pending,,mapped_static
+src/tko/repository/task_migration_workspace.py,tko.repository.task_migration_workspace,repository,132,Plan moves of activity trees together with the persisted task references.,activity_relative; plan_activity_moves,tko.repository.task_migration_transaction,pending,,mapped_static
+src/tko/repository/task_path_lookup.py,tko.repository.task_path_lookup,repository,9,Minimal contract for resolving a changed file to its current activity.,TaskPathLookup,tko.game.task,pending,,mapped_static
+src/tko/run/__init__.py,tko.run,run,0,,,,pending,,mapped_static
+src/tko/run/diff_builder.py,tko.run.diff_builder,run,122,,DiffBuilder,tko.util.rt; tko.util.symbols,pending,,mapped_static
+src/tko/run/diff_builder_down.py,tko.run.diff_builder_down,run,153,,DiffBuilderDown,tko.enums.execution_result; tko.run.diff_builder; tko.run.unit; tko.util.rt; tko.util.symbols,pending,,mapped_static
+src/tko/run/diff_builder_side.py,tko.run.diff_builder_side,run,146,,DiffBuilderSide,tko.enums.execution_result; tko.run.diff_builder; tko.run.unit; tko.util.rt; tko.util.symbols,pending,,mapped_static
+src/tko/run/execution_orchestrator.py,tko.run.execution_orchestrator,run,32,,ExecutionOrchestrator,tko.run.execution_report,pending,,mapped_static
+src/tko/run/execution_report.py,tko.run.execution_report,run,44,,ExecutionReport,tko.enums.execution_result; tko.run.run_execution_summary; tko.run.unit,pending,,mapped_static
+src/tko/run/filter_mode_service.py,tko.run.filter_mode_service,run,36,,TkoFilterMode; FilterModeService,tko.feno.filter; tko.i18n; tko.util.console; tko.util.raw_terminal; tko.util.rt,pending,,mapped_static
+src/tko/run/opener_factory.py,tko.run.opener_factory,run,31,,OpenerFactory,tko.play.opener; tko.run.run_context,pending,,mapped_static
+src/tko/run/run_config.py,tko.run.run_config,run,13,,RunConfig,,pending,,mapped_static
+src/tko/run/run_context.py,tko.run.run_context,run,98,,RunContext,tko.config.settings; tko.game.task; tko.i18n; tko.play.opener; tko.repository.repository; tko.run.run_config; tko.run.run_execution_settings; tko.run.wdir; tko.util.param,pending,,mapped_static
+src/tko/run/run_execution_settings.py,tko.run.run_execution_settings,run,32,,RunExecutionSettings,tko.run.run_config,pending,,mapped_static
+src/tko/run/run_execution_summary.py,tko.run.run_execution_summary,run,29,,RunExecutionSummary,tko.run.run_progress; tko.run.solver_builder; tko.run.wdir,pending,,mapped_static
+src/tko/run/run_executor.py,tko.run.run_executor,run,71,,RunExecutor,tko.i18n; tko.run.execution_orchestrator; tko.run.execution_report; tko.run.run_context; tko.run.run_execution_summary; tko.run.run_loader; tko.run.run_presenter; tko.run.run_tracker; tko.run.test_loop_service; tko.util.console; tko.util.freerun; tko.util.raw_terminal,pending,,mapped_static
+src/tko/run/run_loader.py,tko.run.run_loader,run,36,,RunLoader,tko.play.opener; tko.run.filter_mode_service; tko.run.opener_factory; tko.run.run_context; tko.run.task_resolution_service; tko.run.wdir_bootstrap_service,pending,,mapped_static
+src/tko/run/run_presenter.py,tko.run.run_presenter,run,64,,RunPresenter,tko.enums.diff_count; tko.enums.diff_mode; tko.enums.execution_result; tko.i18n; tko.run.diff_builder_down; tko.run.diff_builder_side; tko.run.run_context; tko.run.unit; tko.util.console; tko.util.raw_terminal,pending,,mapped_static
+src/tko/run/run_progress.py,tko.run.run_progress,run,23,,RunProgress,tko.enums.execution_result; tko.run.unit,pending,,mapped_static
+src/tko/run/run_tracker.py,tko.run.run_tracker,run,54,,RunTracker,tko.logger.log_item_exec; tko.logger.tracker; tko.repository.task_data_format; tko.run.run_context,pending,,mapped_static
+src/tko/run/solver_builder.py,tko.run.solver_builder,run,205,,CompileError; Executable; SolverBuilder,tko.config.settings; tko.i18n; tko.util.rt; tko.util.runner,pending,,mapped_static
+src/tko/run/task_resolution_service.py,tko.run.task_resolution_service,run,60,,TrackPaths; TaskRepository; TaskResolutionContext; TaskResolutionService,tko.game.task,pending,,mapped_static
+src/tko/run/test_loop_service.py,tko.run.test_loop_service,run,62,,TestLoopService,tko.collect.task_collected; tko.enums.execution_result; tko.logger.log_sort; tko.run.run_context; tko.run.unit_runner; tko.util.console; tko.util.rt; tko.util.symbols,pending,,mapped_static
+src/tko/run/unit.py,tko.run.unit,run,49,,Unit,tko.enums.execution_result; tko.util.rt,pending,,mapped_static
+src/tko/run/unit_runner.py,tko.run.unit_runner,run,35,,UnitRunner,tko.enums.execution_result; tko.run.solver_builder; tko.run.unit; tko.util.runner,pending,,mapped_static
+src/tko/run/wdir.py,tko.run.wdir,run,124,,Wdir,tko.config.settings; tko.i18n; tko.loader.test_discovery; tko.run.solver_builder; tko.run.unit; tko.run.wdir_manipulation_service; tko.run.wdir_summary_service; tko.run.wdir_target_resolver; tko.run.wdir_units_service; tko.util.param; tko.util.pattern_loader; tko.util.rt,pending,,mapped_static
+src/tko/run/wdir_bootstrap_service.py,tko.run.wdir_bootstrap_service,run,38,,WdirBootstrapService,tko.run.filter_mode_service; tko.run.run_context; tko.run.wdir,pending,,mapped_static
+src/tko/run/wdir_manipulation_service.py,tko.run.wdir_manipulation_service,run,25,,WdirManipulationService,tko.run.unit; tko.util.label_factory; tko.util.param,pending,,mapped_static
+src/tko/run/wdir_summary_service.py,tko.run.wdir_summary_service,run,49,,WdirSummaryService,tko.run.solver_builder; tko.run.unit; tko.util.rt; tko.util.symbols,pending,,mapped_static
+src/tko/run/wdir_target_resolver.py,tko.run.wdir_target_resolver,run,53,,WdirTargetResolver,tko.cmds.drafts_finder_cached; tko.i18n; tko.loader.loader,pending,,mapped_static
+src/tko/run/wdir_units_service.py,tko.run.wdir_units_service,run,86,,WdirUnitsService,tko.i18n; tko.loader.loader; tko.run.unit; tko.util.pattern_loader,pending,,mapped_static
+src/tko/run/writer.py,tko.run.writer,run,125,,Writer,tko.i18n; tko.loader.toml_parser; tko.run.unit; tko.util.console; tko.util.decoder; tko.util.pattern_loader,pending,,mapped_static
+src/tko/run_build/__init__.py,tko.run_build,run_build,1,Build helpers for solver execution pipelines.,,,pending,,mapped_static
+src/tko/tester/__init__.py,tko.tester,tester,15,,,tko.tester.tester; tko.tester.tester_executor; tko.tester.tester_navigator; tko.tester.tester_state; tko.tester.tester_top_bar; tko.tester.tester_util,pending,,mapped_static
+src/tko/tester/tester.py,tko.tester.tester,tester,81,,Tester,tko.config.settings; tko.game.task; tko.logger.log_item_exec; tko.logger.log_item_move; tko.play.opener; tko.repository.repository; tko.repository.repository_watcher; tko.run.solver_builder; tko.run.wdir; tko.ui_textual,pending,,mapped_static
+src/tko/tester/tester_execution_service.py,tko.tester.tester_execution_service,tester,129,,TesterExecutionService,tko.config.settings; tko.enums.execution_result; tko.game.task; tko.logger.log_item_exec; tko.repository.repository; tko.repository.repository_config; tko.run.unit; tko.run.unit_runner; tko.run.wdir; tko.tester.tester_state,pending,,mapped_static
+src/tko/tester/tester_executor.py,tko.tester.tester_executor,tester,70,,TesterExecutor,tko.config.settings; tko.game.task; tko.logger.tracker; tko.repository.repository; tko.run.wdir; tko.tester.tester_execution_service; tko.tester.tester_run_mode_service; tko.tester.tester_state; tko.tester.tester_top_bar,pending,,mapped_static
+src/tko/tester/tester_navigator.py,tko.tester.tester_navigator,tester,94,,TesterNavigator,tko.config.settings; tko.game.task; tko.play.gui_keys; tko.repository.repository; tko.run.wdir; tko.tester; tko.tester.tester_executor; tko.tester.tester_state; tko.tester.tester_util,pending,,mapped_static
+src/tko/tester/tester_run_mode_service.py,tko.tester.tester_run_mode_service,tester,72,,TesterRunModeService,tko.config.settings; tko.game.task; tko.logger.log_item_exec; tko.repository.repository; tko.run.wdir; tko.tester; tko.tester.tester_state; tko.tester.tester_top_bar; tko.tester.tester_util; tko.util.freerun; tko.util.raw_terminal,pending,,mapped_static
+src/tko/tester/tester_state.py,tko.tester.tester_state,tester,71,,UnitSource; SeqMode; TesterState,tko.enums.execution_result; tko.run.unit,pending,,mapped_static
+src/tko/tester/tester_top_bar.py,tko.tester.tester_top_bar,tester,101,,HeaderSource; TesterTopBar,tko.enums.execution_result; tko.game.task; tko.repository.repository; tko.tester; tko.tester.tester_state; tko.tester.tester_util; tko.util.rt; tko.widget.button,pending,,mapped_static
+src/tko/tester/tester_util.py,tko.tester.tester_util,tester,41,,get_token; get_diff_symbol; get_time_limit_symbol; get_solver_names,tko.enums.diff_mode; tko.enums.execution_result; tko.i18n; tko.run.wdir; tko.util.rt; tko.util.symbols,pending,,mapped_static
+src/tko/ui_textual/__init__.py,tko.ui_textual,ui_textual,36,Textual presentation layer for the interactive TKO repository view.,__getattr__,tko.ui_textual.app; tko.ui_textual.dialogs; tko.ui_textual.notifications; tko.ui_textual.tester_app,pending,,mapped_static
+src/tko/ui_textual/app.py,tko.ui_textual.app,ui_textual,1297,,TreeViewState; TreeViewTaskFormatter; TaskTreeViewModel; HelpScreen; TaskTreeView; TkoApp,tko.cli.audit_preview; tko.cmds.cmd_down; tko.cmds.cmd_run; tko.cmds.default_draft_creator; tko.cmds.drafts_finder_cached; tko.config.app_settings; tko.config.check_version; tko.config.flags; tko.config.sandbox_drafts; tko.config.settings; tko.feno.indexer; tko.game.feedback; tko.game.quest; tko.game.task; tko.game.tree_item; tko.game.xp_resume; tko.i18n; tko.logger.log_item_move; tko.logger.log_item_self; tko.play.daily_graph; tko.play.gui_keys; tko.play.opener; tko.play.preview_service; tko.play.review_context; tko.play.review_overview; tko.play.search; tko.play.task_action; tko.play.weekly_study_table; tko.play_gui.gui_graph_panel; tko.play_gui.gui_skills_bar; tko.play_tree.task_formatter; tko.play_tree.task_tree; tko.repository.game_coordinator; tko.repository.repository; tko.repository.repository_config; tko.repository.repository_watcher; tko.ui_textual.dialogs; tko.ui_textual.palette; tko.ui_textual.preview_markdown; tko.ui_textual.review_overview; tko.ui_textual.rt_adapter; tko.util.param; tko.util.rt,pending,,mapped_static
+src/tko/ui_textual/dialogs.py,tko.ui_textual.dialogs,ui_textual,530,,ConfirmDialog; TextInputDialog; ChoiceDialog; CommandPalette; PercentageSlider; StudyTimeSlider; GradeResult; GradeDialog,tko.game.feedback; tko.game.task; tko.game.task_enums,pending,,mapped_static
+src/tko/ui_textual/notifications.py,tko.ui_textual.notifications,ui_textual,25,,Notifier; TextualNotifier,,pending,,mapped_static
+src/tko/ui_textual/palette.py,tko.ui_textual.palette,ui_textual,88,"Single color registry for Textual widgets and TKO rich-text rendering.
+
+Use semantic theme variables in CSS. Compact RT color codes are resolved here
+so their appearance agrees with widgets instead of depending on terminal colors.",Palette; make_theme; contrast_ratio; readable_foreground,,pending,,mapped_static
+src/tko/ui_textual/preview_markdown.py,tko.ui_textual.preview_markdown,ui_textual,19,,render_preview_markdown,,pending,,mapped_static
+src/tko/ui_textual/review_overview.py,tko.ui_textual.review_overview,ui_textual,197,One-task comparison across all student repositories.,ReviewOverviewScreen,tko.play.review_overview; tko.ui_textual.dialogs,pending,,mapped_static
+src/tko/ui_textual/rt_adapter.py,tko.ui_textual.rt_adapter,ui_textual,38,Adapters between TKO's presentation-neutral rich text and Rich.,to_rich_style; to_rich_text,tko.ui_textual.palette; tko.util.rt; tko.util.text_style,pending,,mapped_static
+src/tko/ui_textual/tester_app.py,tko.ui_textual.tester_app,ui_textual,298,,TkoTesterApp,tko.config.app_settings; tko.config.settings; tko.enums.diff_mode; tko.game.feedback; tko.game.task; tko.logger.log_item_self; tko.play.gui_keys; tko.play.images; tko.play.opener; tko.repository.repository; tko.repository.repository_watcher; tko.run.diff_builder_down; tko.run.diff_builder_side; tko.run.solver_builder; tko.run.wdir; tko.tester.tester_executor; tko.tester.tester_navigator; tko.tester.tester_state; tko.tester.tester_top_bar; tko.ui_textual.dialogs; tko.ui_textual.palette; tko.ui_textual.rt_adapter; tko.util.rt,pending,,mapped_static
+src/tko/util/__init__.py,tko.util,util,0,,,,pending,,mapped_static
+src/tko/util/Renderer.py,tko.util.Renderer,util,33,,RenderMode; Renderer,tko.util.rt,pending,,mapped_static
+src/tko/util/aligner.py,tko.util.aligner,util,14,,Aligner,tko.util.rbuffer; tko.util.rt,pending,,mapped_static
+src/tko/util/atomic_write_yaml.py,tko.util.atomic_write_yaml,util,62,,atomic_write_yaml,,pending,,mapped_static
+src/tko/util/compare.py,tko.util.compare,util,65,,Compare,tko.__main__; tko.util.console,pending,,mapped_static
+src/tko/util/console.py,tko.util.console,util,160,,Writer; PrintWriter; CaptureWriter; Console,tko.util.Renderer; tko.util.rt,pending,,mapped_static
+src/tko/util/countdown.py,tko.util.countdown,util,58,,Countdown,,pending,,mapped_static
+src/tko/util/decoder.py,tko.util.decoder,util,27,,Decoder,,pending,,mapped_static
+src/tko/util/find_source_key_task_key.py,tko.util.find_source_key_task_key,util,17,,find_source_key_task_key,,pending,,mapped_static
+src/tko/util/freerun.py,tko.util.freerun,util,143,,ask; Free,tko.i18n; tko.play.images; tko.run.solver_builder; tko.util.console; tko.util.raw_terminal; tko.util.rt; tko.util.runner,pending,,mapped_static
+src/tko/util/get_md_link.py,tko.util.get_md_link,util,11,,get_md_link,,pending,,mapped_static
+src/tko/util/git_hub_url.py,tko.util.git_hub_url,util,138,,_join_url; _normalize_path; GitHubUrl,,pending,,mapped_static
+src/tko/util/git_hub_url_downloader.py,tko.util.git_hub_url_downloader,util,67,,GitHubUrlDownloader,tko.feno.link_rebase; tko.i18n; tko.util.console; tko.util.decoder; tko.util.git_hub_url,pending,,mapped_static
+src/tko/util/has_internet.py,tko.util.has_internet,util,19,,has_internet,,pending,,mapped_static
+src/tko/util/label_factory.py,tko.util.label_factory,util,52,,LabelFactory,tko.i18n,pending,,mapped_static
+src/tko/util/log_capture.py,tko.util.log_capture,util,44,,LogCapture,,pending,,mapped_static
+src/tko/util/miniwi.py,tko.util.miniwi,util,216,,MiniwiFontSolid; MiniwiFontDotted; MiniwiBuilder; Miniwi,tko.util.console,pending,,mapped_static
+src/tko/util/param.py,tko.util.param,util,65,,Param,tko.enums.diff_count; tko.enums.diff_mode,pending,,mapped_static
+src/tko/util/pattern_loader.py,tko.util.pattern_loader,util,90,,FileSource; PatternLoader,tko.i18n,pending,,mapped_static
+src/tko/util/raw_terminal.py,tko.util.raw_terminal,util,32,,RawTerminal,tko.util.rt,pending,,mapped_static
+src/tko/util/rbuffer.py,tko.util.rbuffer,util,61,,RBuffer,tko.util.rt; tko.util.text_style,pending,,mapped_static
+src/tko/util/rt.py,tko.util.rt,util,622,,ParseError; SafeDict; _append_run; _merge; _char_width; RunBuilder; RT,tko.util.text_style,pending,,mapped_static
+src/tko/util/runner.py,tko.util.runner,util,47,,Runner,tko.util.console; tko.util.rt,pending,,mapped_static
+src/tko/util/scrollbar.py,tko.util.scrollbar,util,41,,ScrollBar,tko.util.console,pending,,mapped_static
+src/tko/util/symbols.py,tko.util.symbols,util,53,,Symbols,,pending,,mapped_static
+src/tko/util/task_md_title.py,tko.util.task_md_title,util,12,,Title,tko.util.decoder,pending,,mapped_static
+src/tko/util/text.py,tko.util.text,util,480,,AnsiColor; Text,tko.i18n; tko.util.console,pending,,mapped_static
+src/tko/util/text_style.py,tko.util.text_style,util,199,,_empty_attrs; TextStyle,,pending,,mapped_static
+src/tko/util/to_asc.py,tko.util.to_asc,util,15,,uni_to_asc; SearchAsc,,pending,,mapped_static
+src/tko/widget/__init__.py,tko.widget,widget,4,,,tko.widget.bar_builder; tko.widget.colors,pending,,mapped_static
+src/tko/widget/bar_builder.py,tko.widget.bar_builder,widget,45,,BarBuilder,tko.util.rbuffer; tko.util.rt,pending,,mapped_static
+src/tko/widget/button.py,tko.widget.button,widget,59,,timed_index; Button,tko.util.rt,pending,,mapped_static
+src/tko/widget/colors.py,tko.widget.colors,widget,24,,Colors,,pending,,mapped_static
+src/tko/widget/terminal_chart.py,tko.widget.terminal_chart,widget,173,"Small, dependency-free charts for the terminal UI.",Series; _Cell; TerminalChart,tko.util.rt; tko.util.text_style,pending,,mapped_static
