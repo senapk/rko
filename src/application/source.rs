@@ -6,6 +6,7 @@ use crate::{
     case::Case,
     catalog::{Catalog, EvalMode, has_draft, task_folder},
     error::{ErrorKind, TkoError},
+    history::HistoryEvent,
     loader,
     remote::{GitClient, SourceResolver, SystemGit},
     repository::{Repository, Source},
@@ -188,16 +189,43 @@ impl<C: GitClient> SourceService<C> {
             .collect::<std::collections::HashSet<_>>();
         let mut histories = std::collections::HashMap::new();
         let mut timeline = Vec::new();
+        let mut legacy_logs = std::collections::HashMap::<String, Vec<HistoryEvent>>::new();
+        for event in self.repository.load_legacy_log_events()? {
+            legacy_logs
+                .entry(event.reference.clone())
+                .or_default()
+                .push(event);
+        }
         for task in catalog.quests.iter().flat_map(|quest| &quest.tasks) {
             let reference = format!("{}@{}", task.source, task.key);
-            if let Ok(events) = self.repository.load_history_events(&reference) {
-                for event in &events {
-                    if let Ok(timestamp) = chrono::DateTime::parse_from_rfc3339(&event.timestamp) {
-                        timeline.push((timestamp, reference.clone()));
+            let mut events = self
+                .repository
+                .load_history_events(&reference)
+                .unwrap_or_default();
+            if let Some(legacy) = legacy_logs.remove(&reference) {
+                let existing_raw = events
+                    .iter()
+                    .filter(|event| event.kind() == "legacy_log")
+                    .filter_map(|event| event.payload.get("raw").and_then(|value| value.as_str()))
+                    .map(str::to_owned)
+                    .collect::<std::collections::HashSet<_>>();
+                for event in legacy {
+                    let raw = event
+                        .payload
+                        .get("raw")
+                        .and_then(|value| value.as_str())
+                        .unwrap_or_default();
+                    if !existing_raw.contains(raw) {
+                        events.push(event);
                     }
                 }
-                histories.insert(reference, events);
             }
+            for event in &events {
+                if let Ok(timestamp) = chrono::DateTime::parse_from_rfc3339(&event.timestamp) {
+                    timeline.push((timestamp, reference.clone()));
+                }
+            }
+            histories.insert(reference, events);
         }
         timeline.sort_by_key(|(timestamp, reference)| (*timestamp, reference.clone()));
         let mut durations = std::collections::HashMap::<String, i64>::new();

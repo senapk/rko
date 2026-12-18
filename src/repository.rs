@@ -7,7 +7,7 @@ use std::{
 };
 
 use chrono::{DateTime, NaiveDateTime, Utc};
-use serde::{Deserialize, Serialize, de::DeserializeOwned};
+use serde::{Deserialize, Deserializer, Serialize, de::DeserializeOwned};
 
 use crate::{
     file_io::read_utf8,
@@ -26,13 +26,55 @@ pub enum SourceType {
     Git,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct Source {
     pub uri: String,
     #[serde(default)]
     pub writeable: bool,
     #[serde(default)]
     pub r#type: SourceType,
+}
+
+impl<'de> Deserialize<'de> for Source {
+    fn deserialize<D>(deserializer: D) -> Result<Self, D::Error>
+    where
+        D: Deserializer<'de>,
+    {
+        #[derive(Deserialize)]
+        struct SourceData {
+            uri: String,
+            #[serde(default)]
+            writeable: bool,
+            #[serde(rename = "type")]
+            source_type: Option<SourceType>,
+        }
+
+        let data = SourceData::deserialize(deserializer)?;
+        let source_type = data.source_type.unwrap_or_else(|| {
+            if is_github_blob_uri(&data.uri) {
+                SourceType::Git
+            } else {
+                SourceType::Local
+            }
+        });
+        Ok(Self {
+            uri: data.uri,
+            writeable: data.writeable,
+            r#type: source_type,
+        })
+    }
+}
+
+fn is_github_blob_uri(uri: &str) -> bool {
+    let Some(rest) = uri.strip_prefix("https://github.com/") else {
+        return false;
+    };
+    let mut parts = rest.split('/');
+    !parts.next().unwrap_or_default().is_empty()
+        && !parts.next().unwrap_or_default().is_empty()
+        && parts.next() == Some("blob")
+        && parts.next().is_some_and(|branch| !branch.is_empty())
+        && parts.any(|part| !part.is_empty())
 }
 
 impl Source {
@@ -668,9 +710,40 @@ impl Repository {
     }
 
     pub fn migrate_legacy_logs(&self) -> io::Result<usize> {
+        let pending = self
+            .load_legacy_log_events()?
+            .into_iter()
+            .map(|event| {
+                let reference = event.reference.clone();
+                let value = serde_json::to_value(event)
+                    .map_err(|error| io::Error::new(io::ErrorKind::InvalidData, error))?;
+                Ok((reference, value))
+            })
+            .collect::<io::Result<Vec<_>>>()?;
+        let mut migrated = 0;
+        let mut existing = std::collections::HashMap::new();
+        for (reference, event) in pending {
+            let already_present = match existing.get(&reference) {
+                Some(value) => *value,
+                None => {
+                    let value = self.has_history_events(&reference)?;
+                    existing.insert(reference.clone(), value);
+                    value
+                }
+            };
+            if !already_present {
+                self.append_history(&reference, &event)?;
+                migrated += 1;
+            }
+        }
+        Ok(migrated)
+    }
+
+    /// Read legacy daily logs as events without changing repository files.
+    pub fn load_legacy_log_events(&self) -> io::Result<Vec<HistoryEvent>> {
         let folder = self.legacy_log_folder();
         if !folder.is_dir() {
-            return Ok(0);
+            return Ok(Vec::new());
         }
         let mut files: Vec<PathBuf> = fs::read_dir(&folder)?
             .filter_map(Result::ok)
@@ -678,7 +751,7 @@ impl Repository {
             .filter(|path| path.extension().is_some_and(|extension| extension == "log"))
             .collect();
         files.sort();
-        let mut pending = Vec::new();
+        let mut events = Vec::new();
         for path in files {
             for (number, line) in read_utf8(&path)?.lines().enumerate() {
                 if line.trim().is_empty() {
@@ -728,32 +801,23 @@ impl Repository {
                     )
                 })?;
                 self.history_paths(&reference)?;
-                pending.push((
-                    reference.clone(),
-                    serde_json::json!({
-                        "schema_version": 1, "timestamp": timestamp, "type": "legacy_log",
-                        "reference": reference, "log_type": parts[1], "fields": fields, "raw": line,
-                    }),
-                ));
+                events.push(HistoryEvent {
+                    schema_version: 1,
+                    timestamp,
+                    event_type: "legacy_log".to_owned(),
+                    reference: reference.clone(),
+                    payload: serde_json::Map::from_iter([
+                        (
+                            "log_type".to_owned(),
+                            serde_json::Value::String(parts[1].to_owned()),
+                        ),
+                        ("fields".to_owned(), serde_json::Value::Object(fields)),
+                        ("raw".to_owned(), serde_json::Value::String(line.to_owned())),
+                    ]),
+                });
             }
         }
-        let mut migrated = 0;
-        let mut existing = std::collections::HashMap::new();
-        for (reference, event) in pending {
-            let already_present = match existing.get(&reference) {
-                Some(value) => *value,
-                None => {
-                    let value = self.has_history_events(&reference)?;
-                    existing.insert(reference.clone(), value);
-                    value
-                }
-            };
-            if !already_present {
-                self.append_history(&reference, &event)?;
-                migrated += 1;
-            }
-        }
-        Ok(migrated)
+        Ok(events)
     }
 }
 

@@ -2,7 +2,7 @@ use serde_json::Value;
 use std::process::Command;
 
 fn run(command: &str, manifest: &str) -> Value {
-    let output = Command::new(env!("CARGO_BIN_EXE_tko"))
+    let output = Command::new(env!("CARGO_BIN_EXE_rko"))
         .args([command, manifest])
         .current_dir(env!("CARGO_MANIFEST_DIR"))
         .output()

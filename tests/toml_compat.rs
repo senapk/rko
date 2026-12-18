@@ -10,7 +10,7 @@ use tko::{
 
 #[test]
 fn all_46_toml_scenarios_match_python() {
-    let result = Command::new(env!("CARGO_BIN_EXE_tko"))
+    let result = Command::new(env!("CARGO_BIN_EXE_rko"))
         .args(["compat-toml", "tests/compat/fixtures/toml/manifest.json"])
         .current_dir(env!("CARGO_MANIFEST_DIR"))
         .output()

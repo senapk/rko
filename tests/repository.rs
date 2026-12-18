@@ -86,6 +86,36 @@ fn init_persists_default_profile_and_roundtrips_sources() {
 }
 
 #[test]
+fn infers_github_source_type_from_uri_when_type_is_omitted() {
+    let config = r#"
+version = "0.3"
+[profile]
+authoring_source = "labs"
+[profile.sources.labs]
+uri = "README.md"
+writeable = true
+[profile.sources.poo]
+uri = "https://github.com/qxcodepoo/arcade/blob/main/README.md"
+"#;
+
+    let loaded: tko::repository::RepositoryConfig = toml::from_str(config).unwrap();
+    assert_eq!(loaded.profile.sources["labs"].r#type, SourceType::Local);
+    assert!(loaded.profile.sources["labs"].writeable);
+    assert_eq!(loaded.profile.sources["poo"].r#type, SourceType::Git);
+}
+
+#[test]
+fn explicit_source_type_overrides_uri_inference() {
+    let config = r#"
+uri = "https://github.com/qxcodepoo/arcade/blob/main/README.md"
+type = "local"
+"#;
+
+    let source: Source = toml::from_str(config).unwrap();
+    assert_eq!(source.r#type, SourceType::Local);
+}
+
+#[test]
 fn authoring_source_requires_writeable_local_source() {
     let root = temp_dir();
     let repo = Repository::init(&root).unwrap();

@@ -46,7 +46,7 @@ def main() -> int:
             return capture.returncode
         with actual.open('w') as output:
             rust: subprocess.CompletedProcess[str] = subprocess.run(
-                [str(ROOT / 'target/debug/tko'), 'compat-tio', str(directory / 'manifest.json')],
+                [str(ROOT / 'target/debug/rko'), 'compat-tio', str(directory / 'manifest.json')],
                 stdout=output, stderr=subprocess.PIPE, text=True, timeout=30, check=False,
             )
         if rust.returncode:

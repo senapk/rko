@@ -43,9 +43,9 @@ A fronteira CLI adapta erros VPL para ValueError no protocolo de comparação. A
 
 ```sh
 reference/tko-python/.venv/bin/python tools/vpl_compat.py /tmp/vpl-python.json
-cargo run --locked --offline --bin tko -- compat-vpl tests/compat/fixtures/vpl/manifest.json > /tmp/vpl-rust.json
+cargo run --locked --offline --bin rko -- compat-vpl tests/compat/fixtures/vpl/manifest.json > /tmp/vpl-rust.json
 reference/tko-python/.venv/bin/python tools/tio_compat.py compare /tmp/vpl-python.json /tmp/vpl-rust.json
-cargo run --locked --offline --bin tko -- parse-vpl tests/compat/fixtures/vpl/basic.cases
+cargo run --locked --offline --bin rko -- parse-vpl tests/compat/fixtures/vpl/basic.cases
 
 cargo test --locked --offline
 cargo fmt --check

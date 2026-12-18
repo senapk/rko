@@ -6,7 +6,7 @@ use std::{
 };
 
 fn cli(arguments: &[&str]) -> Output {
-    Command::new(env!("CARGO_BIN_EXE_tko"))
+    Command::new(env!("CARGO_BIN_EXE_rko"))
         .args(arguments)
         .current_dir(env!("CARGO_MANIFEST_DIR"))
         .output()

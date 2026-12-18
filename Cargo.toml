@@ -1,9 +1,13 @@
 [package]
 name = "tko"
-version = "0.1.0"
+version = "0.1.1"
 edition = "2024"
 license = "MIT"
 description = "Migração incremental do TKO para Rust"
+
+[[bin]]
+name = "rko"
+path = "src/bin/rko.rs"
 
 [dependencies]
 clap = { version = "4.6.7", features = ["derive"] }

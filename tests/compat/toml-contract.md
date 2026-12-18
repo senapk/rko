@@ -64,9 +64,9 @@ Da raiz do projeto:
 
 ```sh
 reference/tko-python/.venv/bin/python tools/toml_compat.py /tmp/toml-python.json
-cargo run --locked --offline --bin tko -- compat-toml tests/compat/fixtures/toml/manifest.json > /tmp/toml-rust.json
+cargo run --locked --offline --bin rko -- compat-toml tests/compat/fixtures/toml/manifest.json > /tmp/toml-rust.json
 reference/tko-python/.venv/bin/python tools/tio_compat.py compare /tmp/toml-python.json /tmp/toml-rust.json
-cargo run --locked --offline --bin tko -- parse-toml tests/compat/fixtures/toml/load-relative.toml
+cargo run --locked --offline --bin rko -- parse-toml tests/compat/fixtures/toml/load-relative.toml
 
 cargo test --locked --offline
 cargo fmt --check

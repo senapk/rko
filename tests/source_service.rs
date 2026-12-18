@@ -130,6 +130,55 @@ fn catalog_uses_latest_applicable_results_and_tracks_elapsed_time() {
 }
 
 #[test]
+fn catalog_reads_legacy_logs_alongside_current_history_without_migrating_them() {
+    use serde_json::json;
+
+    let root = root();
+    fs::write(
+        root.join("index.md"),
+        "## Basics\n- [ ] `eval=diff` [Code](code/README.md)\n",
+    )
+    .unwrap();
+    let repo = Repository::init(&root).unwrap();
+    repo.set_source("labs", Source::local("index.md", true))
+        .unwrap();
+    repo.append_history(
+        "labs@code",
+        &json!({
+            "schema_version": 1,
+            "timestamp": "2026-12-18T09:00:00Z",
+            "type": "execution",
+            "reference": "labs@code",
+            "report": {"percent": 10}
+        }),
+    )
+    .unwrap();
+    let log_folder = root.join(".tko/log");
+    fs::create_dir_all(&log_folder).unwrap();
+    fs::write(
+        log_folder.join("2026-12-18.log"),
+        concat!(
+            "2026-12-18 09:10:00, MOVE, v:1, k:labs@code, mode:PICK\n",
+            "2026-12-18 09:20:00, EXEC, v:1, k:labs@code, mode:FULL, rate:75\n",
+            "2026-12-18 09:30:00, MOVE, v:1, k:labs@code, mode:BACK\n",
+        ),
+    )
+    .unwrap();
+
+    let catalog = SourceService::new(repo).catalog("labs", false).unwrap();
+    let task = &catalog.quests[0].tasks[0];
+    assert_eq!(task.percent, 75.0);
+    assert_eq!(task.minutes, 30);
+    let events_folder = root.join(".tko/history/labs/code/events");
+    let history = fs::read_dir(events_folder)
+        .unwrap()
+        .map(|entry| fs::read_to_string(entry.unwrap().path()).unwrap())
+        .collect::<String>();
+    assert!(!history.contains("legacy_log"));
+    fs::remove_dir_all(root).unwrap();
+}
+
+#[test]
 fn catalog_does_not_count_time_between_different_tasks() {
     use serde_json::json;
 

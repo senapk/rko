@@ -9,7 +9,7 @@ fn temp_dir(name: &str) -> PathBuf {
 }
 
 fn invoke(args: &[&str], cwd: &PathBuf) -> std::process::Output {
-    Command::new(env!("CARGO_BIN_EXE_tko"))
+    Command::new(env!("CARGO_BIN_EXE_rko"))
         .args(args)
         .current_dir(cwd)
         .output()
@@ -102,7 +102,7 @@ fn config_set_and_reset_use_injected_global_directory() {
     let root = temp_dir("config-global");
     let settings = root.join("settings");
     let settings_text = settings.to_string_lossy().to_string();
-    let set = Command::new(env!("CARGO_BIN_EXE_tko"))
+    let set = Command::new(env!("CARGO_BIN_EXE_rko"))
         .args(["--json", "config", "set", "--side", "--timeout", "9"])
         .env("TKO_CONFIG_DIR", &settings_text)
         .current_dir(&root)
@@ -113,7 +113,7 @@ fn config_set_and_reset_use_injected_global_directory() {
     assert_eq!(value["diff_mode"], "side");
     assert_eq!(value["timeout"], 9);
     assert!(settings.join("settings.toml").is_file());
-    let reset = Command::new(env!("CARGO_BIN_EXE_tko"))
+    let reset = Command::new(env!("CARGO_BIN_EXE_rko"))
         .args(["config", "reset", "settings"])
         .env("TKO_CONFIG_DIR", &settings_text)
         .current_dir(&root)
@@ -153,7 +153,7 @@ fn run_rejects_simultaneous_side_and_down_modes() {
 #[test]
 fn run_accepts_solution_without_parent_component() {
     let fixture = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/run_snapshot");
-    let output = Command::new(env!("CARGO_BIN_EXE_tko"))
+    let output = Command::new(env!("CARGO_BIN_EXE_rko"))
         .args(["--json", "run", "solver.py", "cases.tio"])
         .current_dir(fixture)
         .output()
@@ -166,7 +166,7 @@ fn run_accepts_solution_without_parent_component() {
 #[test]
 fn run_accepts_legacy_cases_then_solution_order() {
     let fixture = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/run_snapshot");
-    let output = Command::new(env!("CARGO_BIN_EXE_tko"))
+    let output = Command::new(env!("CARGO_BIN_EXE_rko"))
         .args(["--json", "run", "cases.tio", "solver.py"])
         .current_dir(fixture)
         .output()
@@ -180,7 +180,7 @@ fn run_accepts_legacy_cases_then_solution_order() {
 #[test]
 fn run_keeps_empty_input_cases_from_explicit_case_files() {
     let fixture = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/run_snapshot");
-    let output = Command::new(env!("CARGO_BIN_EXE_tko"))
+    let output = Command::new(env!("CARGO_BIN_EXE_rko"))
         .args(["--json", "run", "solver.py", "empty_cases.tio"])
         .current_dir(fixture)
         .output()

@@ -28,7 +28,7 @@ Código, documentação, ferramentas, fixtures e evidências deste projeto ficam
 ## Executar o primeiro fluxo Rust
 
 ```sh
-cargo run --locked --offline --bin tko -- parse-tio tests/compat/fixtures/tio/basic.tio
+cargo run --locked --offline --bin rko -- parse-tio tests/compat/fixtures/tio/basic.tio
 cargo test --locked --offline
 ```
 

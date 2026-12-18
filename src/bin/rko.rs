@@ -115,7 +115,7 @@ struct Envelope {
 }
 
 #[derive(Debug, Parser)]
-#[command(name = "tko", version, disable_help_subcommand = true)]
+#[command(name = "rko", version, disable_help_subcommand = true)]
 struct Cli {
     /// Emit operational errors as JSON.
     #[arg(long, global = true)]
@@ -1640,7 +1640,7 @@ fn main() -> ExitCode {
                         println!("{payload}");
                     }
                 } else {
-                    eprintln!("tko: {error}");
+                    eprintln!("rko: {error}");
                 }
                 return ExitCode::from(error.code());
             }
@@ -1650,7 +1650,7 @@ fn main() -> ExitCode {
                     println!("{serialized}");
                 }
             } else {
-                eprintln!("tko: {error}");
+                eprintln!("rko: {error}");
             }
             ExitCode::FAILURE
         }
