@@ -1,4 +1,5 @@
 use std::{fs, path::PathBuf, process::Command};
+use tko::repository::{Repository, Source};
 
 fn temp_dir(name: &str) -> PathBuf {
     let path = std::env::temp_dir().join(format!("tko-cli-{name}-{}", std::process::id()));
@@ -21,6 +22,308 @@ fn help_remains_successful() {
     let output = invoke(&["--help"], &root);
     assert_eq!(output.status.code(), Some(0));
     assert!(String::from_utf8_lossy(&output.stdout).contains("run"));
+    fs::remove_dir_all(root).unwrap();
+}
+
+#[test]
+fn build_index_syncs_sources_and_supports_json_report() {
+    let root = temp_dir("build-index");
+    let labs = root.join("labs").join("new");
+    fs::create_dir_all(&labs).unwrap();
+    fs::write(labs.join("README.md"), "# New task\n").unwrap();
+    fs::write(root.join("README.md"), "# Activities\n").unwrap();
+    let output = invoke(
+        &[
+            "--json",
+            "build",
+            "index",
+            "README.md",
+            "--from",
+            "labs",
+            "--no-align",
+        ],
+        &root,
+    );
+    assert_eq!(
+        output.status.code(),
+        Some(0),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    let value: serde_json::Value = serde_json::from_slice(&output.stdout).unwrap();
+    assert_eq!(value["added"], 1);
+    assert_eq!(value["changed"], true);
+    assert!(
+        fs::read_to_string(root.join("README.md"))
+            .unwrap()
+            .contains("[New task]")
+    );
+    fs::remove_dir_all(root).unwrap();
+}
+
+#[test]
+fn build_index_yes_removes_missing_local_entries() {
+    let root = temp_dir("build-index-remove");
+    fs::create_dir_all(root.join("labs")).unwrap();
+    fs::write(
+        root.join("README.md"),
+        "- [ ] `eval=diff` [Missing](labs/missing/README.md)\n",
+    )
+    .unwrap();
+    let output = invoke(
+        &["build", "index", "README.md", "--from", "labs", "--yes"],
+        &root,
+    );
+    assert_eq!(output.status.code(), Some(0));
+    assert!(
+        !fs::read_to_string(root.join("README.md"))
+            .unwrap()
+            .contains("Missing")
+    );
+    fs::remove_dir_all(root).unwrap();
+}
+
+#[test]
+fn config_show_reads_repository_toml_in_plain_and_json_modes() {
+    let root = temp_dir("config-show");
+    assert_eq!(invoke(&["init", "."], &root).status.code(), Some(0));
+    let plain = invoke(&["config", "show"], &root);
+    assert_eq!(plain.status.code(), Some(0));
+    assert!(String::from_utf8_lossy(&plain.stdout).contains("authoring_source"));
+    let json = invoke(&["--json", "config", "show"], &root);
+    assert_eq!(json.status.code(), Some(0));
+    let value: serde_json::Value = serde_json::from_slice(&json.stdout).unwrap();
+    assert_eq!(value["profile"]["authoring_source"], "labs");
+    fs::remove_dir_all(root).unwrap();
+}
+
+#[test]
+fn config_set_and_reset_use_injected_global_directory() {
+    let root = temp_dir("config-global");
+    let settings = root.join("settings");
+    let settings_text = settings.to_string_lossy().to_string();
+    let set = Command::new(env!("CARGO_BIN_EXE_tko"))
+        .args(["--json", "config", "set", "--side", "--timeout", "9"])
+        .env("TKO_CONFIG_DIR", &settings_text)
+        .current_dir(&root)
+        .output()
+        .unwrap();
+    assert_eq!(set.status.code(), Some(0));
+    let value: serde_json::Value = serde_json::from_slice(&set.stdout).unwrap();
+    assert_eq!(value["diff_mode"], "side");
+    assert_eq!(value["timeout"], 9);
+    assert!(settings.join("settings.toml").is_file());
+    let reset = Command::new(env!("CARGO_BIN_EXE_tko"))
+        .args(["config", "reset", "settings"])
+        .env("TKO_CONFIG_DIR", &settings_text)
+        .current_dir(&root)
+        .output()
+        .unwrap();
+    assert_eq!(reset.status.code(), Some(0));
+    let text = fs::read_to_string(settings.join("settings.toml")).unwrap();
+    assert!(text.contains("timeout = 2"));
+    fs::remove_dir_all(root).unwrap();
+}
+
+#[test]
+fn run_help_exposes_width_diff_mode_and_all_options() {
+    let root = temp_dir("run-help-options");
+    let output = invoke(&["run", "--help"], &root);
+    assert_eq!(output.status.code(), Some(0));
+    let text = String::from_utf8_lossy(&output.stdout);
+    assert!(text.contains("-w, --width"));
+    assert!(text.contains("--all"));
+    assert!(text.contains("--side"));
+    assert!(text.contains("--down"));
+    fs::remove_dir_all(root).unwrap();
+}
+
+#[test]
+fn run_rejects_simultaneous_side_and_down_modes() {
+    let root = temp_dir("run-conflicting-modes");
+    let output = invoke(
+        &["run", "solution.py", "cases.tio", "--side", "--down"],
+        &root,
+    );
+    assert_eq!(output.status.code(), Some(1));
+    assert!(String::from_utf8_lossy(&output.stderr).contains("cannot be used with"));
+    fs::remove_dir_all(root).unwrap();
+}
+
+#[test]
+fn run_accepts_solution_without_parent_component() {
+    let fixture = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/run_snapshot");
+    let output = Command::new(env!("CARGO_BIN_EXE_tko"))
+        .args(["--json", "run", "solver.py", "cases.tio"])
+        .current_dir(fixture)
+        .output()
+        .unwrap();
+    assert_eq!(output.status.code(), Some(1));
+    let report: serde_json::Value = serde_json::from_slice(&output.stdout).unwrap();
+    assert_eq!(report["cases"][0]["execution"]["status"], "WRONG_OUTPUT");
+}
+
+#[test]
+fn run_accepts_legacy_cases_then_solution_order() {
+    let fixture = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/run_snapshot");
+    let output = Command::new(env!("CARGO_BIN_EXE_tko"))
+        .args(["--json", "run", "cases.tio", "solver.py"])
+        .current_dir(fixture)
+        .output()
+        .unwrap();
+    assert_eq!(output.status.code(), Some(1));
+    let report: serde_json::Value = serde_json::from_slice(&output.stdout).unwrap();
+    assert_eq!(report["total"], 1);
+    assert_eq!(report["cases"][0]["execution"]["status"], "WRONG_OUTPUT");
+}
+
+#[test]
+fn run_keeps_empty_input_cases_from_explicit_case_files() {
+    let fixture = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/run_snapshot");
+    let output = Command::new(env!("CARGO_BIN_EXE_tko"))
+        .args(["--json", "run", "solver.py", "empty_cases.tio"])
+        .current_dir(fixture)
+        .output()
+        .unwrap();
+    assert_eq!(output.status.code(), Some(1));
+    let report: serde_json::Value = serde_json::from_slice(&output.stdout).unwrap();
+    assert_eq!(report["total"], 1);
+    assert_eq!(report["cases"][0]["execution"]["status"], "WRONG_OUTPUT");
+}
+
+#[test]
+fn task_graph_only_renders_case_metric_without_task_details() {
+    let root = temp_dir("task-graph");
+    fs::write(root.join("01.in"), "input\n").unwrap();
+    fs::write(root.join("01.sol"), "expected\n").unwrap();
+    let output = invoke(
+        &["task", "show", root.to_str().unwrap(), "--graph-only"],
+        &root,
+    );
+    assert_eq!(output.status.code(), Some(0));
+    let text = String::from_utf8_lossy(&output.stdout);
+    assert!(text.contains("Task graph:"));
+    assert!(text.contains("expected lines per case"));
+    assert!(!text.contains("languages:"));
+    fs::remove_dir_all(root).unwrap();
+}
+
+#[test]
+fn task_graph_reference_reads_execution_history_from_repository() {
+    let root = temp_dir("task-history-graph");
+    let repository = Repository::init(&root).unwrap();
+    for (timestamp, percent) in [("2026-11-18T10:00:00Z", 25), ("2026-11-18T11:00:00Z", 75)] {
+        repository
+            .append_history(
+                "labs@task",
+                &serde_json::json!({
+                    "schema_version": 1,
+                    "timestamp": timestamp,
+                    "type": "execution",
+                    "reference": "labs@task",
+                    "report": {
+                        "total": 4,
+                        "passed": percent / 25,
+                        "percent": percent,
+                        "untested": 0,
+                        "compile_error": null,
+                        "cases": []
+                    }
+                }),
+            )
+            .unwrap();
+    }
+    let json_output = invoke(
+        &[
+            "--json",
+            "task",
+            "show",
+            ".",
+            "--graph-only",
+            "--reference",
+            "labs@task",
+        ],
+        &root,
+    );
+    assert_eq!(json_output.status.code(), Some(0));
+    let report: serde_json::Value = serde_json::from_slice(&json_output.stdout).unwrap();
+    assert_eq!(report["metric"], "execution_percent");
+    assert_eq!(report["points"][0]["percent"], 25.0);
+    assert_eq!(report["points"][1]["percent"], 75.0);
+
+    let text_output = invoke(
+        &[
+            "task",
+            "show",
+            ".",
+            "--graph-only",
+            "--reference",
+            "labs@task",
+            "--width",
+            "40",
+            "--height",
+            "5",
+        ],
+        &root,
+    );
+    assert_eq!(text_output.status.code(), Some(0));
+    let text = String::from_utf8_lossy(&text_output.stdout);
+    assert!(text.contains("Task history graph: labs@task"));
+    assert!(text.contains("Progress"));
+    assert!(text.contains("Elapsed time"));
+    assert!(text.contains("100┤"));
+    fs::remove_dir_all(root).unwrap();
+}
+
+#[test]
+fn task_graph_infers_reference_from_local_source() {
+    let root = temp_dir("task-inferred-history-graph");
+    let source_folder = root.join("tasks");
+    let task_folder = source_folder.join("intro");
+    fs::create_dir_all(&task_folder).unwrap();
+    fs::write(task_folder.join("01.in"), "input\n").unwrap();
+    fs::write(task_folder.join("01.sol"), "expected\n").unwrap();
+    let repository = Repository::init(&root).unwrap();
+    repository
+        .set_source("labs", Source::local("tasks", true))
+        .unwrap();
+    repository
+        .append_history(
+            "labs@intro",
+            &serde_json::json!({
+                "schema_version": 1,
+                "timestamp": "2026-11-18T10:00:00Z",
+                "type": "execution",
+                "reference": "labs@intro",
+                "report": {
+                    "total": 1,
+                    "passed": 1,
+                    "percent": 100,
+                    "untested": 0,
+                    "compile_error": null,
+                    "cases": []
+                }
+            }),
+        )
+        .unwrap();
+
+    let output = invoke(
+        &[
+            "task",
+            "show",
+            task_folder.to_str().unwrap(),
+            "--graph-only",
+            "--width",
+            "40",
+            "--height",
+            "5",
+        ],
+        &root,
+    );
+    assert_eq!(output.status.code(), Some(0));
+    let text = String::from_utf8_lossy(&output.stdout);
+    assert!(text.contains("Task history graph: labs@intro"));
+    assert!(text.contains("100┤"));
     fs::remove_dir_all(root).unwrap();
 }
 
@@ -127,36 +430,91 @@ fn source_commands_list_select_and_download_local_elements() {
     );
     assert_eq!(downloaded.status.code(), Some(0));
     assert_eq!(fs::read_to_string(destination).unwrap(), "extra\n");
+    let task_destination = project.join("task-downloaded.tio");
+    let task_destination_text = task_destination.to_string_lossy().to_string();
+    let task_down = invoke(
+        &[
+            "task",
+            "down",
+            "labs@extra.tio",
+            &task_destination_text,
+            "--refresh",
+        ],
+        &project,
+    );
+    assert_eq!(task_down.status.code(), Some(0));
+    assert_eq!(fs::read_to_string(task_destination).unwrap(), "extra\n");
     fs::remove_dir_all(root).unwrap();
 }
 
 #[test]
-fn repo_list_lists_elements_with_source_references() {
-    let root = temp_dir("repo-list");
-    let project = root.join("project");
-    fs::create_dir_all(&project).unwrap();
-    fs::write(project.join("index.tio"), "index\n").unwrap();
-    fs::write(project.join("extra.tio"), "extra\n").unwrap();
-    assert_eq!(invoke(&["init", "."], &project).status.code(), Some(0));
+fn task_down_rejects_malformed_reference() {
+    let root = temp_dir("task-down-invalid");
+    let output = invoke(&["task", "down", "missing-at-sign"], &root);
+    assert_eq!(output.status.code(), Some(1));
+    assert!(String::from_utf8_lossy(&output.stderr).contains("source@element"));
+    fs::remove_dir_all(root).unwrap();
+}
+
+#[test]
+fn task_down_reports_missing_element() {
+    let root = temp_dir("task-down-missing-element");
+    fs::write(root.join("index.tio"), "index\n").unwrap();
+    assert_eq!(invoke(&["init", "."], &root).status.code(), Some(0));
     assert_eq!(
         invoke(
             &["source", "add", "labs", "index.tio", "--authoring"],
+            &root
+        )
+        .status
+        .code(),
+        Some(0)
+    );
+    let output = invoke(&["task", "down", "labs@missing.tio"], &root);
+    assert_eq!(output.status.code(), Some(1));
+    assert!(String::from_utf8_lossy(&output.stderr).contains("element not found"));
+    fs::remove_dir_all(root).unwrap();
+}
+
+#[test]
+fn repo_list_uses_index_tasks_and_filters_downloaded() {
+    let root = temp_dir("repo-list");
+    let project = root.join("project");
+    fs::create_dir_all(&project).unwrap();
+    fs::write(project.join("index.md"), "## Basics <!-- @basics -->\n- [ ] `eval=diff` [Sum](sum/README.md)\n- [ ] `eval=none` [Notes](notes/README.md)\n").unwrap();
+    fs::create_dir_all(project.join("sum")).unwrap();
+    fs::write(project.join("sum/README.md"), "# Sum\n").unwrap();
+    fs::create_dir_all(project.join("sum/src/c")).unwrap();
+    fs::write(project.join("sum/src/c/main.c"), "int main(void) {}\n").unwrap();
+    fs::write(project.join("unrelated.tio"), "extra\n").unwrap();
+    assert_eq!(invoke(&["init", "."], &project).status.code(), Some(0));
+    assert_eq!(
+        invoke(
+            &["source", "add", "labs", "index.md", "--authoring"],
             &project
         )
         .status
         .code(),
         Some(0)
     );
-    let listed = invoke(&["repo", "list"], &project);
+    let config_path = project.join(".tko/repository.toml");
+    let config = fs::read_to_string(&config_path).unwrap();
+    fs::write(
+        config_path,
+        format!("{config}\n[preferences]\nlang = \"c\"\n"),
+    )
+    .unwrap();
+    let listed = invoke(&["repo", "list", "--refresh"], &project);
     assert_eq!(listed.status.code(), Some(0));
-    assert!(String::from_utf8_lossy(&listed.stdout).contains("labs@extra.tio"));
-    let downloaded = invoke(&["source", "download", "labs", "extra.tio"], &project);
-    assert_eq!(downloaded.status.code(), Some(0));
+    let text = String::from_utf8_lossy(&listed.stdout);
+    assert!(text.contains("labs@sum"));
+    assert!(text.contains("labs@notes"));
+    assert!(!text.contains("unrelated"));
     let only_downloaded = invoke(&["repo", "list", "--downloaded"], &project);
     assert_eq!(only_downloaded.status.code(), Some(0));
     let downloaded_text = String::from_utf8_lossy(&only_downloaded.stdout);
-    assert!(downloaded_text.contains("labs@extra.tio"));
-    assert!(!downloaded_text.contains("labs@index.tio"));
+    assert!(downloaded_text.contains("labs@sum"));
+    assert!(!downloaded_text.contains("labs@notes"));
     fs::remove_dir_all(root).unwrap();
 }
 

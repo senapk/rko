@@ -74,7 +74,11 @@ impl<R: CommandRunner> SolverBuilder<R> {
                     .iter()
                     .map(|file| file.to_string_lossy().into_owned())
                     .collect(),
-                folder: PathBuf::new(),
+                folder: first
+                    .parent()
+                    .filter(|path| !path.as_os_str().is_empty())
+                    .unwrap_or(Path::new("."))
+                    .to_owned(),
             });
             Ok(())
         }
@@ -102,7 +106,10 @@ impl<R: CommandRunner> SolverBuilder<R> {
     }
 
     fn prepare_language(&mut self, language: &LanguageSetup, first: &Path) -> io::Result<()> {
-        let parent = first.parent().unwrap_or(Path::new("."));
+        let parent = first
+            .parent()
+            .filter(|path| !path.as_os_str().is_empty())
+            .unwrap_or(Path::new("."));
         let build = expand(
             &language.build_cmd,
             &self.files,

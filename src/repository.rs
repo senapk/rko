@@ -738,8 +738,17 @@ impl Repository {
             }
         }
         let mut migrated = 0;
+        let mut existing = std::collections::HashMap::new();
         for (reference, event) in pending {
-            if !self.has_history_events(&reference)? {
+            let already_present = match existing.get(&reference) {
+                Some(value) => *value,
+                None => {
+                    let value = self.has_history_events(&reference)?;
+                    existing.insert(reference.clone(), value);
+                    value
+                }
+            };
+            if !already_present {
                 self.append_history(&reference, &event)?;
                 migrated += 1;
             }

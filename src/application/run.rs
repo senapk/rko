@@ -47,6 +47,19 @@ pub struct ReportedCase {
     pub execution: CaseExecution,
 }
 
+/// Observa a execução sem acoplar o serviço a terminal, TUI ou web.
+pub trait RunObserver {
+    fn compilation_failed(&mut self, _message: &str) {}
+    fn case_finished(&mut self, _case: &ReportedCase) {}
+    fn case_finished_with_input(&mut self, _input: &Case, case: &ReportedCase) {
+        self.case_finished(case);
+    }
+}
+
+struct NoopObserver;
+
+impl RunObserver for NoopObserver {}
+
 /// Código de processo estável para integração com shell e CI.
 pub fn exit_code(report: &RunReport) -> u8 {
     if report.compile_error.is_some() {
@@ -74,7 +87,30 @@ pub fn execute<R>(
 where
     R: crate::executor::CommandRunner,
 {
+    let mut observer = NoopObserver;
+    execute_with_observer(
+        solver,
+        cases,
+        timeout,
+        abort_on_execution_error,
+        &mut observer,
+    )
+}
+
+/// Executa casos e notifica um adaptador a cada evento observável.
+pub fn execute_with_observer<R, O>(
+    solver: &SolverBuilder<R>,
+    cases: &[Case],
+    timeout: Option<Duration>,
+    abort_on_execution_error: bool,
+    observer: &mut O,
+) -> io::Result<RunReport>
+where
+    R: crate::executor::CommandRunner,
+    O: RunObserver,
+{
     if let Some(error) = solver.compile_error() {
+        observer.compilation_failed(error);
         return Ok(RunReport {
             total: cases.len(),
             passed: 0,
@@ -88,11 +124,13 @@ where
     for case in cases {
         let result = solver.run_case(case, timeout)?;
         let stop = abort_on_execution_error && result.status == CaseStatus::ExecutionError;
-        results.push(ReportedCase {
+        let reported = ReportedCase {
             name: case.name.clone(),
             source: case.source.to_string_lossy().into_owned(),
             execution: result,
-        });
+        };
+        observer.case_finished_with_input(case, &reported);
+        results.push(reported);
         if stop {
             break;
         }
@@ -126,17 +164,41 @@ pub fn execute_solution_with_runner<R: CommandRunner>(
     timeout: u64,
     runner: R,
 ) -> io::Result<RunReport> {
+    let mut observer = NoopObserver;
+    execute_solution_with_observer(solution, cases, timeout, runner, &mut observer)
+}
+
+/// Variante observável usada por presenters de progresso e adaptadores
+/// interativos, sem fazer o serviço escrever diretamente na saída.
+pub fn execute_solution_with_observer<R: CommandRunner, O: RunObserver>(
+    solution: &Path,
+    cases: &[Case],
+    timeout: u64,
+    runner: R,
+    observer: &mut O,
+) -> io::Result<RunReport> {
     let parent = solution.parent().unwrap_or(Path::new("."));
     let settings = LanguagesSettings::load(&parent.join("programming-languages.toml"));
+    execute_solution_with_settings(solution, cases, timeout, runner, observer, settings)
+}
+
+pub fn execute_solution_with_settings<R: CommandRunner, O: RunObserver>(
+    solution: &Path,
+    cases: &[Case],
+    timeout: u64,
+    runner: R,
+    observer: &mut O,
+    settings: LanguagesSettings,
+) -> io::Result<RunReport> {
     let mut solver =
         crate::solver::SolverBuilder::with_runner(vec![solution.to_owned()], settings, runner)?;
     solver.prepare()?;
-    execute(&solver, cases, timeout_seconds(timeout), false)
+    execute_with_observer(&solver, cases, timeout_seconds(timeout), false, observer)
 }
 
-pub fn execute_source(
+pub fn execute_source<C: crate::remote::GitClient>(
     repository: &Repository,
-    source: &crate::application::source::SourceService,
+    source: &crate::application::source::SourceService<C>,
     label: &str,
     solution: &Path,
     element: Option<&str>,
@@ -156,15 +218,38 @@ pub fn execute_source(
 }
 
 #[allow(clippy::too_many_arguments)]
-pub fn execute_source_with_runner<R: CommandRunner>(
+pub fn execute_source_with_runner<C: crate::remote::GitClient, R: CommandRunner>(
     repository: &Repository,
-    source: &crate::application::source::SourceService,
+    source: &crate::application::source::SourceService<C>,
     label: &str,
     solution: &Path,
     element: Option<&str>,
     timeout: u64,
     refresh: bool,
     runner: R,
+) -> Result<(RunReport, Option<std::path::PathBuf>), TkoError> {
+    let settings = LanguagesSettings::load(
+        &solution
+            .parent()
+            .unwrap_or(Path::new("."))
+            .join("programming-languages.toml"),
+    );
+    execute_source_with_runner_and_settings(
+        repository, source, label, solution, element, timeout, refresh, runner, settings,
+    )
+}
+
+#[allow(clippy::too_many_arguments)]
+pub fn execute_source_with_runner_and_settings<C: crate::remote::GitClient, R: CommandRunner>(
+    repository: &Repository,
+    source: &crate::application::source::SourceService<C>,
+    label: &str,
+    solution: &Path,
+    element: Option<&str>,
+    timeout: u64,
+    refresh: bool,
+    runner: R,
+    settings: LanguagesSettings,
 ) -> Result<(RunReport, Option<std::path::PathBuf>), TkoError> {
     let cases = match element {
         Some(element) => {
@@ -177,8 +262,16 @@ pub fn execute_source_with_runner<R: CommandRunner>(
         }
         None => (source.cases(label, refresh)?, None),
     };
-    let report = execute_solution_with_runner(solution, &cases.0, timeout, runner)
-        .map_err(TkoError::from)?;
+    let mut observer = NoopObserver;
+    let report = execute_solution_with_settings(
+        solution,
+        &cases.0,
+        timeout,
+        runner,
+        &mut observer,
+        settings,
+    )
+    .map_err(TkoError::from)?;
     if let Some(element) = element {
         let reference = format!("{label}@{element}");
         let record = HistoryRecord {

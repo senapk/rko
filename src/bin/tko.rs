@@ -4,7 +4,7 @@ mod markdown_cli;
 mod toml_cli;
 
 use clap::error::ErrorKind as ClapErrorKind;
-use clap::{Parser, Subcommand};
+use clap::{Parser, Subcommand, ValueEnum};
 use serde::{Deserialize, Serialize};
 use serde_json::Number;
 use std::{
@@ -18,27 +18,28 @@ use std::{
     str::FromStr,
 };
 use tko::{
-    application::run as application_run,
-    application::source::SourceService,
+    application::index::{IndexBuildOptions, build_index},
+    application::index_download::download as download_index,
+    application::run::{self as application_run, ReportedCase, RunObserver},
+    application::{source::SourceService, task::TaskService, workspace::WorkspaceService},
     case::Case,
+    catalog::TreeFormat,
+    chart,
     config::LanguagesSettings,
     error::{ErrorKind, TkoError},
     executor, loader,
     parser::{tio, vpl},
-    presentation,
+    preferences, presentation,
     remote::SourceResolver,
-    repository::{Repository, Source},
+    repository::{Repository, Source, SourceType},
     selector::{FzfSelector, Selector, filter},
-    styled_text::RenderMode,
+    styled_text::{RenderMode, StyledText},
 };
 
 type Result<T> = std::result::Result<T, Box<dyn Error>>;
 
 const NO_REPOSITORY: &str = "no TKO repository found in the current directory or its parents";
-const SOURCE_ADDED: &str = "source added";
-const SOURCE_REMOVED: &str = "source removed";
 const SOURCE_NOT_FOUND: &str = "source not found";
-const HISTORY_LABEL: &str = "history";
 
 #[derive(Debug)]
 struct CliExit(u8);
@@ -200,6 +201,18 @@ enum Command {
         solution: PathBuf,
         target: PathBuf,
         timeout: Option<u64>,
+        /// Terminal width used by the diff presenter.
+        #[arg(short = 'w', long)]
+        width: Option<usize>,
+        /// Show the diff for every failing case instead of only the first one.
+        #[arg(long)]
+        all: bool,
+        /// Render expected and received output side by side.
+        #[arg(long, conflicts_with = "down")]
+        side: bool,
+        /// Render expected and received output vertically (the default).
+        #[arg(long, conflicts_with = "side")]
+        down: bool,
     },
     Source {
         #[command(subcommand)]
@@ -216,6 +229,43 @@ enum Command {
     History {
         #[command(subcommand)]
         command: HistoryCommand,
+    },
+    Config {
+        #[command(subcommand)]
+        command: ConfigCommand,
+    },
+    Build {
+        #[command(subcommand)]
+        command: BuildCommand,
+    },
+}
+
+#[derive(Debug, Subcommand)]
+enum BuildCommand {
+    /// Download activities referenced by a Markdown index.
+    Download {
+        index: PathBuf,
+        paths: Vec<PathBuf>,
+        #[arg(long)]
+        replace: bool,
+    },
+    /// Synchronize a Markdown index with local task sources.
+    Index {
+        index: PathBuf,
+        #[arg(long = "from", required = true)]
+        sources: Vec<PathBuf>,
+        /// Remove local task entries whose README.md no longer exists.
+        #[arg(long, short = 'y')]
+        yes: bool,
+        /// Do not pad task fields to a common width.
+        #[arg(long)]
+        no_align: bool,
+        /// Copy index titles into local task READMEs.
+        #[arg(long, conflicts_with = "load")]
+        save: bool,
+        /// Load local README titles into the index.
+        #[arg(long, conflicts_with = "save")]
+        load: bool,
     },
 }
 
@@ -244,6 +294,16 @@ enum TaskCommand {
         height: usize,
         #[arg(long)]
         graph_only: bool,
+        /// History reference in the form source@task.
+        #[arg(long)]
+        reference: Option<String>,
+    },
+    /// Download a task element identified as source@element.
+    Down {
+        pattern: String,
+        destination: Option<PathBuf>,
+        #[arg(long)]
+        refresh: bool,
     },
     Check {
         targets: Vec<PathBuf>,
@@ -261,6 +321,38 @@ enum HistoryCommand {
         #[arg(long)]
         dry_run: bool,
     },
+}
+
+#[derive(Debug, Subcommand)]
+enum ConfigCommand {
+    /// Show the current repository configuration.
+    Show,
+    /// Set global terminal preferences.
+    Set {
+        #[arg(long, conflicts_with = "down")]
+        side: bool,
+        #[arg(long, conflicts_with = "side")]
+        down: bool,
+        #[arg(long)]
+        editor: Option<String>,
+        /// Enable images with 1 or disable them with 0.
+        #[arg(long, value_parser = ["0", "1"])]
+        images: Option<String>,
+        #[arg(long, value_parser = clap::value_parser!(u64).range(1..))]
+        timeout: Option<u64>,
+    },
+    /// Reset global preferences.
+    Reset {
+        #[arg(value_enum)]
+        target: ConfigResetTarget,
+    },
+}
+
+#[derive(Debug, Clone, Copy, ValueEnum)]
+enum ConfigResetTarget {
+    Settings,
+    Languages,
+    Cache,
 }
 
 #[derive(Debug, Subcommand)]
@@ -425,11 +517,14 @@ fn run() -> Result<()> {
         Command::CompatMarkdown { manifest } => output(&markdown_cli::markdown_corpus(&manifest)?),
         Command::Init { folder } => {
             let repository = Repository::init(&folder)?;
-            println!("{}", repository.paths.root_dir.display());
+            print_styled_lines(vec![presentation::path_result(
+                &repository.paths.root_dir.display().to_string(),
+            )]);
             Ok(())
         }
         Command::Open { folder: None } => {
-            println!("{}", current_repository()?.paths.root_dir.display());
+            let path = current_repository()?.paths.root_dir.display().to_string();
+            print_styled_lines(vec![presentation::path_result(&path)]);
             Ok(())
         }
         Command::Open {
@@ -441,7 +536,9 @@ fn run() -> Result<()> {
                     format!("no repository found: {}", folder.display()),
                 )
             })?;
-            println!("{}", repository.paths.root_dir.display());
+            print_styled_lines(vec![presentation::path_result(
+                &repository.paths.root_dir.display().to_string(),
+            )]);
             Ok(())
         }
         Command::Execute {
@@ -461,10 +558,25 @@ fn run() -> Result<()> {
             solution,
             target,
             timeout,
-        } => output_report(
-            run_solution(&solution, &target, timeout.unwrap_or(0))?,
-            json,
-        ),
+            width,
+            all,
+            side,
+            down,
+        } => {
+            let (solution, target) = normalize_run_paths(solution, target);
+            let global = preferences_store().load().unwrap_or_default();
+            let (timeout, side) = effective_run_options(&global, timeout, side, down);
+            if !json && io::stdout().is_terminal() {
+                let mode = if side {
+                    presentation::DiffMode::Side
+                } else {
+                    presentation::DiffMode::Down
+                };
+                run_solution_interactive(&solution, &target, timeout, width, mode, all)
+            } else {
+                output_report(run_solution(&solution, &target, timeout)?, json)
+            }
+        }
         Command::Source { command } => match command {
             SourceCommand::List => Ok(source_list()?),
             SourceCommand::Add {
@@ -521,7 +633,20 @@ fn run() -> Result<()> {
                 width,
                 height,
                 graph_only,
-            } => task_show(path.as_deref(), width, height, graph_only, json),
+                reference,
+            } => task_show(
+                path.as_deref(),
+                Some(width),
+                height,
+                graph_only,
+                reference.as_deref(),
+                json,
+            ),
+            TaskCommand::Down {
+                pattern,
+                destination,
+                refresh,
+            } => task_down(&pattern, destination.as_deref(), refresh),
             TaskCommand::Check { targets } => task_check(&targets, json),
         },
         Command::History { command } => match command {
@@ -530,51 +655,243 @@ fn run() -> Result<()> {
             }
             HistoryCommand::MigrateLegacy { dry_run } => history_migrate_legacy(dry_run, json),
         },
+        Command::Config { command } => match command {
+            ConfigCommand::Show => config_show(json),
+            ConfigCommand::Set {
+                side,
+                down,
+                editor,
+                images,
+                timeout,
+            } => config_set(side, down, editor, images, timeout, json),
+            ConfigCommand::Reset { target } => config_reset(target),
+        },
+        Command::Build { command } => match command {
+            BuildCommand::Download {
+                index,
+                paths,
+                replace,
+            } => {
+                let root = index
+                    .parent()
+                    .filter(|p| !p.as_os_str().is_empty())
+                    .unwrap_or(Path::new("."));
+                let resolver = SourceResolver::new(root.to_owned());
+                let count = download_index(&index, &paths, replace, &resolver)?;
+                if json {
+                    output(&count)?;
+                } else {
+                    println!("Downloaded {count} activities");
+                }
+                Ok(())
+            }
+            BuildCommand::Index {
+                index,
+                sources,
+                yes,
+                no_align,
+                save,
+                load,
+            } => build_index_command(&index, &sources, yes, !no_align, save, load, json),
+        },
     }
 }
 
-fn repo_list(all: bool, downloaded: bool, quest: bool, refresh: bool) -> Result<()> {
-    let repository = current_repository()?;
-    let root = repository.paths.root_dir.clone();
-    let config = repository.load_config()?;
-    let service = SourceService::new(repository);
-    let _ = all;
-    for label in config.profile.sources.keys() {
-        if quest {
-            for quest in service.quests(label, refresh)? {
-                println!("{quest}");
-            }
-            continue;
+fn build_index_command(
+    index: &Path,
+    sources: &[PathBuf],
+    yes: bool,
+    align: bool,
+    save_titles: bool,
+    load_titles: bool,
+    json: bool,
+) -> Result<()> {
+    let remove_missing = if yes {
+        true
+    } else if io::stdin().is_terminal() {
+        let root = index.parent().unwrap_or(Path::new("."));
+        let missing = fs::read_to_string(index)
+            .ok()
+            .map(|text| tko::index::IndexDocument::parse(&text).missing_local_tasks(root))
+            .unwrap_or(0);
+        if missing == 0 {
+            false
+        } else {
+            eprint!(
+                "Remove {missing} invalid local task entr{}? [y/N] ",
+                if missing == 1 { "y" } else { "ies" }
+            );
+            io::stderr().flush()?;
+            let mut answer = String::new();
+            io::stdin().read_line(&mut answer)?;
+            matches!(answer.trim().to_ascii_lowercase().as_str(), "y" | "yes")
         }
-        for element in service.elements(label, refresh)? {
-            if downloaded {
-                let local_name = Path::new(&element).file_name().ok_or_else(|| {
-                    TkoError::new(ErrorKind::InvalidInput, "invalid element name")
-                })?;
-                if !root.join(label).join(local_name).is_file() {
-                    continue;
-                }
+    } else {
+        false
+    };
+    let report = build_index(&IndexBuildOptions {
+        index: index.to_owned(),
+        sources: sources.to_vec(),
+        remove_missing,
+        align,
+        save_titles,
+        load_titles,
+    })?;
+    if json {
+        output(&report)?;
+    } else {
+        println!(
+            "build index: added {}, removed {}, title changes {}, changed {}",
+            report.added, report.removed, report.title_changes, report.changed
+        );
+    }
+    Ok(())
+}
+
+fn config_show(json: bool) -> Result<()> {
+    let repository = current_repository()?;
+    let config = repository.load_config()?;
+    if json {
+        output(&config)?;
+    } else {
+        print!("{}", toml::to_string_pretty(&config)?);
+    }
+    Ok(())
+}
+
+fn preferences_store() -> preferences::PreferencesStore {
+    if let Some(directory) = std::env::var_os("TKO_CONFIG_DIR") {
+        return preferences::PreferencesStore::new(directory);
+    }
+    let base = std::env::var_os("XDG_CONFIG_HOME")
+        .map(PathBuf::from)
+        .or_else(|| std::env::var_os("HOME").map(|home| PathBuf::from(home).join(".config")))
+        .unwrap_or_else(|| PathBuf::from("."));
+    preferences::PreferencesStore::new(base.join("tko"))
+}
+
+fn effective_run_options(
+    global: &preferences::Preferences,
+    timeout: Option<u64>,
+    side: bool,
+    down: bool,
+) -> (u64, bool) {
+    let effective_timeout = timeout.unwrap_or(global.timeout);
+    let effective_side = if side || down {
+        side
+    } else {
+        global.diff_mode == preferences::GlobalDiffMode::Side
+    };
+    (effective_timeout, effective_side)
+}
+
+fn config_set(
+    side: bool,
+    down: bool,
+    editor: Option<String>,
+    images: Option<String>,
+    timeout: Option<u64>,
+    json: bool,
+) -> Result<()> {
+    let store = preferences_store();
+    let mut values = store.load()?;
+    if side {
+        values.diff_mode = preferences::GlobalDiffMode::Side;
+    } else if down {
+        values.diff_mode = preferences::GlobalDiffMode::Down;
+    }
+    if let Some(editor) = editor {
+        values.editor = editor;
+    }
+    if let Some(images) = images {
+        values.images = images == "1";
+    }
+    if let Some(timeout) = timeout {
+        values.timeout = timeout;
+    }
+    store.save(&values)?;
+    if json {
+        output(&values)
+    } else {
+        println!("global preferences saved: {}", store.path().display());
+        Ok(())
+    }
+}
+
+fn config_reset(target: ConfigResetTarget) -> Result<()> {
+    let store = preferences_store();
+    match target {
+        ConfigResetTarget::Settings => {
+            let values = store.reset()?;
+            println!("global preferences reset: {}", store.path().display());
+            if values.timeout == 0 {
+                return Err(Box::new(TkoError::new(
+                    ErrorKind::Configuration,
+                    "invalid default timeout",
+                )));
             }
-            println!("{label}@{element}");
+        }
+        ConfigResetTarget::Languages => {
+            store.reset_languages()?;
+            println!(
+                "global language settings reset: {}",
+                store.languages_path().display()
+            );
+        }
+        ConfigResetTarget::Cache => {
+            store.reset_cache()?;
+            println!("global cache reset: {}", store.cache_dir().display());
         }
     }
     Ok(())
 }
 
+fn normalize_run_paths(solution: PathBuf, target: PathBuf) -> (PathBuf, PathBuf) {
+    if is_case_path(&solution) && !is_case_path(&target) {
+        (target, solution)
+    } else {
+        (solution, target)
+    }
+}
+
+fn is_case_path(path: &Path) -> bool {
+    matches!(
+        path.extension().and_then(|extension| extension.to_str()),
+        Some("tio" | "vpl" | "cases" | "toml")
+    )
+}
+
+fn repo_list(all: bool, downloaded: bool, quest: bool, refresh: bool) -> Result<()> {
+    let repository = current_repository()?;
+    let mut catalogs = WorkspaceService::new(repository).load(refresh)?.catalogs;
+    let has_pinned = catalogs
+        .iter()
+        .flat_map(|catalog| &catalog.quests)
+        .flat_map(|quest| &quest.tasks)
+        .any(|task| task.pinned);
+    if !all && has_pinned {
+        for catalog in &mut catalogs {
+            catalog.retain_pinned();
+        }
+    }
+    let format = TreeFormat {
+        width: 100,
+        full_key: !quest,
+        quest_keys: !quest,
+        ..TreeFormat::default()
+    };
+    print_styled_lines(format.list(&catalogs, quest, downloaded));
+    Ok(())
+}
+
 fn task_show(
     path: Option<&Path>,
-    width: usize,
+    width: Option<usize>,
     height: usize,
     graph_only: bool,
+    reference: Option<&str>,
     json: bool,
 ) -> Result<()> {
-    if graph_only {
-        return Err(Box::new(TkoError::new(
-            ErrorKind::InvalidInput,
-            "--graph-only is not available until the task graph is migrated",
-        )));
-    }
-    let _ = (width, height);
     let folder = path.unwrap_or(Path::new("."));
     let folder = folder.canonicalize().map_err(TkoError::from)?;
     if !folder.is_dir() {
@@ -582,6 +899,79 @@ fn task_show(
             ErrorKind::InvalidInput,
             format!("task path is not a directory: {}", folder.display()),
         )));
+    }
+    if graph_only {
+        let inferred_reference = reference.map(str::to_owned).or_else(|| {
+            current_repository()
+                .ok()
+                .and_then(|repo| infer_local_reference(&repo, &folder).ok().flatten())
+        });
+        if let Some(reference) = inferred_reference {
+            let repository = current_repository()?;
+            let events = repository.load_history_events(&reference)?;
+            let points = chart::execution_history_points(&events);
+            let elapsed_points = chart::execution_history_elapsed_points(&events);
+            if json {
+                return output(&serde_json::json!({
+                    "reference": reference,
+                    "metric": "execution_percent",
+                    "points": points.iter().map(|(execution, percent)| serde_json::json!({
+                        "execution": execution,
+                        "percent": percent,
+                    })).collect::<Vec<_>>(),
+                    "elapsed_percent": elapsed_points.iter().map(|(execution, percent)| serde_json::json!({
+                        "execution": execution,
+                        "percent": percent,
+                    })).collect::<Vec<_>>(),
+                }));
+            }
+            if points.is_empty() {
+                print_styled_lines(vec![presentation::task_history_graph_header(&reference)]);
+                print_styled_lines(vec![presentation::task_history_graph_empty()]);
+                return Ok(());
+            }
+            let maximum = points.iter().map(|(_, value)| *value).fold(1.0, f64::max);
+            print_styled_lines(vec![presentation::task_history_graph_header(&reference)]);
+            print_styled_lines(vec![presentation::task_history_graph_legend()]);
+            print_styled_lines(
+                chart::TerminalChart::new(
+                    width.unwrap_or(100),
+                    height,
+                    vec![
+                        chart::Series::new(points, "g"),
+                        chart::Series::new(elapsed_points, "b"),
+                    ],
+                    0.0,
+                    Some(maximum.max(100.0)),
+                )
+                .render(),
+            );
+            return Ok(());
+        }
+        if json {
+            return output(&task_graph_data(&folder)?);
+        }
+        let cases = loader::discover(&folder, loader::DEFAULT_DIRECTORY_PATTERN)
+            .map_err(|error| TkoError::new(ErrorKind::InvalidInput, error.to_string()))?;
+        let points = cases
+            .iter()
+            .map(|item| (item.index as f64, item.case.expected.lines().count() as f64))
+            .collect::<Vec<_>>();
+        let maximum = points.iter().map(|(_, value)| *value).fold(1.0, f64::max);
+        print_styled_lines(vec![presentation::task_graph_header(
+            &folder.display().to_string(),
+        )]);
+        print_styled_lines(
+            chart::TerminalChart::new(
+                width.unwrap_or(100),
+                height,
+                vec![chart::Series::new(points, "m")],
+                0.0,
+                Some(maximum),
+            )
+            .render(),
+        );
+        return Ok(());
     }
     let files = collect_task_files(&folder)?;
     let languages = task_languages(&folder);
@@ -597,13 +987,84 @@ fn task_show(
     if json {
         output(&summary)?;
     } else {
-        println!("task: {}", summary.path);
-        println!("languages: {}", summary.languages.join(", "));
-        println!("cases: {}", summary.cases);
-        for file in summary.files {
-            println!("file: {file}");
+        print_styled_lines(presentation::task_summary(
+            &summary.path,
+            &summary.languages,
+            summary.cases,
+            &summary.files,
+        ));
+    }
+    Ok(())
+}
+
+fn infer_local_reference(repository: &Repository, folder: &Path) -> io::Result<Option<String>> {
+    let config = repository.load_config()?;
+    let folder = folder.canonicalize()?;
+    for (label, source) in config.profile.sources {
+        if source.r#type != SourceType::Local {
+            continue;
+        }
+        let source_path = repository.paths.root_dir.join(source.uri);
+        let Ok(source_path) = source_path.canonicalize() else {
+            continue;
+        };
+        if !source_path.is_dir() {
+            continue;
+        }
+        let Ok(relative) = folder.strip_prefix(&source_path) else {
+            continue;
+        };
+        if relative.as_os_str().is_empty() {
+            continue;
+        }
+        return Ok(Some(format!("{label}@{}", relative.display())));
+    }
+    Ok(None)
+}
+
+fn task_graph_data(folder: &Path) -> Result<serde_json::Value> {
+    let cases = loader::discover(folder, loader::DEFAULT_DIRECTORY_PATTERN)
+        .map_err(|error| TkoError::new(ErrorKind::InvalidInput, error.to_string()))?;
+    Ok(serde_json::json!({
+        "path": folder.display().to_string(),
+        "metric": "expected_lines",
+        "points": cases.iter().map(|item| serde_json::json!({
+            "case": item.index,
+            "value": item.case.expected.lines().count(),
+        })).collect::<Vec<_>>(),
+    }))
+}
+
+fn task_down(pattern: &str, destination: Option<&Path>, refresh: bool) -> Result<()> {
+    let (label, element) = pattern.split_once('@').ok_or_else(|| {
+        TkoError::new(
+            ErrorKind::InvalidInput,
+            "task key must have the form source@element",
+        )
+    })?;
+    if label.is_empty() || element.is_empty() {
+        return Err(Box::new(TkoError::new(
+            ErrorKind::InvalidInput,
+            "task key must have the form source@element",
+        )));
+    }
+    let repository = current_repository()?;
+    if destination.is_none() {
+        let tasks = TaskService::new(WorkspaceService::new(repository.clone()));
+        let workspace = tasks.workspace.load(refresh)?;
+        if workspace.task(pattern).is_ok() {
+            let path = tasks.download(pattern, false)?;
+            print_styled_lines(vec![presentation::source_downloaded(
+                &path.display().to_string(),
+            )]);
+            return Ok(());
         }
     }
+    let service = SourceService::new(repository);
+    let path = service.materialize(label, Some(element), destination, refresh)?;
+    print_styled_lines(vec![presentation::source_downloaded(
+        &path.display().to_string(),
+    )]);
     Ok(())
 }
 
@@ -645,12 +1106,11 @@ fn task_check(targets: &[PathBuf], json: bool) -> Result<()> {
         output(&summaries)?;
     } else {
         for summary in summaries {
-            println!(
-                "{}: valid ({} languages, {} cases)",
-                summary.path,
+            print_styled_lines(vec![presentation::task_check(
+                &summary.path,
                 summary.languages.len(),
-                summary.cases
-            );
+                summary.cases,
+            )]);
         }
     }
     Ok(())
@@ -740,9 +1200,12 @@ fn history_migrate(reference: &str, dry_run: bool, json: bool) -> Result<()> {
     if json {
         output(&report)?;
     } else {
-        println!("history {}: {}", report.status, report.reference);
-        println!("legacy: {}", report.legacy);
-        println!("events: {}", report.events);
+        print_styled_lines(presentation::history_migration(
+            &report.status,
+            &report.reference,
+            &report.legacy,
+            &report.events,
+        ));
     }
     Ok(())
 }
@@ -769,10 +1232,12 @@ fn history_migrate_legacy(dry_run: bool, json: bool) -> Result<()> {
     if json {
         output(&report)?;
     } else {
-        println!("legacy history {}", report.status);
-        println!("history.csv: {}", report.history_csv);
-        println!("log folder: {}", report.log_folder);
-        println!("migrated events: {}", report.migrated_events);
+        print_styled_lines(presentation::legacy_history_migration(
+            &report.status,
+            &report.history_csv,
+            &report.log_folder,
+            report.migrated_events,
+        ));
     }
     Ok(())
 }
@@ -780,14 +1245,29 @@ fn history_migrate_legacy(dry_run: bool, json: bool) -> Result<()> {
 fn source_list() -> std::result::Result<(), TkoError> {
     let repo = current_repository()?;
     let config = repo.load_config()?;
-    for (label, source) in config.profile.sources {
-        let marker = if label == config.profile.authoring_source {
-            "*"
-        } else {
-            " "
-        };
-        println!("{marker} {label}\t{:?}\t{}", source.r#type, source.uri);
-    }
+    let rows = config
+        .profile
+        .sources
+        .iter()
+        .map(|(label, source)| presentation::SourceRow {
+            label: if *label == config.profile.authoring_source {
+                format!("* {label}")
+            } else {
+                label.clone()
+            },
+            context: match source.r#type {
+                SourceType::Git => "git".to_owned(),
+                SourceType::Local if source.writeable => "managed".to_owned(),
+                SourceType::Local => "local".to_owned(),
+            },
+            uri: source.uri.clone(),
+            authoring: *label == config.profile.authoring_source,
+        })
+        .collect::<Vec<_>>();
+    print_styled_lines(presentation::source_list(
+        &repo.paths.config_file().display().to_string(),
+        &rows,
+    ));
     Ok(())
 }
 
@@ -802,7 +1282,7 @@ fn source_add(label: &str, uri: &str, authoring: bool) -> std::result::Result<()
     if authoring {
         repo.set_authoring_source(label)?;
     }
-    println!("{SOURCE_ADDED}: {label}");
+    print_styled_lines(vec![presentation::source_added(label)]);
     Ok(())
 }
 
@@ -829,26 +1309,36 @@ fn source_set(
     if authoring {
         repo.set_authoring_source(label)?;
     }
-    println!("source updated: {label}");
+    print_styled_lines(vec![presentation::source_updated(label)]);
     Ok(())
 }
 
 fn source_remove(label: &str) -> std::result::Result<(), TkoError> {
     let repo = current_repository()?;
     if repo.remove_source(label)? {
-        println!("{SOURCE_REMOVED}: {label}");
+        print_styled_lines(vec![presentation::source_removed(label)]);
     } else {
-        println!("{SOURCE_NOT_FOUND}: {label}");
+        print_styled_lines(vec![presentation::source_not_found(label)]);
     }
     Ok(())
+}
+
+fn print_styled_lines(lines: Vec<StyledText>) {
+    let mode = if io::stdout().is_terminal() && env::var_os("NO_COLOR").is_none() {
+        RenderMode::Color
+    } else {
+        RenderMode::Plain
+    };
+    for line in presentation::render_lines(&lines, mode) {
+        println!("{line}");
+    }
 }
 
 fn source_elements(label: &str, refresh: bool) -> std::result::Result<(), TkoError> {
     let repo = current_repository()?;
     let service = SourceService::new(repo);
-    for element in service.elements(label, refresh)? {
-        println!("{element}");
-    }
+    let elements = service.elements(label, refresh)?;
+    print_styled_lines(presentation::source_elements(&elements));
     Ok(())
 }
 
@@ -866,8 +1356,18 @@ fn source_cases(label: &str, refresh: bool) -> Result<()> {
 fn source_run(label: &str, solution: &Path, timeout: u64, refresh: bool, json: bool) -> Result<()> {
     let repo = current_repository()?;
     let service = SourceService::new(repo.clone());
-    let (report, _) =
-        application_run::execute_source(&repo, &service, label, solution, None, timeout, refresh)?;
+    let settings = language_settings(solution);
+    let (report, _) = application_run::execute_source_with_runner_and_settings(
+        &repo,
+        &service,
+        label,
+        solution,
+        None,
+        timeout,
+        refresh,
+        executor::SystemRunner,
+        settings,
+    )?;
     output_report(report, json)
 }
 
@@ -881,7 +1381,8 @@ fn source_run_element(
 ) -> Result<()> {
     let repo = current_repository()?;
     let service = SourceService::new(repo.clone());
-    let (report, history) = application_run::execute_source(
+    let settings = language_settings(solution);
+    let (report, history) = application_run::execute_source_with_runner_and_settings(
         &repo,
         &service,
         label,
@@ -889,10 +1390,15 @@ fn source_run_element(
         Some(element),
         timeout,
         refresh,
+        executor::SystemRunner,
+        settings,
     )?;
     output_report(report, json)?;
     if let Some(history) = history {
-        eprintln!("{HISTORY_LABEL}: {}", history.display());
+        eprintln!(
+            "{}",
+            presentation::history_saved(&history.display().to_string()).plain_text()
+        );
     }
     Ok(())
 }
@@ -915,7 +1421,7 @@ fn source_select(
         filter(&elements, query.unwrap_or("")).into_iter().next()
     };
     if let Some(value) = selected {
-        println!("{value}");
+        print_styled_lines(vec![presentation::source_selected(&value)]);
     }
     Ok(())
 }
@@ -929,8 +1435,18 @@ fn source_download(
     let repo = current_repository()?;
     let service = SourceService::new(repo);
     let target = service.materialize(label, element, destination.map(Path::new), refresh)?;
-    println!("{}", target.display());
+    print_styled_lines(vec![presentation::source_downloaded(
+        &target.display().to_string(),
+    )]);
     Ok(())
+}
+
+fn language_settings(solution: &Path) -> LanguagesSettings {
+    let parent = solution.parent().unwrap_or(Path::new("."));
+    LanguagesSettings::load_with_fallback(
+        &preferences_store().languages_path(),
+        &parent.join("programming-languages.toml"),
+    )
 }
 
 fn run_solution(
@@ -938,23 +1454,147 @@ fn run_solution(
     target: &Path,
     timeout_seconds: u64,
 ) -> std::result::Result<application_run::RunReport, TkoError> {
-    let parent = solution.parent().unwrap_or(Path::new("."));
-    let settings = LanguagesSettings::load(&parent.join("programming-languages.toml"));
+    let mut observer = NoopRunObserver;
+    run_solution_with_observer(solution, target, timeout_seconds, &mut observer)
+}
+
+fn run_solution_with_observer<O: RunObserver>(
+    solution: &Path,
+    target: &Path,
+    timeout_seconds: u64,
+    observer: &mut O,
+) -> std::result::Result<application_run::RunReport, TkoError> {
+    let settings = language_settings(solution);
     let mut solver = tko::solver::SolverBuilder::new(vec![solution.to_owned()], settings)
         .map_err(TkoError::from)?;
     solver.prepare().map_err(TkoError::from)?;
-    let cases = loader::discover(target, loader::DEFAULT_DIRECTORY_PATTERN)
-        .map_err(|error| TkoError::new(ErrorKind::InvalidInput, error.to_string()))?
-        .into_iter()
-        .map(|item| item.case)
-        .collect::<Vec<_>>();
-    application_run::execute(
+    let cases = if target.is_file() {
+        loader::parse_source(target, loader::DEFAULT_DIRECTORY_PATTERN)
+            .map_err(|error| TkoError::new(ErrorKind::InvalidInput, error.to_string()))?
+    } else {
+        loader::discover(target, loader::DEFAULT_DIRECTORY_PATTERN)
+            .map_err(|error| TkoError::new(ErrorKind::InvalidInput, error.to_string()))?
+            .into_iter()
+            .map(|item| item.case)
+            .collect()
+    };
+    application_run::execute_with_observer(
         &solver,
         &cases,
         tko::solver::timeout_seconds(timeout_seconds),
         false,
+        observer,
     )
     .map_err(TkoError::from)
+}
+
+struct NoopRunObserver;
+
+impl RunObserver for NoopRunObserver {}
+
+struct TerminalProgressObserver {
+    mode: RenderMode,
+    width: usize,
+    diff_mode: presentation::DiffMode,
+    show_all: bool,
+    diffs: Vec<(Case, ReportedCase)>,
+}
+
+impl TerminalProgressObserver {
+    fn new(
+        mode: RenderMode,
+        width: usize,
+        diff_mode: presentation::DiffMode,
+        show_all: bool,
+    ) -> Self {
+        Self {
+            mode,
+            width,
+            diff_mode,
+            show_all,
+            diffs: Vec::new(),
+        }
+    }
+
+    fn print_diffs(&self) {
+        let count = if self.show_all {
+            self.diffs.len()
+        } else {
+            self.diffs.len().min(1)
+        };
+        for (input, case) in self.diffs.iter().take(count) {
+            for line in
+                presentation::output_diff_with_mode_width(input, case, self.diff_mode, self.width)
+            {
+                let rendered = presentation::render_lines(&[line], self.mode);
+                println!("  {}", rendered[0]);
+            }
+        }
+    }
+}
+
+impl RunObserver for TerminalProgressObserver {
+    fn compilation_failed(&mut self, message: &str) {
+        let mut presenter = presentation::ProgressPresenter::new();
+        RunObserver::compilation_failed(&mut presenter, message);
+        for rendered in presentation::render_lines(presenter.lines(), self.mode) {
+            println!("{rendered}");
+        }
+    }
+
+    fn case_finished(&mut self, _case: &ReportedCase) {}
+
+    fn case_finished_with_input(&mut self, input: &Case, case: &ReportedCase) {
+        self.case_finished(case);
+        if case.execution.status == tko::executor::CaseStatus::WrongOutput {
+            self.diffs.push((input.clone(), case.clone()));
+        }
+    }
+}
+
+fn run_solution_interactive(
+    solution: &Path,
+    target: &Path,
+    timeout_seconds: u64,
+    width: Option<usize>,
+    diff_mode: presentation::DiffMode,
+    show_all: bool,
+) -> Result<()> {
+    let mode = if env::var_os("NO_COLOR").is_none() {
+        RenderMode::Color
+    } else {
+        RenderMode::Plain
+    };
+    let width = if let Some(width) = width {
+        width
+    } else {
+        env::var("COLUMNS")
+            .ok()
+            .and_then(|value| value.parse::<usize>().ok())
+            .unwrap_or(80)
+    };
+    let heading = presentation::run_heading(width);
+    println!("{}", presentation::render_lines(&[heading], mode)[0]);
+    let mut observer = TerminalProgressObserver::new(mode, width, diff_mode, show_all);
+    let report = run_solution_with_observer(solution, target, timeout_seconds, &mut observer)?;
+    let summary = presentation::run_summary(solution, target, &report);
+    println!(
+        "{}",
+        presentation::render_lines(std::slice::from_ref(&summary), mode)[0]
+    );
+    for (index, case) in report.cases.iter().enumerate() {
+        let line = presentation::case_detail(index, case);
+        println!(
+            "{}",
+            presentation::render_lines(std::slice::from_ref(&line), mode)[0]
+        );
+    }
+    observer.print_diffs();
+    let code = application_run::exit_code(&report);
+    if code != 0 {
+        return Err(Box::new(CliExit(code)));
+    }
+    Ok(())
 }
 
 fn output_report(report: application_run::RunReport, json: bool) -> Result<()> {
@@ -1014,5 +1654,31 @@ fn main() -> ExitCode {
             }
             ExitCode::FAILURE
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{effective_run_options, preferences};
+
+    #[test]
+    fn explicit_run_options_override_global_preferences() {
+        let global = preferences::Preferences {
+            diff_mode: preferences::GlobalDiffMode::Side,
+            timeout: 9,
+            ..preferences::Preferences::default()
+        };
+        assert_eq!(
+            effective_run_options(&global, None, false, false),
+            (9, true)
+        );
+        assert_eq!(
+            effective_run_options(&global, Some(3), false, true),
+            (3, false)
+        );
+        assert_eq!(
+            effective_run_options(&global, Some(4), true, false),
+            (4, true)
+        );
     }
 }

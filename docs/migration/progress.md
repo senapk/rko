@@ -1,5 +1,13 @@
 # Progresso
 
+## Checkpoint — catálogo e renderer de `repo list`
+
+- `src/catalog.rs` representa quests e tarefas do índice e compartilha a formatação `StyledText` entre listagem e futuros clientes.
+- `repo list` deixa de percorrer arquivos avulsos. `--quest` inclui cabeçalhos e `--downloaded` filtra atividades materializadas.
+- Comparação em um índice temporário com a CLI Python confirmou texto e alinhamento de `--quest` para os exemplos básicos.
+- Testes em `tests/catalog.rs` cobrem ordem, cores, filtros e progresso fornecido ao renderer.
+- Pendências incluem fórmulas de XP por fonte, restrições de idioma, leitura de tempo e autoavaliação no formato completo do Python, além de comparação ANSI automatizada. `--all` ainda não altera o filtro da listagem.
+
 Atualizado em 2026-11-17.
 
 Guia de execução: [roadmap.md](roadmap.md). Marco atual: **M5 — execução de soluções**, com o primeiro fluxo terminal integrado. A GUI Textual foi retirada do escopo desta conversão; a próxima frente será a CLI terminal de repositórios, fontes, listagem, download e `fzf`. M4 permanece validado; M1 concluído com limitações registradas em [baseline.md](baseline.md).
@@ -732,3 +740,746 @@ Nas próximas execuções, usar a referência local gravável; manter o clone or
 - A suíte completa e Clippy foram aprovados após a consolidação.
 - Próximo passo: revisar os demais comandos textuais (`source`, `task` e `history`) e aplicar o mesmo padrão sem introduzir JSON como transporte interno.
 
+## Checkpoint 2026-11-18 — presenter de fontes
+
+- `source list` passou a construir linhas tipadas (`SourceRow`) antes de renderizá-las.
+- O presenter recupera o cabeçalho, contexto (`git`, `managed`, `local`), URI, autoria e destaque do arquivo de configuração.
+- A renderização segue o mesmo caminho de `run`: ANSI no terminal interativo, texto puro em saída redirecionada e sem JSON interno.
+- O formato anterior com marcador `*` para a fonte de autoria continua compatível.
+- Testes da CLI, presenter e Clippy aprovados.
+- Próximo passo: migrar as mensagens de sucesso/erro de `source add`, `source set` e `source remove` para o mesmo presenter.
+
+## Checkpoint 2026-11-18 — mensagens de operações de fonte
+
+- `source add`, `source set` e `source remove` agora usam mensagens construídas pelo presenter.
+- Rótulos de fonte são runs separados e recebem estilo verde em sucesso e vermelho quando não encontrados.
+- A lógica de repositório continua retornando apenas resultado/erro; a CLI apenas escolhe a renderização.
+- Testes verificam ANSI e texto plano sem alterar as mensagens compatíveis existentes.
+- Testes da CLI, presenter e Clippy aprovados.
+- Próximo passo: migrar as mensagens de `task show/check` e `history migrate`, mantendo seus relatórios estruturados separados da saída textual.
+
+## Checkpoint 2026-11-18 — presenters de tarefas e histórico
+
+- `task show` e `task check` agora delegam suas linhas textuais ao presenter.
+- `history migrate` e `history migrate-legacy` também usam linhas estruturadas para a saída não-JSON.
+- Os formatos planos anteriores foram preservados (`task:`, `history migrated:`, `legacy history migrated`, etc.).
+- Os relatórios JSON continuam sendo serializados diretamente dos tipos de relatório, sem passar pelo presenter.
+- Testes verificam os contratos textuais, a CLI e os modos ANSI/plain; Clippy aprovado.
+- Próximo passo: revisar mensagens de `source elements`, `source download` e `source select`, completando a primeira camada de presenters da CLI terminal.
+
+## Checkpoint 2026-11-18 — presenters de seleção e materialização
+
+- `source elements`, `source select` e `source download` agora passam por `StyledText`.
+- Elementos são destacados em ciano, seleção em amarelo e caminho materializado em verde no terminal interativo.
+- O contrato textual de seleção e download permanece apenas o valor do caminho/elemento, sem prefixos adicionais.
+- A resolução, filtragem, `fzf` e cópia de arquivos continuam no serviço de aplicação.
+- Testes da CLI, presenters e Clippy aprovados.
+- Próximo passo: fazer uma revisão final de todas as saídas diretas (`println!`/`eprintln!`) e migrar as que ainda pertencem à interface terminal.
+
+## Checkpoint 2026-11-18 — revisão das saídas diretas
+
+- Saídas de `init`, `open`, `repo list`, `repo list --quest` e o caminho de histórico agora passam pelo presenter.
+- Caminhos de repositório são destacados em verde; referências de elementos em ciano; chaves de quests em amarelo e títulos em ciano.
+- O texto plano dos comandos foi preservado para redirecionamento, testes e scripts.
+- As saídas restantes diretamente no binário são deliberadas: serialização JSON, ajuda/erros do Clap e erros operacionais da fronteira da CLI.
+- Testes da CLI e Clippy aprovados.
+- Próximo passo: executar a suíte completa e fazer a comparação final das mensagens terminais Rust contra os presenters Python restantes.
+
+## Checkpoint 2026-11-18 — validação da primeira camada terminal
+
+- Suíte completa Rust aprovada, incluindo todos os testes de compatibilidade, CLI, histórico, execução e presenters.
+- Clippy com `-D warnings` aprovado.
+- A revisão das saídas diretas confirmou que restam apenas escritores deliberados da fronteira: ANSI/plain via helper, JSON, ajuda do Clap e erros operacionais.
+- A comparação com o Python identificou funcionalidades de apresentação ainda fora do escopo convertido: diff detalhado de execução, gráfico de tarefa, progresso incremental por caso e mensagens de clone/download remoto.
+- Esses itens não foram mascarados como concluídos; permanecem registrados como próxima camada de conversão.
+- Próximo passo: escolher entre completar o presenter de execução (diferenças e progresso incremental) ou iniciar a conversão do gráfico local, mantendo ambos desacoplados do core.
+
+## Checkpoint 2026-11-18 — eventos tipados de execução
+
+- Adicionado `RunObserver`, uma interface de eventos para falha de compilação e conclusão de cada caso.
+- Adicionada `execute_solution_with_observer`, permitindo presenters de progresso sem fazer o core escrever no terminal.
+- O caminho existente `execute` continua funcionando com um observador nulo e não mudou seu resultado.
+- O observer recebe `ReportedCase` diretamente, sem JSON ou conversão textual intermediária.
+- Teste comprova o recebimento de eventos tipados em uma falha de compilação injetada.
+- Testes do serviço de execução e Clippy aprovados.
+- Próximo passo: criar um presenter de progresso incremental sobre `RunObserver` e conectá-lo ao adaptador terminal.
+
+## Checkpoint 2026-11-18 — presenter incremental de execução
+
+- Adicionado `ProgressPresenter`, que consome eventos tipados e produz runs para `✓`, `ω`, `ϵ` e erros de compilação.
+- O presenter não escreve no terminal e não conhece JSON; o adaptador continua responsável por escolher ANSI ou texto plano.
+- Teste verifica a sequência incremental de eventos e seus estilos.
+- Testes de apresentação, execução e Clippy aprovados.
+- Próximo passo: conectar `ProgressPresenter` ao comando `run` em modo interativo, mantendo `--json` e saídas redirecionadas sem alteração.
+
+## Checkpoint 2026-11-18 — progresso conectado ao comando run
+
+- O comando `run` usa `execute_with_observer` quando a saída é um terminal interativo.
+- O adaptador terminal recebe cada caso concluído, imprime `=> ✓ ω ϵ` progressivamente e fecha com o resumo.
+- `NO_COLOR` mantém o fluxo incremental, mas sem ANSI.
+- `--json` e execuções redirecionadas continuam usando o relatório final estruturado/textual, sem eventos de apresentação no core.
+- O observer de terminal permanece no binário; o serviço de aplicação continua independente de ANSI e I/O.
+- Testes de CLI, apresentação, execução e Clippy aprovados.
+- Próximo passo: adicionar uma representação estruturada de diferenças de saída para o presenter, começando por casos `WrongOutput`.
+
+## Checkpoint 2026-11-18 — primeira representação de diferenças
+
+- O observer agora pode receber o `Case` original além do `ReportedCase`, sem alterar o JSON público.
+- `presentation::output_diff` produz linhas estruturadas `expected` e `received` apenas para `WrongOutput`.
+- O progresso interativo do terminal já exibe essas linhas após o símbolo do caso incorreto.
+- `ProgressPresenter` também preserva os detalhes para futuros adaptadores TUI/web.
+- Testes verificam a separação entre valor esperado, recebido e estilo de apresentação.
+- Testes de CLI, execução, presenters e Clippy aprovados.
+- Próximo passo: substituir essas duas linhas pelo diff visual equivalente ao Python (modo down/side), mantendo o modelo estruturado.
+
+## Checkpoint 2026-11-18 — diff down/side inicial
+
+- Adicionado `DiffMode::{Down, Side}` ao presenter.
+- O modo `Down` organiza expected/received em um quadro vertical; o modo `Side` alinha as linhas lado a lado.
+- Cores seguem o padrão do Python: esperado amarelo, recebido vermelho e separadores azuis/neutros.
+- O observer continua recebendo dados tipados; a construção do diff permanece totalmente fora do core.
+- O terminal interativo usa o modo `Down` padrão; a API já permite selecionar `Side` para futuras flags/TUI/web.
+- Testes de CLI, execução, presenters e Clippy aprovados.
+- Próximo passo: melhorar o diff com destaque da primeira divergência e suporte a largura disponível, aproximando-o do `DiffBuilder` Python.
+
+## Checkpoint 2026-11-18 — diff com largura e primeira divergência
+
+- O presenter agora calcula a primeira coluna divergente entre expected e received.
+- O diff recebe largura configurável e limita linhas para evitar ultrapassar o terminal.
+- O modo `Down` exibe a posição da primeira diferença; o modo `Side` aplica o mesmo diagnóstico ao quadro lateral.
+- O comando `run` usa a largura indicada por `COLUMNS`, com fallback seguro para 80 colunas.
+- Testes de CLI, presenter e Clippy aprovados.
+- Próximo passo: melhorar a comparação por linhas/caracteres e aplicar estilos apenas aos trechos divergentes, aproximando o comportamento do `DiffBuilder` Python.
+
+## Checkpoint 2026-11-18 — destaque da primeira divergência
+
+- O presenter agora aplica realce reverso ao caractere na primeira posição divergente.
+- Trechos esperados permanecem amarelos; recebidos permanecem vermelhos; o caractere divergente recebe o atributo `reverse`.
+- O comportamento foi aplicado aos modos `Down` e `Side`, preservando largura e truncamento.
+- Testes verificam a presença do código ANSI de realce e mantêm a saída plain estável.
+- Testes de CLI, presenter e Clippy aprovados.
+- Próximo passo: implementar comparação por linhas e múltiplas divergências, em vez de apenas a primeira posição.
+
+## Checkpoint 2026-11-18 — múltiplas divergências no diff
+
+- A comparação agora coleta todas as posições divergentes, incluindo caracteres extras ou ausentes no fim do texto.
+- Cada caractere divergente recebe realce reverso no trecho esperado ou recebido, em vez de destacar somente a primeira posição.
+- O diagnóstico continua informando a primeira coluna divergente para preservar a leitura compacta.
+- Os modos `Down` e `Side`, o limite de largura e a saída plain foram preservados.
+- Foi adicionado teste cobrindo uma substituição com três caracteres divergentes nos dois lados do diff.
+- Testes de CLI, presenters e Clippy aprovados.
+- Próximo passo: comparar por linhas e usar uma estratégia de alinhamento (por exemplo, LCS) para aproximar o diff de múltiplas linhas ao comportamento do Python.
+
+## Checkpoint 2026-11-18 — inventário dos testes Python de `run`
+
+- Foram localizados 12 comparações douradas de saída envolvendo `run`: `03_run/fup`, `03_run/lang`, `03_run/poo`, `04_diff` e `08_cio`, além do teste de comando em `03_run/cmd`.
+- Há também testes unitários específicos dos builders `DiffBuilderDown` e `DiffBuilderSide`, cobrindo linhas extras/ausentes, saída vazia, largura estreita, erros de execução e molduras laterais.
+- Os arquivos `.exp` podem ser usados como oráculo de comportamento, mas não devem ser copiados literalmente: o Rust adotará interface em inglês e os nomes atuais do Clap não são os mesmos do Typer (`-m run`, `-w`, `--all`).
+- O portamento deverá separar contrato semântico, texto plain e ANSI; cenários que dependem da TUI ou de captura global ficam fora desta etapa.
+- Próximo passo: portar primeiro os testes unitários dos diff builders e, em seguida, adicionar ao subcomando `run` as opções de largura, modo `down/side` e seleção de quantidade de diffs necessárias para executar os cenários dourados.
+
+## Checkpoint 2026-11-18 — opções de diff no comando `run`
+
+- O subcomando `run` agora aceita `-w/--width`, `--all`, `--side` e `--down`.
+- `--down` é o modo padrão; `--side` e `--down` são mutuamente exclusivos.
+- Sem `--all`, o terminal mostra apenas o primeiro diff de saída incorreta; com `--all`, mostra todos.
+- A largura explícita tem prioridade; sem `-w`, o adaptador usa `COLUMNS` e depois 80 colunas.
+- A escolha de modo e largura permanece no adaptador terminal; o serviço de execução continua sem conhecimento de Clap ou ANSI.
+- Testes verificam a ajuda do comando, a rejeição de modos conflitantes, presenters e Clippy.
+- Próximo passo: portar os casos dourados dos builders Python para testar as molduras `Down`/`Side`, linhas extras/ausentes e saída vazia.
+
+## Checkpoint 2026-11-18 — primeiros contratos portados dos diff builders
+
+- Foram portados para Rust cenários equivalentes aos testes Python de saída multiline, linhas extras/ausentes, saída esperada vazia e modo lateral.
+- O modo `Down` agora omite a seção `expected` quando a saída esperada está vazia, mantendo a seção `received`.
+- O conteúdo multiline e as linhas extras continuam visíveis nos dois modos de apresentação.
+- A suíte passou a ter 11 testes de presentation e 14 testes de CLI; Clippy continua aprovado.
+- Próximo passo: portar o quadro completo do `DiffBuilder` Python, incluindo a seção de entrada, setas de primeira diferença e molduras dimensionadas exatamente pela largura solicitada.
+
+## Checkpoint 2026-11-18 — diagnóstico visual da primeira diferença
+
+- O diff `Down` agora apresenta a seção `input` quando há entrada no caso.
+- O diagnóstico inclui a linha divergente, os valores esperado/recebido e uma seta `↑` na posição inicial da divergência.
+- O comportamento de saída esperada vazia continua compatível: a seção `expected` é omitida e não há diagnóstico de primeira diferença.
+- Foram ampliados os testes do presenter para validar o conteúdo multiline e o diagnóstico detalhado.
+- Testes de CLI, presenters e Clippy aprovados.
+- Próximo passo: substituir o quadro simplificado por linhas individuais alinhadas e molduras com largura exata, incluindo a representação de espaços e quebras de linha (`·` e `↲`).
+
+## Checkpoint 2026-11-18 — marcação visível de espaços e quebras
+
+- O diagnóstico de primeira diferença agora representa espaços como `·` e quebras de linha como `↲`, seguindo o `DiffBuilder` Python.
+- O conteúdo normal de `expected` e `received` não é alterado; a marcação é aplicada somente às linhas diagnósticas.
+- Foi adicionado teste específico para diferenciar `a b` de `a c` sem perder a visualização da quebra final.
+- A suíte ficou com 12 testes de presentation e 14 de CLI; Clippy aprovado.
+- Próximo passo: alinhar as linhas individuais de `Down` e `Side` e fazer as molduras respeitarem exatamente `--width`.
+
+## Checkpoint 2026-11-18 — alinhamento lateral por largura
+
+- O modo `Side` agora preenche cada metade até a largura calculada antes de inserir o separador central.
+- Linhas de conteúdo lateral mantêm largura exata para `--width`, inclusive quando expected e received têm tamanhos diferentes.
+- Foi adicionado teste com largura 24 e linhas de comprimentos distintos.
+- Testes de CLI, presenters e Clippy aprovados.
+- Próximo passo: aplicar o mesmo cálculo de largura às molduras e às linhas do modo `Down`, além de separar cada linha multiline em sua própria célula.
+
+## Checkpoint 2026-11-18 — linhas multiline independentes no modo `Down`
+
+- Conteúdos com múltiplas linhas agora são divididos em células individuais no modo `Down`.
+- O cálculo da posição divergente é mantido por deslocamento global, permitindo realçar o caractere correto em cada linha.
+- Entradas, expected e received passam pelo mesmo tratamento de divisão e truncamento.
+- Os testes existentes de conteúdo multiline continuam aprovados, junto com a validação de largura lateral.
+- Próximo passo: dimensionar também cabeçalhos, separadores e rodapés pela largura solicitada, fechando a compatibilidade estrutural das molduras.
+
+## Checkpoint 2026-11-18 — molduras dimensionadas por `--width`
+
+- Cabeçalhos, separadores e rodapés dos modos `Down` e `Side` agora são construídos com a largura efetiva solicitada.
+- As linhas de conteúdo do modo `Down` também recebem padding até as bordas da moldura.
+- O texto do título permanece centralizado entre caracteres `─`, com truncamento seguro em larguras pequenas.
+- O teste de saída plain foi atualizado para validar a moldura completa de 80 colunas.
+- Testes de CLI, presenters e Clippy aprovados.
+- Próximo passo: comparar os snapshots Rust com os `.exp` Python e ajustar diferenças semânticas restantes, especialmente a seção de entrada no modo `Side` e a seleção de diffs de execução.
+
+## Checkpoint 2026-11-18 — seção de entrada no modo `Side`
+
+- O modo `Side` agora apresenta a entrada antes do quadro `expected | received`, em duas colunas iguais (`input | input`).
+- As linhas da entrada usam o mesmo cálculo de largura e padding das linhas de saída.
+- Foi adicionado teste garantindo a ordem da seção de entrada e a presença de todas as linhas fornecidas.
+- Testes de CLI, presenters e Clippy aprovados.
+- Próximo passo: executar uma comparação automatizada entre os snapshots Python e Rust, normalizando apenas idioma e códigos ANSI.
+
+## Checkpoint 2026-11-18 — comparador de snapshots de `run`
+
+- Adicionado `tools/compare_run_snapshots.py` para comparar capturas Python e Rust por caminho relativo.
+- O comparador remove ANSI e traduz apenas rótulos conhecidos (`INSERIDO`, `ESPERADO`, `RECEBIDO`, `DESIGUAL` etc.).
+- Geometria das molduras, espaços internos, símbolos e conteúdo continuam significativos; somente espaços finais podem ser ignorados explicitamente.
+- Arquivos `.exp` e `.rec` são pareados pelo mesmo nome lógico e divergências geram unified diff.
+- O comparador foi validado contra um conjunto de snapshots Python idêntico.
+- Próximo passo: gerar as primeiras capturas Rust dos cenários `03_run/fup` e `04_diff`, então executar a comparação real e corrigir as divergências encontradas.
+
+## Checkpoint 2026-11-18 — preparação da captura Rust
+
+- Foi criado um fixture mínimo em `tests/fixtures/run_snapshot` para exercitar a captura terminal sem depender de compilador externo.
+- O comparador Python foi validado novamente após o suporte a pares `.exp`/`.rec`.
+- A captura real não pôde ser concluída neste ambiente: subprocessos iniciados pelo binário Rust recebem `command not found` ou erro de sistema de arquivos somente leitura, inclusive em diretório temporário gravável.
+- Isso não altera a implementação do comparador nem indica falha do executor no código; a execução precisa ser repetida no ambiente local do projeto, onde os comandos de linguagem estão disponíveis.
+- Próximo passo: executar a captura no notebook, gerar os `.rec` Rust de `04_diff` e `03_run/fup` e então corrigir as diferenças reais reveladas pelo comparador.
+
+## Checkpoint 2026-11-18 — correção do diretório de trabalho do solver
+
+- A causa do `command not found` foi identificada: `Path::parent()` retornava um caminho vazio para soluções informadas como `solver.py`.
+- `SolverBuilder` agora normaliza esse caso para `.` tanto na execução de linguagens configuradas quanto nas soluções sem extensão conhecida.
+- O fixture mínimo foi executado com sucesso e produziu uma captura terminal real em [`run-snapshot-rust-down.txt`](evidence/run-snapshot-rust-down.txt).
+- Foi adicionado teste de regressão da CLI para solução sem componente de diretório.
+- Testes de CLI, solver, presenters e Clippy aprovados.
+- Próximo passo: usar o mesmo fluxo para capturar os cenários reais `04_diff` e `03_run/fup` e alimentá-los no comparador de snapshots.
+
+## Checkpoint 2026-11-18 — primeira captura real e ordem dos diffs
+
+- O fixture real `03_run/fup` foi executado pelo Rust em pseudo-terminal, com 7 casos e resultado `2 / 7 passed (28%)`.
+- A captura mostrou que o diff Rust já reproduz a ordem estrutural mais adequada: progresso, resumo e depois o quadro do primeiro erro.
+- O observer foi alterado para acumular diffs durante a execução e imprimi-los ao final; `--all` continua emitindo todos os casos incorretos.
+- O snapshot capturado está em [`run-snapshot-rust-down.txt`](evidence/run-snapshot-rust-down.txt).
+- O cenário `04_diff` ainda não foi comparado porque seu arquivo de casos usa uma invocação/ordem de argumentos diferente da CLI Rust atual e precisa de adaptação de carregamento.
+- Próximo passo: adaptar o carregamento do comando `run` para aceitar a ordem Python (`cases.tio solver.py`) ou criar o adaptador explícito de argumentos antes da comparação desse cenário.
+
+## Checkpoint 2026-11-18 — compatibilidade de ordem e casos vazios
+
+- `run` agora reconhece a ordem Python (`cases.tio solver.py`) e normaliza internamente para `(solution, target)`.
+- Arquivos de casos explícitos são carregados por `parse_source`, preservando casos cujo input é vazio; diretórios continuam usando `discover`.
+- O cenário real `04_diff` passou a executar um caso: `0 / 1 passed (0%)`, com saída esperada `1` e recebida `12`.
+- Foram adicionados testes para ordem legada e casos vazios em arquivos explícitos.
+- Testes de CLI, solver, presenters e Clippy aprovados.
+- Próximo passo: gerar os snapshots `.rec` de `04_diff` e `03_run/fup` e executar o comparador contra os `.exp` Python, classificando diferenças de conteúdo, ordem e geometria.
+
+## Checkpoint 2026-11-18 — comparação real dos snapshots
+
+- Adicionado `tools/capture_run_snapshot.py`, que usa pseudo-terminal diretamente e grava somente a saída da CLI, sem metadados do comando `script`.
+- Os cenários `03_run/fup` e `04_diff` foram executados e comparados contra seus snapshots Python.
+- A execução Rust confirmou os mesmos resultados essenciais: `2 / 7 passed (28%)` no FUP e `0 / 1 passed (0%)` no diff simples.
+- As divergências atuais são de apresentação: faltam o cabeçalho antigo e as linhas detalhadas por caso; os quadros de diff já carregam expected, received, input e primeira divergência.
+- O comparador preservou essas diferenças em unified diff, sem classificá-las como equivalentes artificialmente.
+- Próximo passo: criar o presenter de resumo por caso (índice, símbolo, origem e nome) e conectá-lo ao fluxo interativo antes do resumo percentual.
+
+## Checkpoint 2026-11-18 — resumo detalhado por caso
+
+- Adicionado `presentation::case_detail`, com índice, símbolo, status em inglês, origem e nome opcional.
+- O fluxo interativo do `run` agora imprime os detalhes depois da sequência incremental e antes do resumo percentual.
+- A camada continua independente do JSON e do executor; apenas o adaptador terminal decide quando renderizar as linhas.
+- Teste verifica o contrato plain e a composição dos campos do resumo.
+- Testes de CLI, presenters e Clippy aprovados.
+- Próximo passo: recapturar `03_run/fup` e `04_diff` e comparar novamente para medir a redução das divergências de apresentação.
+
+## Checkpoint 2026-11-18 — cabeçalho da execução terminal
+
+- Adicionado cabeçalho `Testing code against test cases`, gerado pelo presenter e dimensionado pela largura do terminal.
+- O texto é fixo em inglês, conforme a decisão de remover a resolução de idioma em tempo de execução.
+- Teste verifica a largura exata e a presença do título.
+- Testes de CLI, presenters e Clippy aprovados.
+- Próximo passo: adicionar a moldura de identificação do caso antes de cada diff, aproximando o quadro `DiffBuilder` Python sem acoplar o core à apresentação.
+
+## Checkpoint 2026-11-18 — moldura de identificação do caso
+
+- Adicionada uma moldura de largura fixa antes de cada diff, contendo símbolo, índice, status, origem e nome do caso.
+- A moldura é gerada no presenter, respeita `--width` e permanece independente dos modelos JSON e do executor.
+- Os testes cobrem a largura do quadro e a composição da identificação do caso.
+- Testes de CLI, presenters e Clippy aprovados.
+- Próximo passo: recapturar os cenários Python `03_run/fup` e `04_diff` para medir as diferenças restantes de apresentação.
+
+## Checkpoint 2026-11-18 — recaptura após moldura de caso
+
+- Os snapshots reais de `03_run/fup` e `04_diff` foram gerados novamente após a inclusão do cabeçalho e da moldura de caso.
+- Os resultados funcionais permanecem equivalentes: `2 / 7 passed (28%)` no FUP e `0 / 1 passed (0%)` no caso de diferença simples.
+- O comparador confirmou que as diferenças restantes são de apresentação: idioma das mensagens, linha de resumo com códigos e geometria específica do quadro Python.
+- A saída Rust já preserva expected, received, input quando disponível e primeira divergência, sem depender de JSON entre as camadas.
+- Próximo passo: implementar o layout de resumo compatível e selecionar, por modo `--side`/`--down`, a composição visual equivalente ao Python.
+
+## Checkpoint 2026-11-18 — resumo compacto da execução
+
+- Adicionado `presentation::run_summary`, reunindo solução, arquivo de testes, quantidade, sequência de símbolos e percentual em uma única linha.
+- O adaptador terminal deixou de imprimir o progresso incremental redundante; os eventos continuam disponíveis para presenters e interfaces futuras.
+- A captura terminal agora começa com cabeçalho, resumo compacto, detalhes dos casos e diff, sem duplicar a sequência de status.
+- Foram adicionados testes para o contrato do resumo; CLI, presenters e Clippy aprovados.
+- Próximo passo: refinar a geometria dos quadros `--side` e `--down` e alinhar os campos de input/expected/received ao layout legado.
+
+## Checkpoint 2026-11-18 — conectores de seção nos quadros de diff
+
+- As seções `input` e `expected` do modo `--down` agora usam conectores laterais `├…┤`, evitando a abertura de uma nova moldura no meio do quadro.
+- O modo `--side` mantém as colunas `expected | received` com largura calculada a partir de `--width`.
+- O ajuste foi mantido exclusivamente no presenter; o relatório de execução continua sem strings ou geometria de terminal.
+- Testes de CLI, apresentação e Clippy aprovados.
+- Próximo passo: executar uma comparação visual final dos dois modos e então avançar para a próxima funcionalidade terminal ainda não migrada.
+
+## Checkpoint 2026-11-18 — validação final dos modos de diff
+
+- Foram capturados novamente os cenários reais `03_run/fup --down` e `04_diff --side` com largura 80.
+- Ambos exibem cabeçalho, resumo compacto, detalhes dos casos e moldura de diferença com largura estável.
+- O modo `Side` separa expected/received na mesma linha; o modo `Down` mantém as seções empilhadas.
+- A suíte completa passou, incluindo os oráculos de compatibilidade Python, e o Clippy não encontrou warnings.
+- Próximo passo: iniciar a conversão da geração local de gráficos para uma camada de dados Rust e presenter terminal, sem acoplar o core ao ANSI.
+
+## Checkpoint 2026-11-18 — primeiro núcleo de gráficos terminal
+
+- Inventariado o contrato Python de `TerminalChart`: séries numéricas, eixos rotulados, ticks, linhas, marcadores, escala e largura fixa.
+- Adicionado `chart::TerminalChart`, independente de ANSI e reutilizando `StyledText`/`TextStyle` para colorização posterior.
+- Implementados rasterização de linhas, marcadores sobrepostos, eixos X/Y e prevenção de expansão de painéis estreitos.
+- Três testes Rust cobrem os contratos principais do widget Python; CLI, apresentação e Clippy continuam aprovados.
+- Próximo passo: conectar o gráfico a dados reais de tarefas/execuções e adicionar o comando terminal que o apresenta.
+
+## Checkpoint 2026-11-18 — gráfico conectado ao terminal
+
+- `task show --graph-only` deixou de retornar erro e agora apresenta o gráfico no terminal.
+- A primeira métrica conectada é determinística e derivada dos casos reais: número de linhas esperadas por caso.
+- `--json --graph-only` retorna o mesmo conjunto de pontos como dados estruturados, sem ANSI.
+- O gráfico não imprime os detalhes da tarefa, preservando o contrato específico de `--graph-only`.
+- Teste de integração do comando e Clippy aprovados.
+- Próximo passo: conectar os eventos de auditoria ao identificador da tarefa para substituir essa métrica inicial pelo gráfico histórico completo do Python.
+
+## Checkpoint 2026-11-18 — projeção dos eventos históricos
+
+- Adicionada `chart::execution_history_points`, que extrai `report.percent` dos eventos `execution` e os transforma em pontos numéricos.
+- Eventos sem relatório percentual e eventos de outros tipos são ignorados sem falha.
+- A projeção continua independente da escolha do terminal e pode alimentar gráficos, JSON ou a futura interface web.
+- Quatro testes de gráfico e de histórico passaram; CLI e Clippy continuam aprovados.
+- Próximo passo: adicionar uma opção explícita de referência `source@task` ao comando gráfico e carregar os eventos pelo `Repository`.
+
+## Checkpoint 2026-11-18 — gráfico histórico por referência explícita
+
+- `task show --graph-only --reference source@task` agora carrega os eventos JSONL pelo `Repository`.
+- A saída terminal plota a evolução percentual das execuções; `--json` retorna `reference`, `metric` e pontos estruturados.
+- O modo sem `--reference` continua usando a métrica local de linhas esperadas por caso.
+- A associação entre diretório local e histórico não é presumida: a referência precisa ser explícita.
+- Testes de gráfico, CLI, apresentação e Clippy aprovados.
+- Próximo passo: adicionar um teste de integração que crie um repositório, grave eventos JSONL e valide a saída histórica do comando.
+
+## Checkpoint 2026-11-18 — integração completa do gráfico histórico
+
+- O teste de integração cria um repositório temporário, grava dois eventos JSONL de execução e chama a CLI com `--reference`.
+- A saída JSON confirma os percentuais `25` e `75`; a saída terminal confirma o cabeçalho e o eixo de 0 a 100%.
+- A suíte completa foi executada sem falhas: 19 testes de CLI e todos os contratos de parser, histórico, executor, gráfico e compatibilidade Python.
+- Próximo passo: melhorar a seleção da referência a partir do contexto do repositório, mantendo `--reference` como forma explícita e determinística.
+
+## Checkpoint 2026-11-18 — inferência de referências locais
+
+- `task show --graph-only` tenta inferir automaticamente `source@relative/path` quando a tarefa está dentro de uma fonte local configurada.
+- Fontes Git/remotas, URIs inexistentes e caminhos fora das fontes não são inferidos; nesses casos, `--reference` continua obrigatório para o gráfico histórico.
+- O fallback de métrica local permanece disponível quando nenhum histórico pode ser associado.
+- Testes de CLI, gráfico e Clippy aprovados.
+- Próximo passo: adicionar um caso de integração com fonte local configurada e validar a inferência sem `--reference`.
+
+## Checkpoint 2026-11-18 — inferência validada com fonte local
+
+- O teste de integração configura `labs` como fonte local `tasks`, cria `tasks/intro` e grava histórico em `labs@intro`.
+- A chamada sem `--reference` inferiu corretamente a referência e exibiu o gráfico histórico de 100%.
+- O comportamento de fontes remotas e caminhos não correspondentes permanece explícito e seguro.
+- Teste de integração e Clippy aprovados.
+- Próximo passo: revisar o formato visual do gráfico histórico e adicionar uma segunda série, como tempo acumulado ou quantidade de linhas.
+
+## Checkpoint 2026-11-18 — segunda série do gráfico histórico
+
+- O gráfico histórico agora exibe progresso percentual e tempo decorrido normalizado, usando duas séries coloridas.
+- O tempo é calculado diretamente pelos timestamps RFC 3339 dos eventos JSONL; uma única execução permanece válida com tempo zero.
+- O JSON expõe a série adicional em `elapsed_percent`, preservando a série principal `points`.
+- Testes de gráfico, CLI, apresentação e Clippy aprovados.
+- Próximo passo: revisar a legenda e os rótulos do gráfico para tornar as duas séries identificáveis no terminal sem depender apenas da cor.
+
+## Checkpoint 2026-11-18 — legenda textual do gráfico histórico
+
+- Adicionada legenda explícita: `■ Progress` e `■ Elapsed time`.
+- A legenda usa cores quando disponíveis, mas continua totalmente legível com `NO_COLOR`.
+- O teste de integração da CLI verifica a presença dos dois nomes na saída terminal.
+- Testes de CLI, apresentação e Clippy aprovados.
+- Próximo passo: revisar os rótulos dos eixos e o comportamento do gráfico para históricos vazios ou com um único evento.
+
+## Checkpoint 2026-11-18 — bordas do gráfico histórico
+
+- Histórico vazio agora exibe `No execution history found`, sem desenhar uma moldura sem dados.
+- Histórico com uma única execução mantém tamanho fixo, eixos e marcador renderizados.
+- Foram adicionados testes específicos para mensagem vazia e dimensão do gráfico unitário.
+- Testes de CLI, gráfico, apresentação e Clippy aprovados.
+- Próximo passo: validar rótulos numéricos de eixo em larguras muito pequenas e impedir sobreposição de labels.
+
+## Checkpoint 2026-11-18 — rótulos em painéis estreitos
+
+- O gráfico foi validado com larguras mínimas de 5 e 6 colunas.
+- Todos os rótulos e linhas permanecem dentro da largura solicitada; labels X que colidiriam são omitidos.
+- Foram adicionados testes para eixo mínimo, painel estreito e prevenção de sobreposição.
+- Sete testes de gráfico, 20 de CLI e 19 de apresentação passaram; Clippy aprovado.
+- Próximo passo: executar a suíte completa e consolidar o contrato do gráfico antes de migrar a próxima funcionalidade terminal.
+
+## Checkpoint 2026-11-18 — contrato do gráfico consolidado
+
+- A suíte completa foi executada com sucesso, incluindo parsers, histórico, executor, repositório, CLI, gráficos e oráculos de compatibilidade Python.
+- O contrato do widget Rust cobre séries, marcadores, eixos, largura mínima, labels conflitantes, histórico vazio e execução única.
+- A camada de apresentação mantém legenda, modo sem cor e saída JSON separados do núcleo numérico.
+- Clippy terminou sem warnings.
+- Próximo passo: iniciar a próxima funcionalidade terminal pendente, priorizando operações de repositório remoto e materialização de elementos.
+
+## Checkpoint 2026-11-18 — atalho `task down`
+
+- Adicionado `task down source@element [destination]`, reutilizando `SourceService::materialize`.
+- A validação de referência e caminhos permanece centralizada no serviço; a CLI não duplica cópia nem resolução remota.
+- O fluxo foi integrado ao teste existente de listagem, seleção e download local.
+- Teste de integração e Clippy aprovados.
+- Próximo passo: cobrir `task down` com fonte Git/cache e formalizar o comportamento de erro para referência inexistente.
+
+## Checkpoint 2026-11-18 — erros e cache do `task down`
+
+- A CLI agora possui testes para referência sem `@` e elemento inexistente, ambos com código de saída `1` e mensagem verificável.
+- Os testes existentes de `GitCache` confirmam clone inicial, reutilização do cache e novo clone com `refresh`.
+- O fluxo remoto permanece testável por `GitClient` injetável, sem depender de rede nos testes.
+- 22 testes de CLI e 3 de remoto passaram; Clippy aprovado.
+- Próximo passo: adicionar um teste de materialização de elemento remoto usando o cliente Git falso e fechar o contrato de cópia remota.
+
+## Checkpoint 2026-11-18 — resolução remota de elementos
+
+- `SourceResolver::resolve_element` agora centraliza a resolução segura de elementos locais e remotos.
+- O serviço de fontes reutiliza essa porta, eliminando a duplicação da validação de caminhos.
+- O teste remoto comprova resolução de `tasks/one.md` via cliente Git falso e rejeição de `..`.
+- Testes de CLI, remoto e Clippy aprovados.
+- Próximo passo: testar a materialização efetiva do arquivo remoto em um destino local, incluindo criação de diretórios.
+
+## Checkpoint 2026-11-18 — materialização remota efetiva
+
+- `SourceResolver::materialize_element` agora combina resolução segura, criação dos diretórios de destino e cópia UTF-8 do elemento.
+- O teste remoto usa `FakeGit`, não depende de rede, força a atualização do cache e valida um destino aninhado (`downloads/session/tasks/one.md`).
+- A cópia mantém o contrato de caminho validado e retorna o destino efetivamente criado para as camadas de apresentação ou integração.
+- 22 testes de CLI e 4 testes remotos passaram; Clippy terminou sem warnings.
+- Próximo passo: integrar essa operação diretamente ao fluxo remoto de `task down` e cobrir a combinação `--refresh` com destino explícito na CLI.
+
+## Checkpoint 2026-11-18 — `task down` integrado ao resolver
+
+- `SourceService::materialize` agora usa o `SourceResolver` tanto para resolver quanto para copiar o elemento, unificando fontes locais e Git.
+- A cópia não repete a resolução nem o clone quando o cache já está disponível; diretórios intermediários continuam sendo criados automaticamente.
+- O teste de CLI cobre `task down source@element destino --refresh`; os testes remotos cobrem o materializador com cliente Git falso.
+- 22 testes de CLI e 4 testes remotos passaram; Clippy terminou sem warnings.
+- Próximo passo: adicionar uma fixture de configuração com fonte Git ao teste de integração e validar o fluxo completo `task down --refresh` sem rede externa.
+
+## Checkpoint 2026-11-18 — serviço de fontes injetável
+
+- `SourceService` agora aceita um `SourceResolver` injetado, mantendo `SourceService::new` como caminho padrão com `SystemGit`.
+- Foi adicionada uma fixture de configuração com fonte Git e `FakeGit`; o serviço materializa `remote@tasks/one.md` sem rede externa.
+- A separação permite testar o fluxo de domínio completo (`configuração → cache → resolução → cópia`) sem transformar a CLI em dependência de infraestrutura.
+- 22 testes de CLI, 4 remotos e 3 do serviço de fontes passaram; Clippy terminou sem warnings.
+- Próximo passo: exercitar a CLI com um cliente Git substituível no nível de processo, ou manter essa fronteira no serviço e avançar para os demais comandos remotos (`source run` e `repo list --refresh`).
+
+## Checkpoint 2026-11-18 — consumo remoto em listagem e execução
+
+- `repo list --refresh` foi incluído no contrato de integração, garantindo que a listagem encaminhe a atualização do cache ao serviço.
+- `execute_source` e `execute_source_with_runner` agora aceitam `SourceService` genérico, permitindo executar fontes remotas com resolver Git injetado em testes.
+- O teste de execução de fonte usa runner injetável com `refresh=true`; os testes de materialização continuam cobrindo uma fonte Git configurada sem rede.
+- 22 testes de CLI, 4 remotos, 6 de execução e 3 do serviço de fontes passaram; Clippy terminou sem warnings.
+- Próximo passo: criar um teste remoto específico de `source run` com elemento Git falso, verificando também o histórico JSONL gerado.
+
+## Checkpoint 2026-11-18 — execução remota com histórico
+
+- Adicionado teste de `source run` sobre elemento Git falso, com `refresh=true` e runner de compilação injetado.
+- O teste comprova que o elemento remoto é carregado, a execução é processada e o histórico JSONL é salvo com referência `remote@element.tio`, tipo `execution` e timestamp RFC3339.
+- `execute_source` permanece genérico sobre o cliente Git, sem introduzir JSON ou subprocessos no núcleo de domínio.
+- 22 testes de CLI, 4 remotos, 7 de execução e 3 do serviço de fontes passaram; Clippy terminou sem warnings.
+- Próximo passo: comparar o conteúdo do histórico remoto com o histórico local e consolidar a política de atualização do cache quando `--refresh` é usado em operações sequenciais.
+
+## Checkpoint 2026-11-18 — política de refresh sequencial
+
+- O cache Git foi validado em operações sequenciais: cada chamada com `refresh=true` força exatamente um novo clone.
+- O cache sem `refresh` continua reutilizando o clone fresco; a política evita tanto dados obsoletos quanto clones duplicados dentro de uma mesma operação.
+- O histórico remoto mantém o mesmo contrato estrutural do histórico local: referência, tipo `execution`, relatório e timestamp RFC3339.
+- 22 testes de CLI, 5 remotos, 7 de execução e 3 do serviço de fontes passaram; Clippy terminou sem warnings.
+- Próximo passo: executar a suíte completa e revisar os comandos remotos restantes antes de iniciar a próxima funcionalidade terminal.
+
+## Checkpoint 2026-11-18 — falha de clone sem cache parcial
+
+- `GitCache` agora remove o diretório de destino quando o cliente Git falha durante o clone.
+- O teste usa um cliente que cria arquivos parciais e retorna erro; nenhuma pasta incompleta permanece disponível para uma tentativa futura.
+- A política de `refresh` sequencial permanece inalterada: uma chamada, um clone; falha, limpeza e erro tipado para a camada superior.
+- Próximo passo: revisar a matriz de comandos remotos e selecionar o próximo grupo terminal fora da camada de fontes/cache.
+
+## Checkpoint 2026-11-18 — inspeção da configuração do repositório
+
+- Adicionado `tko config show`, que lê a configuração do repositório atual e exibe o TOML persistido.
+- `--json config show` serializa o mesmo objeto tipado para consumidores externos; JSON não é usado como transporte interno.
+- O comando funciona após `init` e preserva a configuração UTF-8 já validada pelo `Repository`.
+- Teste CLI cobre as saídas plain e JSON; Clippy permanece limpo.
+- Próximo passo: mapear as operações mutáveis da configuração no Python e decidir quais pertencem ao perfil do repositório e quais são preferências globais.
+
+## Checkpoint 2026-11-18 — separação entre configuração local e global
+
+- A análise do Python confirmou que `config set` altera preferências globais (`diff_mode`, `images`, `editor` e `timeout`) em `settings.toml`, não o `repository.toml`.
+- `config reset settings` e `config reset languages` também são globais; `config reset cache` atua no cache compartilhado do usuário.
+- Fontes, autoria e URI pertencem ao perfil do repositório e já são tratados por `source add/set/remove`.
+- Decisão: não misturar preferências globais no caso de uso de configuração do repositório; o `config show` recém-adicionado permanece explicitamente local.
+- Próximo passo: criar um módulo de preferências globais UTF-8, com diretório injetável nos testes, antes de expor `config set/reset` na CLI.
+
+## Checkpoint 2026-11-18 — armazenamento de preferências globais
+
+- Criado `src/preferences.rs`, separado da configuração do repositório.
+- `PreferencesStore` lê e grava `settings.toml` em diretório injetável, com defaults explícitos para diff, timeout, editor e imagens.
+- A gravação é UTF-8 e atômica; `reset` recria os valores padrão sem depender do diretório pessoal real.
+- Três testes cobrem defaults, roundtrip TOML e reset; a CLI ainda não expõe alteração global.
+- Próximo passo: conectar `PreferencesStore` ao adaptador de execução e implementar `config set/reset` com opções validadas.
+
+## Checkpoint 2026-11-18 — configuração global na CLI
+
+- Adicionados `config set` e `config reset settings`.
+- `config set` valida `--side/--down`, timeout positivo e imagens como `0|1`; editor, timeout e modo são persistidos no `settings.toml` global.
+- `--json config set` retorna as preferências tipadas; a saída textual informa apenas o arquivo alterado.
+- `TKO_CONFIG_DIR` permite testes isolados; em uso normal são respeitados `XDG_CONFIG_HOME` e `~/.config/tko`.
+- 24 testes de CLI e 3 de preferências passaram; Clippy terminou sem warnings.
+- Próximo passo: aplicar as preferências carregadas ao comando `run` e cobrir `config reset languages/cache` somente após modelar seus diretórios globais.
+
+## Checkpoint 2026-11-18 — preferências aplicadas à execução
+
+- O comando `run` agora carrega as preferências globais antes de executar.
+- O timeout salvo é usado quando `--timeout` não é informado.
+- O modo global `side/down` é usado quando nenhuma opção explícita foi passada; flags da CLI têm prioridade.
+- Falhas de leitura das preferências não bloqueiam a execução: o adaptador usa os defaults tipados.
+- 24 testes de CLI e 3 de preferências passaram; Clippy terminou sem warnings.
+- Próximo passo: adicionar teste de precedência entre preferências globais e flags explícitas, depois modelar `config reset languages/cache`.
+
+## Checkpoint 2026-11-18 — precedência das opções de execução
+
+- A resolução de opções do `run` foi isolada em `effective_run_options`.
+- Teste confirma que o timeout explícito substitui o global e que `--side/--down` substitui o modo persistido.
+- Sem flags, o comando usa as preferências globais; o restante do fluxo permanece inalterado.
+- Teste unitário do binário, 24 testes de CLI e 3 de preferências passaram; Clippy terminou sem warnings.
+- Próximo passo: modelar os diretórios globais de linguagens e cache para implementar os alvos correspondentes de `config reset`.
+
+## Checkpoint 2026-11-19 — resets globais delimitados
+
+- `PreferencesStore` agora modela os caminhos globais de `programming-languages.toml` e `cache/`.
+- `config reset languages` remove somente o arquivo global de linguagens; `config reset cache` remove somente o cache global.
+- O teste confirma que artefatos não relacionados no mesmo diretório permanecem intactos.
+- 4 testes de preferências passaram; os resets ainda não alteram configurações específicas de cada repositório.
+- Próximo passo: decidir como o `run` deve consultar a configuração global de linguagens antes da configuração local, preservando a precedência documentada.
+
+## Checkpoint 2026-11-19 — precedência da configuração de linguagens
+
+- `LanguagesSettings::load_with_fallback` aplica defaults, arquivo global e arquivo local nessa ordem.
+- Entradas locais substituem somente a linguagem correspondente; configurações globais das demais linguagens continuam disponíveis.
+- O comando `run` passou a consultar essa composição antes de preparar o `SolverBuilder`.
+- Teste cobre override seletivo de Python, preservação de TypeScript global e defaults de Go.
+- Próximo passo: aplicar a mesma composição ao fluxo `source run` e documentar a precedência no contrato de configuração.
+
+## Checkpoint 2026-11-19 — precedência aplicada ao `source run`
+
+- O fluxo `source run` agora recebe `LanguagesSettings` já composta por defaults, arquivo global e arquivo local.
+- A API anterior continua disponível e mantém o carregamento local para consumidores que não fornecem configuração explícita.
+- O núcleo de execução permanece independente da localização do diretório global; o adaptador CLI resolve essa política antes da execução.
+- Testes de execução, CLI e configuração passaram; Clippy terminou sem warnings.
+- Próximo passo: adicionar um teste específico de `source run` com configuração global e override local, verificando o comando selecionado pelo `SolverBuilder`.
+
+## Checkpoint 2026-11-19 — composição verificada pelo `SolverBuilder`
+
+- O teste de `source run` usa `RecordingRunner` para verificar os comandos efetivamente enviados ao executor.
+- O arquivo local substitui apenas `build_cmd` (`local-build`), enquanto `run_cmd` continua vindo da configuração global (`global-run`).
+- A composição passou a ser por campo dentro da linguagem, não por substituição integral da entrada; isso evita perder valores globais não repetidos localmente.
+- 3 testes de configuração e 8 testes de execução passaram; Clippy terminou sem warnings.
+- Próximo passo: executar a suíte completa e revisar a documentação do contrato de precedência antes de avançar para `collect`/`build`.
+
+## Checkpoint 2026-11-19 — checklist consolidado de integração
+
+- Registrado [terminal-integration-checklist.md](terminal-integration-checklist.md) com o estado da arquitetura, configuração, comandos terminais, histórico, auditoria, build, collect, Git e distribuição.
+- A sequência de trabalho ficou explícita e separa funcionalidades concluídas, parciais, pendentes e fora do escopo atual.
+- O próximo marco operacional é executar a suíte completa e adicionar o teste específico de precedência global/local no `source run`.
+
+## Checkpoint 2026-11-19 — suíte completa e configuração encerradas
+
+- A suíte completa Rust passou, incluindo parsers, compatibilidade Python, CLI, configuração, execução, histórico, gráficos, fontes remotas e apresentação.
+- `cargo clippy --locked --offline --all-targets -- -D warnings` terminou sem warnings.
+- O teste específico de `source run` com configuração global/local foi adicionado e validou `build_cmd` local com `run_cmd` global.
+- O checklist marcou essa etapa como concluída; `build`, `collect`, auditoria terminal e sincronização Git continuam pendentes.
+- Próximo passo: iniciar o levantamento dos comandos Python de `build` e definir o primeiro caso de uso Rust de construção de índice.
+
+## Checkpoint 2026-11-19 — contrato inicial de `build`
+
+- Levantado o grupo Python `build` e separadas suas três responsabilidades: `task`, `index` e `download`.
+- Registrado [build-contract.md](build-contract.md) com parâmetros, efeitos no disco, validações de segurança e ordem de implementação.
+- Confirmado que `build index` é o primeiro caso de uso adequado: descoberta de tarefas, múltiplas fontes, escrita UTF-8 e alinhamento opcional.
+- O checklist marcou o levantamento como em andamento; nenhuma implementação foi mascarada como concluída.
+- Próximo passo: criar os modelos tipados de entrada de índice e tarefa materializada e portar os testes Python de `build index`.
+
+## Checkpoint 2026-11-19 — núcleo inicial de `build index`
+
+- Criado `src/index.rs` com `IndexEntry`, descoberta recursiva de tarefas por `README.md` e leitura de títulos Markdown.
+- A descoberta é determinística e ignora `.git` e `.tko`; a renderização mantém UTF-8 e links relativos para `README.md`.
+- Dois testes cobrem ordenação, títulos, seções de fonte e links do índice.
+- O checklist marca a criação do núcleo de `build index` como em andamento; a CLI ainda não foi conectada.
+- Próximo passo: alinhar o formato renderizado aos snapshots Python e adicionar suporte a múltiplas fontes no caso de uso de índice.
+
+## Checkpoint 2026-11-19 — descoberta agregada de múltiplas fontes
+
+- Adicionada `discover_sources`, que compõe várias raízes locais em um único conjunto de `IndexEntry`.
+- A ordenação é estável por nome da fonte e caminho relativo, permitindo testes determinísticos e futura escrita de índice sem depender da ordem do sistema de arquivos.
+- O núcleo continua sem efeitos de escrita e ainda não está conectado ao comando Clap; isso será feito depois da comparação com o formato Python.
+- A suíte completa continua passando após a mudança.
+- Próximo passo: comparar o texto renderizado com os snapshots Python e definir precisamente o comportamento de `--no-align` antes de conectar `build index` à CLI.
+
+## Checkpoint 2026-11-19 — contrato visual do índice comparado ao Python
+
+- Confirmado nos testes e no `IndexerMd`/`Renderer` Python que uma tarefa nova é materializada como `- [ ] \`eval=diff ...\` [Título](fonte/caminho/README.md)`; a chave `@caminho` é uma convenção de seleção, não parte da linha gerada.
+- Confirmado que `--no-align` apenas remove espaços de preenchimento dos campos; não remove campos, título ou link.
+- Registrada essa diferença em `build-contract.md`; o renderer Rust atual ainda é deliberadamente um núcleo de descoberta e precisa evoluir para um modelo de linha que preserve entradas existentes.
+- Próximo passo: implementar o modelo/parser de linhas Markdown e o renderer alinhado, cobrindo os casos Python de múltiplas fontes, `--no-align` e remoção confirmada de alvos locais inválidos.
+
+## Checkpoint 2026-11-19 — renderer tipado de linhas de tarefa
+
+- Adicionado `IndexTask`, separado de `IndexEntry`, para representar marcador, campos, título e link sem serialização intermediária em JSON.
+- Adicionadas `aligned_fields_width` e `IndexTask::render`, reproduzindo o alinhamento opcional dos campos usado pelo renderer Python.
+- O teste cobre linha alinhada, linha compacta com `--no-align` e marcador concluído `[x]`.
+- Testes do índice e Clippy passaram; o parser de linhas existentes e a escrita do arquivo ainda não foram conectados.
+- Próximo passo: implementar o parser Markdown mínimo que preserve cabeçalho, quests e tarefas existentes, permitindo a integração segura do `build index`.
+
+## Checkpoint 2026-11-21 — sincronização em memória do índice
+
+- `IndexDocument::remove_missing_local_tasks` remove somente tarefas com link local cujo `README.md` não existe; links HTTP/HTTPS são preservados.
+- `IndexDocument::merge_discovered` evita duplicatas por link, cria seções por fonte e insere novas tarefas com `eval=diff`.
+- As operações não escrevem no disco e não solicitam confirmação, mantendo a decisão destrutiva na camada CLI.
+- Teste cobre remoção seletiva, preservação de link remoto e inserção de nova fonte.
+- Próximo passo: criar o serviço de aplicação que leia o índice, valide `--from`, aplique `--yes/--no-align` e escreva apenas após todas as validações.
+
+## Checkpoint 2026-11-21 — `build index` conectado ao Clap
+
+- Adicionado o grupo `build` com o subcomando `index`.
+- A CLI aceita `INDEX`, múltiplos `--from`, `--yes/-y` e `--no-align`.
+- `--json` retorna o relatório tipado; o modo terminal retorna resumo textual em inglês.
+- Testes de CLI cobrem inserção de fonte, relatório JSON e remoção de entrada inválida com `--yes`.
+- Próximo passo: portar `--save`/`--load` e o fluxo interativo de confirmação do Python, ou registrar formalmente essas opções como pendentes antes de avançar para `build download`.
+
+## Checkpoint 2026-11-21 — sincronização de títulos em `build index`
+
+- Implementados `--save` e `--load`, mutuamente exclusivos no Clap.
+- `--load` copia o primeiro título Markdown local para a linha do índice; `--save` atualiza o primeiro título do README, respeitando front matter simples.
+- Links remotos são ignorados nessa sincronização.
+- O relatório agora separa `added`, `removed`, `title_changes` e `changed`.
+- Próximo passo: portar o fluxo interativo sem `--yes` ou avançar para `build download`, mantendo essa confirmação fora do núcleo.
+
+## Checkpoint 2026-12-18 — confirmação segura de entradas inválidas
+
+- A CLI agora conta entradas locais quebradas antes da execução.
+- Em terminal interativo, sem `--yes`, solicita confirmação explícita; em execução não interativa preserva as entradas.
+- O núcleo continua sem entrada/saída interativa e pode ser usado por testes, web ou automações.
+- Próximo passo: iniciar `build download`, incluindo comentários de origem e materialização segura de atividades remotas.
+
+## Checkpoint 2026-11-19 — parser Markdown mínimo do índice
+
+- Adicionados `IndexDocument` e `IndexLine` para distinguir tarefas reconhecidas de linhas Markdown preservadas literalmente.
+- O parser reconhece marcador `[ ]`/`[x]`, campos entre crases, título e link; linhas desconhecidas não são descartadas nem convertidas.
+- `to_text` mantém UTF-8, ordem e newline final, permitindo uma futura atualização sem reformatar o conteúdo que o Rust ainda não entende.
+- Teste cobre cabeçalho, seção, tarefa e texto livre com round-trip exato.
+- Próximo passo: usar o documento parseado para detectar/remover entradas locais inválidas com `--yes` e inserir tarefas descobertas por fonte.
+
+## Checkpoint 2026-11-21 — serviço de aplicação de `build index`
+
+- Adicionado `application::index::build_index`, que valida fontes, lê UTF-8, aplica remoção opcional, descobre tarefas e grava somente quando o conteúdo muda.
+- A gravação usa arquivo temporário e rename; não há escrita parcial do índice em caso de erro de validação.
+- O serviço retorna relatório tipado com `added`, `removed` e `changed`, sem imprimir nem depender do Clap.
+- Teste cobre escrita após merge e rejeição de fonte inexistente.
+- Próximo passo: conectar esse serviço ao subcomando Clap `build index`, traduzindo caminhos relativos, `--yes`, `--no-align` e mensagens de relatório.
+
+## Checkpoint — `build download`
+
+- Implementado o comando `build download INDEX [PATH...] [--replace]` com resolução GitHub pelo cache existente.
+- A materialização copia arquivos da atividade, preserva a origem no índice e rejeita travessia e destinos duplicados.
+- A substituição usa uma cópia temporária e backup durante a troca. Links simbólicos no destino são rejeitados.
+- Testes com Git simulado cobrem cópia, reexecução, substituição e caminhos inválidos.
+- Próximo passo: ampliar compatibilidade de comentários legados e testar falhas durante a materialização em lote, antes de `build task`.
+## Checkpoint — compatibilidade de `build download`
+
+- Aceita comentários de origem `source:` e `source=` e normaliza a saída.
+- Cada download concluído é registrado no índice antes do próximo, preservando o progresso em caso de falha posterior.
+- Testes de download, suíte completa e Clippy passaram.
+- Próximo passo: revisar a consistência dos caminhos e a recuperação de falhas de escrita antes de migrar `build task`.
+
+## Checkpoint — XP e resultados no catálogo compartilhado
+
+- O catálogo lê `args` e `expr` do front matter e avalia fórmulas numéricas com operadores aritméticos. Tarefas sem avaliação não recebem XP.
+- O serviço carrega o resultado da última execução para tarefas automáticas e da última autoavaliação para tarefas manuais. O indicador de feedback vem da autoavaliação.
+- O tempo é reconstruído a partir dos eventos da tarefa, desconsiderando intervalos de 30 minutos ou mais.
+- Testes cobrem fórmulas, erros, histórico JSONL e eventos legados. O leitor de front matter cobre listas simples e expressões em uma linha.
+- Próximo passo: comparar índices reais com o Python, incluindo filtros por linguagem e diferenças de tempo entre tarefas.
+
+## Checkpoint — comparação de índices reais
+
+- Cópias temporárias dos índices FUP, POO e ED foram executadas com as duas CLIs sem cor, sem histórico local e com todos os itens visíveis.
+- As saídas de `repo list --all` e `repo list --all --quest` coincidiram integralmente nos três índices, com 213, 56 e 92 linhas de tarefas, respectivamente.
+- Corrigidos o reconhecimento de `args :` no front matter e de títulos com colchetes.
+- O filtro de quests respeita `profile.language` e `preferences.lang`, incluindo marcadores legados. `--downloaded` procura arquivos da linguagem selecionada.
+- O tempo deixa de acumular intervalos entre tarefas da mesma fonte. A reconstrução entre fontes e a paridade de históricos reais ainda precisam de validação.
+- Próximo passo: comparar saídas coloridas e históricos reais anonimizados, incluindo múltiplas fontes.
+
+## Checkpoint — cores ANSI de `repo list`
+
+- Capturadas as saídas Python e Rust em pseudoterminal com cores habilitadas.
+- FUP, POO e ED tiveram igualdade byte a byte, incluindo escapes ANSI, para `repo list --all` e `repo list --all --quest`.
+- Os índices foram copiados para diretórios temporários sem histórico local. A comparação não cobre ainda estados de progresso coloridos.
+- Próximo passo: validar ANSI com progresso, tempo e tarefas externas materializadas.
+
+## Checkpoint — progresso colorido e migração de logs
+
+- Comparação em pseudoterminal com histórico sintético migrado confirmou os mesmos textos, percentuais, tempos, cores e escapes ANSI para tarefas automáticas e manuais, com feedback e fixação.
+- Corrigida a migração de logs legados que descartava eventos posteriores da mesma tarefa. A reexecução continua evitando duplicações.
+- Símbolos de materialização externa têm teste de regressão. A comparação completa de fontes Git externas permanece pendente.
+- Suíte Rust e Clippy passaram.
+- Próximo passo: validar fontes Git externas e históricos de múltiplas fontes contra o Python.
+
+## Checkpoint — workspace, tarefas e sessão
+
+- `WorkspaceService` agrega catálogos das fontes e resolve referências semânticas. `repo list` consome o serviço.
+- `TaskService` resolve pastas, materializa tarefas externas com arquivos associados e executa casos com runner e observador injetáveis, registrando o resultado na referência da tarefa.
+- `SessionState` controla seleção, abertura, retorno e último relatório. Descarta seleção inválida após recarregar o catálogo e rejeita resultados de outra tarefa.
+- Testes cobrem múltiplas fontes, download com Git simulado, execução observável e persistência. Suíte e Clippy passaram.
+- A sessão ainda é síncrona e em memória. A auditoria contínua e a integração com o servidor web permanecem pendentes.
+- Próximo passo: integrar os comandos de tarefa ao serviço e validar o fluxo completo de seleção, execução e retorno.
+
+## Checkpoint — integração de task down
+
+- O comando usa TaskService para referências reconhecidas sem destino explícito, incluindo materialização de pastas externas.
+- Destinos explícitos e referências fora do catálogo preservam o fluxo anterior.
+- Suíte completa e Clippy passaram.
+- Próximo passo: conectar consulta e execução por tarefa ao fluxo de sessão, preservando a CLI existente.
+
+## Checkpoint — execução pela sessão
+
+- A sessão consulta a tarefa ativa e executa pelo TaskService com observador injetável.
+- O relatório fica associado à tarefa ativa e é limpo ao voltar ao catálogo.
+- Testes cobrem execução, persistência e rejeição de execução sem tarefa ativa.
+- Suíte completa e Clippy passaram.
+- Próximo passo: expor o fluxo de sessão por um adaptador HTTP local para o futuro navegador.

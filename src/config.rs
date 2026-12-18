@@ -120,28 +120,46 @@ impl LanguagesSettings {
 
     pub fn load(path: &Path) -> Self {
         let mut result = Self::defaults();
+        result.merge_file(path);
+        result
+    }
+
+    /// Loads defaults, then global settings, then project settings.
+    /// Project entries therefore override global entries selectively.
+    pub fn load_with_fallback(global: &Path, local: &Path) -> Self {
+        let mut result = Self::defaults();
+        result.merge_file(global);
+        result.merge_file(local);
+        result
+    }
+
+    fn merge_file(&mut self, path: &Path) {
         let Ok(content) = file_io::read_utf8(path) else {
-            return result;
+            return;
         };
         let Ok(document) = content.parse::<toml::Table>() else {
-            return result;
+            return;
         };
         for (extension, value) in document {
             let Some(table) = value.as_table() else {
                 continue;
             };
-            let setup = LanguageSetup {
-                build_cmd: command_list(table.get("build_cmd")),
-                run_cmd: command_list(table.get("run_cmd")),
-                draft: table
-                    .get("draft")
-                    .and_then(toml::Value::as_str)
-                    .unwrap_or_default()
-                    .to_owned(),
-            };
-            result.languages.insert(extension, setup);
+            let mut setup = self
+                .languages
+                .get(&extension)
+                .cloned()
+                .unwrap_or_else(|| LanguageSetup::new(&[], &[]));
+            if table.contains_key("build_cmd") {
+                setup.build_cmd = command_list(table.get("build_cmd"));
+            }
+            if table.contains_key("run_cmd") {
+                setup.run_cmd = command_list(table.get("run_cmd"));
+            }
+            if let Some(draft) = table.get("draft").and_then(toml::Value::as_str) {
+                setup.draft = draft.to_owned();
+            }
+            self.languages.insert(extension, setup);
         }
-        result
     }
 
     pub fn get(&self, extension: &str) -> Option<&LanguageSetup> {

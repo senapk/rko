@@ -1,0 +1,5 @@
+00/02 ----- labs:Basics +basics                                                                                 
+1.0 ☆ ----- ---- G D ✗ @sum  sum                                                                                     
+0.0 ☆ ----- ---- G N ✗ @loop loop                                                                                    
+00/01 ----- labs:Advanced +advanced                                                                             
+1.0 ☆ ----- ---- G S ✗ @sort sort                                                                                    

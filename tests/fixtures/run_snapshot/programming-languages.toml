@@ -1,0 +1,1 @@
+py = { build_cmd = [], run_cmd = ["/usr/bin/python3", "{files}"] }

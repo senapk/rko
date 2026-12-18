@@ -96,7 +96,10 @@ impl<C: GitClient> GitCache<C> {
             fs::remove_dir_all(&destination)?;
         }
         fs::create_dir_all(&self.root)?;
-        self.client.clone_repository(url, branch, &destination)?;
+        if let Err(error) = self.client.clone_repository(url, branch, &destination) {
+            let _ = fs::remove_dir_all(&destination);
+            return Err(error);
+        }
         fs::write(destination.join(".tko-fetch"), b"ok")?;
         Ok(Some(destination))
     }
@@ -152,6 +155,57 @@ impl<C: GitClient> SourceResolver<C> {
         collect_files(base, base, &mut files)?;
         files.sort();
         Ok(files)
+    }
+
+    pub fn resolve_element(
+        &self,
+        source: &Source,
+        element: &str,
+        refresh: bool,
+    ) -> io::Result<PathBuf> {
+        let index = self
+            .resolve_index(source, refresh)?
+            .ok_or_else(|| io::Error::new(io::ErrorKind::NotFound, "source index not found"))?;
+        let relative = Path::new(element);
+        if relative.is_absolute()
+            || relative
+                .components()
+                .any(|part| part == std::path::Component::ParentDir)
+        {
+            return Err(io::Error::new(
+                io::ErrorKind::InvalidInput,
+                "invalid element path",
+            ));
+        }
+        let target = index.parent().unwrap_or(Path::new(".")).join(relative);
+        target
+            .is_file()
+            .then_some(target)
+            .ok_or_else(|| io::Error::new(io::ErrorKind::NotFound, "element not found"))
+    }
+
+    /// Copies one validated source element to a local destination.
+    ///
+    /// Keeping this operation beside resolution makes the remote path usable
+    /// by terminal, web, and future batch interfaces without duplicating path
+    /// validation or directory creation.
+    pub fn materialize_element(
+        &self,
+        source: &Source,
+        element: &str,
+        destination: &Path,
+        refresh: bool,
+    ) -> io::Result<PathBuf> {
+        let file = self.resolve_element(source, element, refresh)?;
+        self.materialize_file(&file, destination)
+    }
+
+    pub fn materialize_file(&self, file: &Path, destination: &Path) -> io::Result<PathBuf> {
+        if let Some(parent) = destination.parent() {
+            fs::create_dir_all(parent)?;
+        }
+        fs::copy(file, destination)?;
+        Ok(destination.to_owned())
     }
 }
 

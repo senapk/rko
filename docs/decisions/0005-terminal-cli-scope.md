@@ -22,6 +22,10 @@ A migração Rust não portará a interface Textual do TKO Python. A primeira su
 
 Esses fluxos poderão ser substituídos posteriormente por uma interface browser, reutilizando os casos de uso Rust sem acoplar domínio e aplicação à apresentação.
 
+## Direção para a interface do aluno
+
+A interação visual do aluno será feita no navegador. `tko open [pasta]` deverá localizar o repositório, iniciar o servidor local e abrir a página correspondente. Os comandos diretos de terminal permanecem disponíveis e testáveis. Uma TUI em Ratatui fica fora do escopo atual. A implementação web será feita após estabilizar os casos de uso da CLI.
+
 ## Consequência arquitetural
 
 Casos de uso, serviços de repositório, execução e seleção devem ser independentes da UI. A CLI terminal e o futuro backend browser consumirão as mesmas APIs.

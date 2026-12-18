@@ -43,6 +43,22 @@ impl GitClient for CountingGit {
     }
 }
 
+#[derive(Clone, Copy)]
+struct FailingGit;
+
+impl GitClient for FailingGit {
+    fn clone_repository(
+        &self,
+        _url: &str,
+        _branch: Option<&str>,
+        destination: &Path,
+    ) -> io::Result<()> {
+        fs::create_dir_all(destination.join(".git"))?;
+        fs::write(destination.join("partial.md"), "partial\n")?;
+        Err(io::Error::other("clone failed"))
+    }
+}
+
 #[test]
 fn cache_materializes_repository_once_and_resolves_index() {
     let root = std::env::temp_dir().join(format!("tko-remote-{}", std::process::id()));
@@ -66,6 +82,38 @@ fn cache_materializes_repository_once_and_resolves_index() {
         resolver.list_elements(&source, false).unwrap(),
         vec!["README.md", "tasks/one.md"]
     );
+    assert_eq!(
+        resolver
+            .resolve_element(&source, "tasks/one.md", false)
+            .unwrap(),
+        folder.join("tasks/one.md")
+    );
+    assert!(
+        resolver
+            .resolve_element(&source, "../README.md", false)
+            .is_err()
+    );
+    fs::remove_dir_all(root).unwrap();
+}
+
+#[test]
+fn remote_element_materializes_into_nested_destination() {
+    let root = std::env::temp_dir().join(format!("tko-materialize-{}", std::process::id()));
+    let _ = fs::remove_dir_all(&root);
+    let cache = GitCache::with_client(root.join("cache"), FakeGit);
+    let resolver = SourceResolver {
+        root: root.clone(),
+        cache,
+    };
+    let source = Source::git("https://github.com/example/course/blob/main/README.md");
+    let destination = root.join("downloads/session/tasks/one.md");
+
+    let result = resolver
+        .materialize_element(&source, "tasks/one.md", &destination, true)
+        .unwrap();
+
+    assert_eq!(result, destination);
+    assert_eq!(fs::read_to_string(destination).unwrap(), "one\n");
     fs::remove_dir_all(root).unwrap();
 }
 
@@ -97,5 +145,37 @@ fn refresh_forces_a_new_clone_even_when_cache_is_fresh() {
         .get_repository_dir("https://github.com/example/course.git", None, true)
         .unwrap();
     assert_eq!(calls.load(Ordering::SeqCst), 2);
+    fs::remove_dir_all(root).unwrap();
+}
+
+#[test]
+fn sequential_refresh_operations_each_clone_once() {
+    let root = std::env::temp_dir().join(format!("tko-refresh-sequence-{}", std::process::id()));
+    let _ = fs::remove_dir_all(&root);
+    let calls = Arc::new(AtomicUsize::new(0));
+    let cache = GitCache::with_client(root.join("cache"), CountingGit(calls.clone()));
+    let url = "https://github.com/example/course.git";
+
+    cache.get_repository_dir(url, None, true).unwrap();
+    cache.get_repository_dir(url, None, true).unwrap();
+
+    assert_eq!(calls.load(Ordering::SeqCst), 2);
+    fs::remove_dir_all(root).unwrap();
+}
+
+#[test]
+fn failed_clone_removes_partial_cache_directory() {
+    let root = std::env::temp_dir().join(format!("tko-refresh-failure-{}", std::process::id()));
+    let _ = fs::remove_dir_all(&root);
+    let cache = GitCache::with_client(root.join("cache"), FailingGit);
+
+    let result = cache.get_repository_dir("https://github.com/example/course.git", None, true);
+
+    assert!(result.is_err());
+    assert!(
+        !cache
+            .repository_dir("https://github.com/example/course.git", None)
+            .exists()
+    );
     fs::remove_dir_all(root).unwrap();
 }

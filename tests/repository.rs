@@ -257,6 +257,22 @@ fn migrates_legacy_logs_preserving_unknown_key_values() {
 }
 
 #[test]
+fn legacy_log_migration_keeps_all_events_for_each_task_and_is_repeatable() {
+    let root = temp_dir();
+    let repo = Repository::init(&root).unwrap();
+    fs::create_dir_all(repo.legacy_log_folder()).unwrap();
+    fs::write(
+        repo.legacy_log_folder().join("2026-09-14.log"),
+        "2026-09-14 10:00:00, MOVE, v:1, k:labs@task, mode:PICK\n2026-09-14 10:10:00, EXEC, v:1, k:labs@task, rate:75\n2026-09-14 10:15:00, SELF, v:1, k:labs@task, self:1\n",
+    ).unwrap();
+    assert_eq!(repo.migrate_legacy_logs().unwrap(), 3);
+    assert_eq!(repo.migrate_legacy_logs().unwrap(), 0);
+    let records: Vec<serde_json::Value> = repo.load_history("labs@task").unwrap();
+    assert_eq!(records.len(), 3);
+    fs::remove_dir_all(root).unwrap();
+}
+
+#[test]
 fn loads_all_history_formats_through_typed_event_envelope() {
     let root = temp_dir();
     let repo = Repository::init(&root).unwrap();
