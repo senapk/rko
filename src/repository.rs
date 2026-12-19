@@ -534,7 +534,19 @@ impl Repository {
     }
 
     pub fn load_history_events(&self, reference: &str) -> io::Result<Vec<HistoryEvent>> {
-        let events: Vec<HistoryEvent> = self.load_history(reference)?;
+        let records: Vec<serde_json::Value> = self.load_history(reference)?;
+        let events = records
+            .into_iter()
+            .enumerate()
+            .map(|(index, record)| {
+                normalize_history_event(record, reference).map_err(|message| {
+                    io::Error::new(
+                        io::ErrorKind::InvalidData,
+                        format!("history event {}:{}: {message}", reference, index + 1),
+                    )
+                })
+            })
+            .collect::<io::Result<Vec<_>>>()?;
         for (index, event) in events.iter().enumerate() {
             event.validate(reference).map_err(|message| {
                 io::Error::new(
@@ -819,6 +831,67 @@ impl Repository {
         }
         Ok(events)
     }
+}
+
+/// Read the original Python execution record as the current event envelope.
+/// The conversion is in-memory only; all writes continue to use the current schema.
+fn normalize_history_event(
+    value: serde_json::Value,
+    expected_reference: &str,
+) -> Result<HistoryEvent, String> {
+    let current_error = match serde_json::from_value::<HistoryEvent>(value.clone()) {
+        Ok(event) => return Ok(event),
+        Err(error) => error,
+    };
+
+    let Some(object) = value.as_object() else {
+        return Err(current_error.to_string());
+    };
+    let is_legacy_python_execution = !object.contains_key("schema_version")
+        && object.get("type").and_then(serde_json::Value::as_str) == Some("execution")
+        && object.get("result").is_some();
+    if !is_legacy_python_execution {
+        return Err(current_error.to_string());
+    }
+
+    let legacy_timestamp = object
+        .get("timestamp")
+        .and_then(serde_json::Value::as_str)
+        .ok_or_else(|| "legacy execution event has no timestamp".to_owned())?;
+    let parsed = NaiveDateTime::parse_from_str(legacy_timestamp, "%Y-%m-%d_%H-%M-%S")
+        .map_err(|error| format!("invalid legacy execution timestamp: {error}"))?;
+    let timestamp = DateTime::<Utc>::from_naive_utc_and_offset(parsed, Utc)
+        .to_rfc3339_opts(chrono::SecondsFormat::Millis, true);
+
+    let mut payload = object
+        .iter()
+        .filter(|(key, _)| key.as_str() != "timestamp" && key.as_str() != "type")
+        .map(|(key, value)| (key.clone(), value.clone()))
+        .collect::<serde_json::Map<_, _>>();
+    if let Some(percent) = object
+        .get("result")
+        .and_then(|result| {
+            result
+                .as_f64()
+                .or_else(|| result.as_str()?.parse::<f64>().ok())
+        })
+        .filter(|percent| percent.is_finite())
+    {
+        payload.insert(
+            "report".to_owned(),
+            serde_json::json!({ "percent": percent }),
+        );
+    }
+
+    let event = HistoryEvent {
+        schema_version: 1,
+        timestamp,
+        event_type: "execution".to_owned(),
+        reference: expected_reference.to_owned(),
+        payload,
+    };
+    event.validate(expected_reference)?;
+    Ok(event)
 }
 
 fn parse_legacy_timestamp(value: &str) -> Result<String, io::Error> {

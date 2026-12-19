@@ -153,3 +153,62 @@ fn execution_history_becomes_percent_points() {
         vec![(1.0, 0.0), (2.0, 100.0)]
     );
 }
+
+#[test]
+fn task_history_graph_matches_tko_series_and_active_time() {
+    let legacy = |timestamp: &str, reference: &str, log_type: &str, fields| HistoryEvent {
+        schema_version: 1,
+        timestamp: timestamp.to_owned(),
+        event_type: "legacy_log".to_owned(),
+        reference: reference.to_owned(),
+        payload: serde_json::Map::from_iter([
+            ("log_type".to_owned(), json!(log_type)),
+            ("fields".to_owned(), fields),
+        ]),
+    };
+    let events = vec![
+        legacy(
+            "2026-11-18T10:00:00Z",
+            "labs@task",
+            "MOVE",
+            json!({"mode": "PICK"}),
+        ),
+        legacy(
+            "2026-11-18T10:05:00Z",
+            "labs@other",
+            "MOVE",
+            json!({"mode": "PICK"}),
+        ),
+        legacy(
+            "2026-11-18T10:06:00Z",
+            "labs@task",
+            "EXEC",
+            json!({"rate": "50", "size": "10"}),
+        ),
+        legacy(
+            "2026-11-18T10:16:00Z",
+            "labs@task",
+            "EXEC",
+            json!({"rate": "70", "size": "12"}),
+        ),
+    ];
+    let graph = tko::chart::task_history_graph("labs@task", &events, &[]);
+    assert_eq!(graph.progress, vec![(0.0, 0.0), (1.0, 50.0), (2.0, 70.0)]);
+    assert_eq!(
+        graph.elapsed_percent,
+        vec![(0.0, 0.0), (1.0, 0.0), (2.0, 100.0)]
+    );
+    assert_eq!(graph.lines_percent[0], (0.0, 0.0));
+    assert!((graph.lines_percent[1].1 - 100.0 * 10.0 / 12.0).abs() < 1e-9);
+    assert_eq!(graph.lines_percent[2], (2.0, 100.0));
+    assert_eq!(graph.total_elapsed_minutes, 10.0);
+    assert_eq!(graph.max_lines, 12.0);
+    assert_eq!(graph.versions, 2);
+    assert_eq!(graph.series(false).len(), 4);
+    let time_series = graph.series(true);
+    assert_eq!(time_series.len(), 3);
+    assert_eq!(
+        time_series[1].points,
+        vec![(0.0, 0.0), (0.0, 50.0), (10.0, 70.0)]
+    );
+}

@@ -270,7 +270,9 @@ fn task_graph_reference_reads_execution_history_from_repository() {
     let text = String::from_utf8_lossy(&text_output.stdout);
     assert!(text.contains("Task history graph: labs@task"));
     assert!(text.contains("Progress"));
-    assert!(text.contains("Elapsed time"));
+    assert!(text.contains("Active time"));
+    assert!(text.contains("Linhas"));
+    assert!(text.contains("Progress points"));
     assert!(text.contains("100┤"));
     fs::remove_dir_all(root).unwrap();
 }
@@ -370,11 +372,12 @@ fn init_and_open_form_repository_lifecycle() {
     let init = invoke(&["init", "project"], &root);
     assert_eq!(init.status.code(), Some(0));
     assert!(project.join(".tko/repository.toml").is_file());
+    fs::write(project.join("README.md"), "# Course\n").unwrap();
     let nested = project.join("src");
     fs::create_dir_all(&nested).unwrap();
     let open = invoke(&["open", "src"], &project);
-    assert_eq!(open.status.code(), Some(0));
-    assert!(String::from_utf8_lossy(&open.stdout).contains("project"));
+    assert_eq!(open.status.code(), Some(1));
+    assert!(String::from_utf8_lossy(&open.stderr).contains("interactive terminal"));
     fs::remove_dir_all(root).unwrap();
 }
 

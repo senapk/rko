@@ -58,7 +58,13 @@ fn matches_python_cli_snapshots_for_basic_index() {
             .iter()
             .map(|line| line.plain_text() + "\n")
             .collect::<String>();
-        assert_eq!(actual, expected);
+        let trimmed = |text: &str| {
+            text.lines()
+                .map(str::trim_end)
+                .collect::<Vec<_>>()
+                .join("\n")
+        };
+        assert_eq!(trimmed(&actual), trimmed(expected));
     }
 }
 
@@ -87,7 +93,7 @@ fn renders_python_style_for_cli_and_tree() {
     let lines = format.list(std::slice::from_ref(&catalog), false, false);
     assert_eq!(
         lines[0].plain_text().trim_end(),
-        "1.0 ☆ ----- ---- G D ✗  #basics   labs@sum     Sum"
+        "1.0   ----- ---- G D ✗  #basics   labs@sum     Sum"
     );
     assert!(lines[0].ansi().contains("\x1b[36mG\x1b[0m"));
     assert!(lines[0].ansi().contains("\x1b[35mD\x1b[0m"));

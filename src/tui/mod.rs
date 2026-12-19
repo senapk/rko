@@ -1,0 +1,484 @@
+//! Adaptador interativo de terminal. Removível sem alterar os serviços.
+mod highlight;
+mod markdown;
+mod panel;
+mod tree;
+
+use crossterm::{
+    event::{
+        self, DisableMouseCapture, EnableMouseCapture, Event, KeyCode, KeyEventKind, KeyModifiers,
+        MouseButton, MouseEventKind,
+    },
+    execute,
+    terminal::{EnterAlternateScreen, LeaveAlternateScreen, disable_raw_mode, enable_raw_mode},
+};
+use ratatui::{
+    Terminal,
+    backend::CrosstermBackend,
+    layout::{Constraint, Layout, Position, Rect},
+    style::{Color, Modifier, Style},
+    text::{Line, Span},
+    widgets::{Block, Borders, List, ListItem, ListState, Paragraph},
+};
+use std::io::{self, Write, stdout};
+use tko::{application::workspace::Workspace, repository::Repository, styled_text::TextStyle};
+use tree::Tree;
+
+const DEFAULT_PANEL_PERCENT: u16 = 42;
+const MIN_PANEL_PERCENT: u16 = 25;
+const MAX_PANEL_PERCENT: u16 = 75;
+
+fn panel_percent_at(area: Rect, x: u16) -> u16 {
+    if area.width == 0 {
+        return DEFAULT_PANEL_PERCENT;
+    }
+    let relative_x = x.saturating_sub(area.x).min(area.width);
+    ((u32::from(relative_x) * 100 / u32::from(area.width)) as u16)
+        .clamp(MIN_PANEL_PERCENT, MAX_PANEL_PERCENT)
+}
+
+fn pane_border_style(active: bool) -> Style {
+    Style::default().fg(if active {
+        Color::LightBlue
+    } else {
+        Color::DarkGray
+    })
+}
+
+fn terminal_style(text_style: TextStyle) -> Style {
+    let mut style = Style::default();
+    if let Some(color) = text_style.foreground {
+        style = style.fg(match color {
+            'k' => Color::Black,
+            'r' => Color::Red,
+            'g' => Color::Green,
+            'y' => Color::Yellow,
+            'b' => Color::Blue,
+            'm' => Color::Magenta,
+            'c' => Color::Cyan,
+            's' => Color::DarkGray,
+            'w' => Color::White,
+            _ => Color::Reset,
+        });
+    }
+    if text_style.bold {
+        style = style.add_modifier(Modifier::BOLD);
+    }
+    if text_style.italic {
+        style = style.add_modifier(Modifier::ITALIC);
+    }
+    if text_style.underline {
+        style = style.add_modifier(Modifier::UNDERLINED);
+    }
+    if text_style.reverse {
+        style = style.add_modifier(Modifier::REVERSED);
+    }
+    if text_style.strike {
+        style = style.add_modifier(Modifier::CROSSED_OUT);
+    }
+    style
+}
+
+struct TextSelection {
+    pane: usize,
+    anchor: Position,
+    end: Position,
+    dragging: bool,
+}
+
+impl TextSelection {
+    fn paint(&self, frame: &mut ratatui::Frame<'_>, area: Rect) -> String {
+        if area.is_empty() || self.anchor == self.end {
+            return String::new();
+        }
+        let clamp = |p: Position| {
+            (
+                p.y.clamp(area.y, area.bottom() - 1),
+                p.x.clamp(area.x, area.right() - 1),
+            )
+        };
+        let a = clamp(self.anchor);
+        let b = clamp(self.end);
+        let (start, end) = (a.min(b), a.max(b));
+        let mut lines = Vec::new();
+        for y in start.0..=end.0 {
+            let first = if y == start.0 { start.1 } else { area.x };
+            let last = if y == end.0 { end.1 } else { area.right() - 1 };
+            let mut line = String::new();
+            let mut x = area.x;
+            while x <= last {
+                let cell = &mut frame.buffer_mut()[(x, y)];
+                let width = Span::raw(cell.symbol()).width().max(1) as u16;
+                if x.saturating_add(width) > first {
+                    line.push_str(cell.symbol());
+                    cell.modifier.toggle(Modifier::REVERSED);
+                }
+                x = x.saturating_add(width);
+            }
+            lines.push(line.trim_end().to_owned());
+        }
+        lines.join("\n")
+    }
+}
+
+fn copy_selection(text: &str) -> io::Result<()> {
+    // OSC 52 transports clipboard text as Base64.
+    const ALPHABET: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+    let mut output = stdout().lock();
+    output.write_all(b"\x1b]52;c;")?;
+    for chunk in text.as_bytes().chunks(3) {
+        let a = chunk[0];
+        let b = chunk.get(1).copied().unwrap_or(0);
+        let c = chunk.get(2).copied().unwrap_or(0);
+        output.write_all(&[
+            ALPHABET[(a >> 2) as usize],
+            ALPHABET[((a & 3) << 4 | b >> 4) as usize],
+            if chunk.len() > 1 {
+                ALPHABET[((b & 15) << 2 | c >> 6) as usize]
+            } else {
+                b'='
+            },
+            if chunk.len() > 2 {
+                ALPHABET[(c & 63) as usize]
+            } else {
+                b'='
+            },
+        ])?;
+    }
+    output.write_all(b"\x07")?;
+    output.flush()
+}
+
+struct TerminalGuard;
+impl Drop for TerminalGuard {
+    fn drop(&mut self) {
+        let _ = disable_raw_mode();
+        let _ = execute!(stdout(), DisableMouseCapture, LeaveAlternateScreen);
+    }
+}
+
+fn read_repository_document(path: &std::path::Path) -> io::Result<toml::Table> {
+    toml::from_str(&std::fs::read_to_string(path)?).map_err(io::Error::other)
+}
+
+fn save_open_state(
+    path: &std::path::Path,
+    state: tree::TreeState,
+    left_panel_percent: u16,
+    panel: &panel::Panel,
+) -> io::Result<()> {
+    let mut document = read_repository_document(path)?;
+    let stored = document
+        .entry("state".to_owned())
+        .or_insert_with(|| toml::Value::Table(toml::Table::new()))
+        .as_table_mut()
+        .ok_or_else(|| {
+            io::Error::new(
+                io::ErrorKind::InvalidData,
+                "repository state must be a table",
+            )
+        })?;
+    let fields = toml::Table::try_from(state).map_err(io::Error::other)?;
+    stored.extend(fields);
+    stored.insert(
+        "left_panel_percent".to_owned(),
+        i64::from(left_panel_percent).into(),
+    );
+    panel.save_view(stored)?;
+    let text = toml::to_string(&document).map_err(io::Error::other)?;
+    let temporary = path.with_extension("state.tmp");
+    std::fs::write(&temporary, text)?;
+    std::fs::rename(temporary, path)
+}
+
+pub fn play(workspace: &Workspace, repository: Repository) -> io::Result<()> {
+    if !std::io::IsTerminal::is_terminal(&stdout()) {
+        return Err(io::Error::other("play requires an interactive terminal"));
+    }
+    enable_raw_mode()?;
+    let _guard = TerminalGuard;
+    execute!(stdout(), EnterAlternateScreen, EnableMouseCapture)?;
+    let mut terminal = Terminal::new(CrosstermBackend::new(stdout()))?;
+    let mut tree = Tree::new(workspace);
+    let config_path = repository.paths.config_file();
+    let mut document = read_repository_document(&config_path)?;
+    let mut left_panel_percent = DEFAULT_PANEL_PERCENT;
+    let mut panel = panel::Panel::default();
+    if let Some(state) = document.remove("state") {
+        panel.restore_view(&state);
+        if let Some(percent) = state
+            .get("left_panel_percent")
+            .and_then(toml::Value::as_integer)
+        {
+            left_panel_percent =
+                percent.clamp(i64::from(MIN_PANEL_PERCENT), i64::from(MAX_PANEL_PERCENT)) as u16;
+        }
+        tree.restore(state.try_into().map_err(io::Error::other)?);
+    }
+    let mut list_state = ListState::default();
+    let mut query_cursor = 0usize;
+    let mut resizing_panels = false;
+    let mut selection: Option<TextSelection> = None;
+    let mut selected_text = String::new();
+    let mut details_active = false;
+    loop {
+        let rows = tree.rows();
+        list_state.select(tree.selected_index());
+        let reference = tree
+            .selected_index()
+            .and_then(|i| rows.get(i))
+            .and_then(|row| row.reference.as_deref());
+        let quest = tree
+            .selected_index()
+            .and_then(|i| rows.get(i))
+            .is_some_and(|row| row.quest);
+        panel.set_references(
+            tree.selected_index()
+                .and_then(|i| rows.get(i))
+                .map(|row| row.task_references.clone())
+                .unwrap_or_default(),
+        );
+        panel.select(reference, quest, &repository);
+        let mut content_area = Rect::default();
+        let mut panel_area = Rect::default();
+        let mut selectable = [Rect::default(); 2];
+        let mut divider_x = 0;
+        terminal.draw(|frame| {
+            let areas =
+                Layout::vertical([Constraint::Min(1), Constraint::Length(1)]).split(frame.area());
+            content_area = areas[0];
+            let columns = Layout::horizontal([
+                Constraint::Percentage(left_panel_percent),
+                Constraint::Percentage(100 - left_panel_percent),
+            ])
+            .split(content_area);
+            divider_x = columns[0].right();
+            panel_area = columns[1];
+            let border = Block::default().borders(Borders::ALL);
+            selectable = [border.inner(columns[0]), border.inner(columns[1])];
+            let items = rows
+                .iter()
+                .map(|row| {
+                    let marker = if row.quest {
+                        if row.expanded { "▾" } else { "▸" }
+                    } else {
+                        "·"
+                    };
+                    let prefix = format!("{}{} ", if row.quest { "" } else { "  " }, marker);
+                    let mut spans = vec![Span::raw(prefix)];
+                    for run in &row.display.runs {
+                        for (text, matched) in
+                            highlight::parts(&run.text, tree.search_text().unwrap_or_default())
+                        {
+                            spans.push(if matched {
+                                Span::styled(
+                                    text,
+                                    Style::default()
+                                        .fg(Color::Black)
+                                        .bg(Color::Yellow)
+                                        .add_modifier(Modifier::BOLD),
+                                )
+                            } else {
+                                Span::styled(text, terminal_style(run.style))
+                            });
+                        }
+                    }
+                    ListItem::new(Line::from(spans))
+                })
+                .collect::<Vec<_>>();
+            let list = List::new(items)
+                .block(
+                    Block::default().borders(Borders::ALL)
+                        .border_style(pane_border_style(!details_active))
+                        .title(" RKO Play "),
+                )
+                .highlight_symbol("› ")
+                .highlight_style(Style::default().add_modifier(Modifier::BOLD));
+            frame.render_stateful_widget(list, columns[0], &mut list_state);
+            panel.render(frame, columns[1], &repository, details_active);
+            selected_text = selection.as_ref().map_or_else(String::new, |selection| {
+                selection.paint(frame, selectable[selection.pane])
+            });
+            frame.render_widget(
+                Paragraph::new(match tree.search_text() {
+                    _ if !selected_text.is_empty() => "Ctrl+C copy selection  Esc clear".to_owned(),
+                    Some(query) => format!("/ {}  ↑/↓ choose  Enter focus  Esc cancel", query),
+                    None => {
+                        "↑/↓ move  ←/→ tree  drag divider to resize  / search  Tab panel  v graph mode  wheel/PgUp/PgDn scroll  Enter toggle  q quit".to_owned()
+                    }
+                }),
+                areas[1],
+            );
+        })?;
+        let input = event::read()?;
+        match &input {
+            Event::Mouse(mouse) => {
+                panel.mouse_position = Some(Position::new(mouse.column, mouse.row))
+            }
+            Event::FocusLost | Event::Resize(..) => panel.mouse_position = None,
+            _ => {}
+        }
+        match input {
+            Event::Mouse(mouse) => match mouse.kind {
+                MouseEventKind::Down(MouseButton::Left) => {
+                    let left_edge = divider_x.saturating_sub(1);
+                    resizing_panels = mouse.column >= left_edge
+                        && mouse.column <= divider_x
+                        && mouse.row >= content_area.y
+                        && mouse.row < content_area.bottom();
+                    if !resizing_panels {
+                        let position = Position::new(mouse.column, mouse.row);
+                        if content_area.contains(position) {
+                            details_active = panel_area.contains(position);
+                        }
+                        panel.click_tab(panel_area, mouse.column, mouse.row, &repository);
+                    }
+                    if panel.click_graph_mode(selectable[1], mouse.column, mouse.row) {
+                        selection = None;
+                        continue;
+                    }
+                    let position = Position::new(mouse.column, mouse.row);
+                    selection = selectable
+                        .iter()
+                        .position(|area| area.contains(position))
+                        .filter(|_| !resizing_panels)
+                        .map(|pane| TextSelection {
+                            pane,
+                            anchor: position,
+                            end: position,
+                            dragging: true,
+                        });
+                }
+                MouseEventKind::Drag(MouseButton::Left) | MouseEventKind::Moved
+                    if resizing_panels =>
+                {
+                    left_panel_percent = panel_percent_at(content_area, mouse.column);
+                }
+                MouseEventKind::ScrollUp
+                    if mouse.column >= panel_area.x
+                        && mouse.column < panel_area.right()
+                        && mouse.row >= panel_area.y
+                        && mouse.row < panel_area.bottom() =>
+                {
+                    selection = None;
+                    details_active = true;
+                    panel.scroll = panel.scroll.saturating_sub(3);
+                }
+                MouseEventKind::ScrollDown
+                    if mouse.column >= panel_area.x
+                        && mouse.column < panel_area.right()
+                        && mouse.row >= panel_area.y
+                        && mouse.row < panel_area.bottom() =>
+                {
+                    selection = None;
+                    details_active = true;
+                    panel.scroll = panel.scroll.saturating_add(3);
+                }
+                MouseEventKind::Drag(MouseButton::Left) | MouseEventKind::Up(MouseButton::Left) => {
+                    resizing_panels = false;
+                    if let Some(selection) =
+                        selection.as_mut().filter(|selection| selection.dragging)
+                    {
+                        selection.end = Position::new(mouse.column, mouse.row);
+                        selection.dragging = matches!(mouse.kind, MouseEventKind::Drag(_));
+                    }
+                }
+                _ => {}
+            },
+            Event::Key(key) if key.kind == KeyEventKind::Press => {
+                if !selected_text.is_empty()
+                    && matches!(key.code, KeyCode::Char('c' | 'C'))
+                    && key.modifiers.contains(KeyModifiers::CONTROL)
+                {
+                    copy_selection(&selected_text)?;
+                    continue;
+                }
+                if selection.take().is_some() && key.code == KeyCode::Esc {
+                    continue;
+                }
+                if let Some(query) = tree.search_text() {
+                    let mut chars: Vec<char> = query.chars().collect();
+                    match key.code {
+                        KeyCode::Esc => tree.cancel_search(),
+                        KeyCode::Enter => tree.finish_search(),
+                        KeyCode::Up => tree.move_by(-1),
+                        KeyCode::Down => tree.move_by(1),
+                        KeyCode::Left => query_cursor = query_cursor.saturating_sub(1),
+                        KeyCode::Right => query_cursor = (query_cursor + 1).min(chars.len()),
+                        KeyCode::Home => query_cursor = 0,
+                        KeyCode::End => query_cursor = chars.len(),
+                        KeyCode::Backspace if query_cursor > 0 => {
+                            query_cursor -= 1;
+                            chars.remove(query_cursor);
+                            tree.update_search(chars.into_iter().collect());
+                        }
+                        KeyCode::Delete if query_cursor < chars.len() => {
+                            chars.remove(query_cursor);
+                            tree.update_search(chars.into_iter().collect());
+                        }
+                        KeyCode::Char(c) if !c.is_control() => {
+                            chars.insert(query_cursor, c);
+                            query_cursor += 1;
+                            tree.update_search(chars.into_iter().collect());
+                        }
+                        _ => {}
+                    }
+                    continue;
+                }
+                match key.code {
+                    KeyCode::Tab
+                    | KeyCode::BackTab
+                    | KeyCode::PageUp
+                    | KeyCode::PageDown
+                    | KeyCode::Char('v') => details_active = true,
+                    KeyCode::Up
+                    | KeyCode::Down
+                    | KeyCode::Left
+                    | KeyCode::Right
+                    | KeyCode::Home
+                    | KeyCode::End
+                    | KeyCode::Enter
+                    | KeyCode::Char('j' | 'k' | '/' | ' ') => details_active = false,
+                    _ => {}
+                }
+                match key.code {
+                    KeyCode::Char('q') | KeyCode::Esc => break,
+                    KeyCode::Tab | KeyCode::BackTab => panel.switch(&repository),
+                    KeyCode::Char('v') => panel.toggle_graph(),
+                    KeyCode::PageUp => panel.scroll = panel.scroll.saturating_sub(5),
+                    KeyCode::PageDown => panel.scroll = panel.scroll.saturating_add(5),
+                    KeyCode::Char('/') => {
+                        query_cursor = 0;
+                        tree.start_search();
+                    }
+                    KeyCode::Up | KeyCode::Char('k') => tree.move_by(-1),
+                    KeyCode::Down | KeyCode::Char('j') => tree.move_by(1),
+                    KeyCode::Left => tree.move_left(),
+                    KeyCode::Right => tree.move_right(),
+                    KeyCode::Enter | KeyCode::Char(' ') => tree.toggle(),
+                    KeyCode::Home => tree.home(),
+                    KeyCode::End => tree.end(),
+                    _ => {}
+                }
+            }
+            Event::Resize(..) => selection = None,
+            _ => {}
+        }
+    }
+    terminal.show_cursor()?;
+    save_open_state(&config_path, tree.saved_state(), left_panel_percent, &panel)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn divider_drag_keeps_both_panels_visible_and_respects_area_origin() {
+        let area = Rect::new(10, 2, 100, 30);
+        assert_eq!(panel_percent_at(area, 10), MIN_PANEL_PERCENT);
+        assert_eq!(panel_percent_at(area, 52), 42);
+        assert_eq!(panel_percent_at(area, 100), MAX_PANEL_PERCENT);
+        assert_eq!(panel_percent_at(Rect::new(0, 0, 0, 10), 0), 42);
+    }
+}

@@ -179,14 +179,6 @@ impl<C: GitClient> SourceService<C> {
             })
             .unwrap_or("");
         catalog.filter_language(language);
-        let pinned = config
-            .get("state")
-            .and_then(|state| state.get("pinned"))
-            .and_then(toml::Value::as_array)
-            .into_iter()
-            .flatten()
-            .filter_map(toml::Value::as_str)
-            .collect::<std::collections::HashSet<_>>();
         let mut histories = std::collections::HashMap::new();
         let mut timeline = Vec::new();
         let mut legacy_logs = std::collections::HashMap::<String, Vec<HistoryEvent>>::new();
@@ -244,7 +236,6 @@ impl<C: GitClient> SourceService<C> {
                 task.downloaded = !(task.evaluation == EvalMode::None && !task.external)
                     && has_draft(&folder, language);
                 let reference = format!("{}@{}", task.source, task.key);
-                task.pinned = pinned.contains(reference.as_str());
                 // History is optional. A missing record leaves the initial progress unchanged.
                 if let Some(mut events) = histories.remove(&reference) {
                     events.sort_by_key(|event| {

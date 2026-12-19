@@ -212,12 +212,15 @@ fn run_summary_contains_paths_count_sequence_and_percentage() {
 }
 
 #[test]
-fn history_graph_legend_names_both_series_without_color() {
+fn history_graph_legend_names_each_series_without_color() {
     let plain = presentation::render_lines(
         &[presentation::task_history_graph_legend()],
         RenderMode::Plain,
     );
-    assert_eq!(plain, vec!["■ Progress  ■ Elapsed time"]);
+    assert_eq!(
+        plain,
+        vec!["■ Linhas  ■ Progress  ■ Active time  █ Progress points"]
+    );
 }
 
 #[test]

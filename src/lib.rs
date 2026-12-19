@@ -1,4 +1,5 @@
 //! Dados de casos e parsers independentes de execução e apresentação.
+pub mod activity_graph;
 pub mod application;
 pub mod case;
 pub mod catalog;

@@ -36,6 +36,9 @@ use tko::{
     styled_text::{RenderMode, StyledText},
 };
 
+#[path = "../tui/mod.rs"]
+mod tui;
+
 type Result<T> = std::result::Result<T, Box<dyn Error>>;
 
 const NO_REPOSITORY: &str = "no TKO repository found in the current directory or its parents";
@@ -188,7 +191,12 @@ enum Command {
     Init {
         folder: PathBuf,
     },
+    /// Open the repository task tree in the terminal.
     Open {
+        folder: Option<PathBuf>,
+    },
+    /// Browse the task tree in the terminal.
+    Play {
         folder: Option<PathBuf>,
     },
     #[command(name = "run-command")]
@@ -522,23 +530,11 @@ fn run() -> Result<()> {
             )]);
             Ok(())
         }
-        Command::Open { folder: None } => {
-            let path = current_repository()?.paths.root_dir.display().to_string();
-            print_styled_lines(vec![presentation::path_result(&path)]);
-            Ok(())
-        }
-        Command::Open {
-            folder: Some(folder),
-        } => {
-            let repository = Repository::open(&folder).ok_or_else(|| {
-                TkoError::new(
-                    ErrorKind::NotFound,
-                    format!("no repository found: {}", folder.display()),
-                )
-            })?;
-            print_styled_lines(vec![presentation::path_result(
-                &repository.paths.root_dir.display().to_string(),
-            )]);
+        Command::Open { folder } | Command::Play { folder } => {
+            let repository = Repository::open(folder.as_deref().unwrap_or(Path::new(".")))
+                .ok_or_else(|| TkoError::new(ErrorKind::NotFound, NO_REPOSITORY))?;
+            let workspace = WorkspaceService::new(repository.clone()).load(false)?;
+            tui::play(&workspace, repository)?;
             Ok(())
         }
         Command::Execute {
@@ -861,19 +857,9 @@ fn is_case_path(path: &Path) -> bool {
     )
 }
 
-fn repo_list(all: bool, downloaded: bool, quest: bool, refresh: bool) -> Result<()> {
+fn repo_list(_all: bool, downloaded: bool, quest: bool, refresh: bool) -> Result<()> {
     let repository = current_repository()?;
-    let mut catalogs = WorkspaceService::new(repository).load(refresh)?.catalogs;
-    let has_pinned = catalogs
-        .iter()
-        .flat_map(|catalog| &catalog.quests)
-        .flat_map(|quest| &quest.tasks)
-        .any(|task| task.pinned);
-    if !all && has_pinned {
-        for catalog in &mut catalogs {
-            catalog.retain_pinned();
-        }
-    }
+    let catalogs = WorkspaceService::new(repository).load(refresh)?.catalogs;
     let format = TreeFormat {
         width: 100,
         full_key: !quest,
@@ -909,13 +895,14 @@ fn task_show(
         if let Some(reference) = inferred_reference {
             let repository = current_repository()?;
             let events = repository.load_history_events(&reference)?;
-            let points = chart::execution_history_points(&events);
-            let elapsed_points = chart::execution_history_elapsed_points(&events);
+            let legacy_events = repository.load_legacy_log_events()?;
+            let graph = chart::task_history_graph(&reference, &legacy_events, &events);
             if json {
+                let elapsed_points = chart::execution_history_elapsed_points(&events);
                 return output(&serde_json::json!({
                     "reference": reference,
                     "metric": "execution_percent",
-                    "points": points.iter().map(|(execution, percent)| serde_json::json!({
+                    "points": graph.progress.iter().skip(1).map(|(execution, percent)| serde_json::json!({
                         "execution": execution,
                         "percent": percent,
                     })).collect::<Vec<_>>(),
@@ -923,26 +910,42 @@ fn task_show(
                         "execution": execution,
                         "percent": percent,
                     })).collect::<Vec<_>>(),
+                    "active_time_percent": graph.elapsed_percent.iter().skip(1).map(|(execution, percent)| serde_json::json!({
+                        "execution": execution,
+                        "percent": percent,
+                    })).collect::<Vec<_>>(),
+                    "lines_percent": graph.lines_percent.iter().skip(1).map(|(execution, percent)| serde_json::json!({
+                        "execution": execution,
+                        "percent": percent,
+                    })).collect::<Vec<_>>(),
+                    "summary": {
+                        "total_percent": graph.actual_rate,
+                        "elapsed_minutes": graph.total_elapsed_minutes,
+                        "max_lines": graph.max_lines,
+                        "versions": graph.versions,
+                    },
                 }));
             }
-            if points.is_empty() {
+            if graph.progress.len() <= 1 {
                 print_styled_lines(vec![presentation::task_history_graph_header(&reference)]);
                 print_styled_lines(vec![presentation::task_history_graph_empty()]);
                 return Ok(());
             }
-            let maximum = points.iter().map(|(_, value)| *value).fold(1.0, f64::max);
             print_styled_lines(vec![presentation::task_history_graph_header(&reference)]);
+            print_styled_lines(vec![presentation::task_history_graph_summary(
+                graph.actual_rate,
+                graph.total_elapsed_minutes,
+                graph.max_lines,
+                graph.versions,
+            )]);
             print_styled_lines(vec![presentation::task_history_graph_legend()]);
             print_styled_lines(
                 chart::TerminalChart::new(
                     width.unwrap_or(100),
-                    height,
-                    vec![
-                        chart::Series::new(points, "g"),
-                        chart::Series::new(elapsed_points, "b"),
-                    ],
+                    height.saturating_sub(1),
+                    graph.series(false),
                     0.0,
-                    Some(maximum.max(100.0)),
+                    Some(100.0),
                 )
                 .render(),
             );

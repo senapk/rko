@@ -612,15 +612,44 @@ pub fn task_graph_header(path: &str) -> StyledText {
 pub fn task_history_graph_header(reference: &str) -> StyledText {
     let mut line = StyledText::plain("Task history graph: ");
     line.push(TextStyle::parse("c"), reference);
-    line.push(TextStyle::default(), " (progress and elapsed time)");
+    line.push(
+        TextStyle::default(),
+        " (progress, source lines and active time)",
+    );
+    line
+}
+
+pub fn task_history_graph_summary(
+    total_percent: f64,
+    elapsed_minutes: f64,
+    max_lines: f64,
+    versions: usize,
+) -> StyledText {
+    let hours = elapsed_minutes as u64 / 60;
+    let minutes = elapsed_minutes as u64 % 60;
+    let mut line = StyledText::default();
+    line.push(
+        TextStyle::parse("g"),
+        format!(" Total {total_percent:.0}% "),
+    );
+    line.push(
+        TextStyle::parse("b"),
+        format!("Tempo {hours:02}h {minutes:02}min "),
+    );
+    line.push(TextStyle::parse("m"), format!("Linhas {max_lines:.0} "));
+    line.push(TextStyle::parse("r"), format!("Versões {versions} "));
     line
 }
 
 pub fn task_history_graph_legend() -> StyledText {
     let mut line = StyledText::default();
+    line.push(TextStyle::parse("m"), "■ Linhas");
+    line.push(TextStyle::default(), "  ");
     line.push(TextStyle::parse("g"), "■ Progress");
     line.push(TextStyle::default(), "  ");
-    line.push(TextStyle::parse("b"), "■ Elapsed time");
+    line.push(TextStyle::parse("b"), "■ Active time");
+    line.push(TextStyle::default(), "  ");
+    line.push(TextStyle::parse("r"), "█ Progress points");
     line
 }
 

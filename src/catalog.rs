@@ -28,7 +28,6 @@ pub struct CatalogTask {
     pub xp: f64,
     pub percent: f64,
     pub feedback: bool,
-    pub pinned: bool,
     pub minutes: u64,
 }
 
@@ -192,7 +191,6 @@ fn parse_catalog_task(
         },
         percent: 0.0,
         feedback: false,
-        pinned: false,
         minutes: 0,
     })
 }
@@ -202,13 +200,6 @@ impl Catalog {
     pub fn filter_language(&mut self, language: &str) {
         self.quests.retain(|quest| {
             quest.languages.is_empty() || quest.languages.iter().any(|value| value == language)
-        });
-    }
-
-    pub fn retain_pinned(&mut self) {
-        self.quests.retain_mut(|quest| {
-            quest.tasks.retain(|task| task.pinned);
-            !quest.tasks.is_empty()
         });
     }
 
@@ -309,10 +300,7 @@ impl TreeFormat {
     pub fn task(&self, task: &CatalogTask, key_pad: usize, quest_pad: usize) -> StyledText {
         let mut line = StyledText::default();
         line.push(style("y"), format!("{:>3}", xp_text(task.xp)));
-        line.push(
-            style(if task.pinned { "y" } else { "" }),
-            if task.pinned { " ★ " } else { " ☆ " },
-        );
+        line.push(style(""), "   ");
         if self.show_time {
             line.push(
                 style(if task.minutes > 0 { "g" } else { "" }),
