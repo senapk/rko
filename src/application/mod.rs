@@ -1,3 +1,4 @@
+pub mod assessment;
 pub mod index;
 pub mod index_download;
 pub mod markdown;

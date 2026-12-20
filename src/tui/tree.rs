@@ -71,7 +71,7 @@ impl Tree {
                         .iter()
                         .map(|task| Task {
                             title: format!("{} — {}", task.key, task.title),
-                            display: format.task(task, key_pad, quest_pad),
+                            display: format.task_for_tree(task, key_pad, quest_pad),
                             reference: format!("{}@{}", task.source, task.key),
                         })
                         .collect(),
@@ -310,6 +310,21 @@ impl Tree {
             self.cursor = next;
         }
     }
+    pub fn set_all_expanded(&mut self, expanded: bool) {
+        let selected = self.positions().get(self.cursor).copied();
+        for quest in &mut self.quests {
+            quest.expanded = expanded;
+        }
+        self.cursor = selected
+            .and_then(|(quest, task)| {
+                let target = (quest, if expanded { task } else { None });
+                self.positions()
+                    .iter()
+                    .position(|&position| position == target)
+            })
+            .unwrap_or_default();
+    }
+
     pub fn toggle(&mut self) {
         if let Some(&(q, None)) = self.positions().get(self.cursor) {
             self.quests[q].expanded = !self.quests[q].expanded;

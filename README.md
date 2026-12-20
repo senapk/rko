@@ -25,6 +25,23 @@ Migração do TKO Python com preservação dos comportamentos observáveis e rev
 
 Código, documentação, ferramentas, fixtures e evidências deste projeto ficam neste diretório. O clone Python é a referência; não é destino da implementação.
 
+## TUI de navegação
+
+Execute `rko play` ou `rko open` dentro de um repositório TKO.
+
+| Atalho | Ação |
+| --- | --- |
+| `g`, `l`, `p` | Abrir ou selecionar Graph, Log ou Preview |
+| `x` | Fechar a aba visível |
+| `P` / `Ctrl+P` | Abrir a paleta de comandos |
+| `[` / `]` | Recolher ou expandir todas as quests |
+| `Tab` / `Shift+Tab` | Percorrer o foco nos dois sentidos |
+| `↑` / `↓` | Navegar na árvore ou rolar a aba em foco |
+| `/` | Buscar na árvore |
+| `q` | Sair |
+
+Ao voltar o foco para a árvore, a última aba continua visível. Fechar todas as abas expande a árvore. Na aba Graph, clique nos controles para alternar entre diário e matriz ou entre execução e tempo. Os modos são preservados ao trocar de aba.
+
 ## Executar o primeiro fluxo Rust
 
 ```sh
@@ -33,3 +50,7 @@ cargo test --locked --offline
 ```
 
 A CLI atual valida parsing TIO, importação/exportação VPL/cases, TOML com inclusões, CIO/Markdown, diretórios, descoberta, subprocessos e o primeiro fluxo de execução (`parse-source`, `discover`, `run-command` e `run`). Histórico, apresentação textual e demais comandos públicos ainda estão em migração. O binário Rust executa sem Python; a comparação com a referência utiliza as ferramentas de compatibilidade.
+
+### Ativação de tarefas na TUI
+
+Na árvore, `Enter` expande ou recolhe uma quest. Em uma tarefa externa ainda ausente, baixa a atividade. Para tarefas avaliáveis sem solução no idioma configurado, cria `draft.<ext>` sem sobrescrever arquivos. Com uma solução disponível, abre o Tester e executa os casos. No Tester, use as setas para selecionar um caso, `r` para repetir e `Esc` para voltar.

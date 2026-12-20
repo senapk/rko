@@ -534,7 +534,7 @@ fn run() -> Result<()> {
             let repository = Repository::open(folder.as_deref().unwrap_or(Path::new(".")))
                 .ok_or_else(|| TkoError::new(ErrorKind::NotFound, NO_REPOSITORY))?;
             let workspace = WorkspaceService::new(repository.clone()).load(false)?;
-            tui::play(&workspace, repository)?;
+            tui::play(&workspace, repository, preferences_store())?;
             Ok(())
         }
         Command::Execute {

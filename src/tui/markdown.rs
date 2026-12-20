@@ -7,34 +7,17 @@ use ratatui::{
 
 pub(super) fn render(input: &str) -> Text<'static> {
     let input = input.trim_start_matches('\u{feff}');
-    // Keep front matter visible as code, as in the Python preview.
-    let owned;
-    let body = if input.starts_with("---\n") || input.starts_with("---\r\n") {
-        let rest = input.split_once('\n').unwrap().1;
-        let mut offset = 0;
-        let closing = rest.split_inclusive('\n').find_map(|line| {
-            let start = offset;
-            offset += line.len();
-            matches!(line.trim_end_matches(['\r', '\n']), "---" | "...").then_some((start, offset))
-        });
-        if let Some((start, end)) = closing {
-            let fence = "`".repeat(
-                rest[..start]
-                    .split(|c| c != '`')
-                    .map(str::len)
-                    .max()
-                    .unwrap_or(0)
-                    .max(2)
-                    + 1,
-            );
-            owned = format!("{fence}yaml\n{}{fence}\n\n{}", &rest[..start], &rest[end..]);
-            owned.as_str()
-        } else {
-            input
-        }
-    } else {
-        input
-    };
+    let body = input
+        .split_once('\n')
+        .filter(|(first, _)| first.trim_end() == "---")
+        .and_then(|(_, rest)| {
+            let mut end = 0;
+            rest.split_inclusive('\n').find_map(|line| {
+                end += line.len();
+                matches!(line.trim_end(), "---" | "...").then(|| &rest[end..])
+            })
+        })
+        .unwrap_or(input);
     let mut lines: Vec<Line<'static>> = Vec::new();
     let mut spans: Vec<Span<'static>> = Vec::new();
     let mut styles = vec![Style::default()];
@@ -191,14 +174,11 @@ mod tests {
         );
     }
     #[test]
-    fn renders_front_matter_as_code() {
-        let rendered = render("---\ntitle: Test\n---\n# Heading");
-        assert!(
-            rendered
-                .lines
-                .iter()
-                .flat_map(|l| &l.spans)
-                .any(|s| s.content.contains("title: Test") && s.style.fg == Some(Color::Green))
-        );
+    fn hides_front_matter_and_keeps_markdown_body() {
+        let rendered = render("\u{feff}---\r\ntitle: Test\r\n...\r\n# Heading\n\n---");
+        let plain = rendered.to_string();
+        assert!(!plain.contains("title: Test"));
+        assert!(plain.contains("Heading"));
+        assert!(plain.contains("────────"));
     }
 }

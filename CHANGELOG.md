@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.1.3 — 2026-12-20
+
+- Activate tasks with Enter to download an activity, create a draft, or open the interactive Tester for an available solution.
+- Add a searchable command palette for opening or closing side tabs and expanding or collapsing all quests. Keep it open until Esc.
+- Add independently focused side tabs with close buttons, bidirectional keyboard cycling, and a full-width tree when all tabs are closed.
+- Add a self-assessment form with progress and study-time sliders, feedback fields, and Study and Evaluation modes.
+- Show Read, Self, and Leet scoring labels and Pend, Farm, and Solo assessment statuses in the task tree.
+- Expand the Log tab into an event inspector for current and legacy history, with source labels and recorded fields.
+- Add scrollbars to the tree, Preview, and Log, hide YAML front matter in previews, and improve tab contrast and spacing.
+- Use Serde 1.0.228 instead of the yanked 1.0.229 release.
+
 ## 0.1.2 — 2026-12-19
 
 - Open the interactive task tree with `rko open` or `rko play`. Match the metrics and colors of `rko repo list` and the arrow navigation of TKO.

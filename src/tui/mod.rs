@@ -1,7 +1,11 @@
 //! Adaptador interativo de terminal. Removível sem alterar os serviços.
+mod activity_log;
+mod assessment;
 mod highlight;
 mod markdown;
+mod palette;
 mod panel;
+mod tester;
 mod tree;
 
 use crossterm::{
@@ -18,7 +22,10 @@ use ratatui::{
     layout::{Constraint, Layout, Position, Rect},
     style::{Color, Modifier, Style},
     text::{Line, Span},
-    widgets::{Block, Borders, List, ListItem, ListState, Paragraph},
+    widgets::{
+        Block, Borders, List, ListItem, ListState, Paragraph, Scrollbar, ScrollbarOrientation,
+        ScrollbarState,
+    },
 };
 use std::io::{self, Write, stdout};
 use tko::{application::workspace::Workspace, repository::Repository, styled_text::TextStyle};
@@ -35,6 +42,36 @@ fn panel_percent_at(area: Rect, x: u16) -> u16 {
     let relative_x = x.saturating_sub(area.x).min(area.width);
     ((u32::from(relative_x) * 100 / u32::from(area.width)) as u16)
         .clamp(MIN_PANEL_PERCENT, MAX_PANEL_PERCENT)
+}
+
+fn pane_layout(area: Rect, left_percent: u16, side_open: bool) -> [Rect; 2] {
+    if !side_open {
+        return [area, Rect::default()];
+    }
+    let split = Layout::horizontal([
+        Constraint::Percentage(left_percent),
+        Constraint::Percentage(100 - left_percent),
+    ])
+    .split(area);
+    [split[0], split[1]]
+}
+
+fn render_scrollbar(frame: &mut ratatui::Frame<'_>, area: Rect, total: usize, offset: usize) {
+    let viewport = usize::from(area.height);
+    if viewport == 0 || area.width == 0 || total <= viewport {
+        return;
+    }
+    let mut state = ScrollbarState::new(total - viewport + 1)
+        .viewport_content_length(viewport)
+        .position(offset);
+    let scrollbar = Scrollbar::new(ScrollbarOrientation::VerticalRight)
+        .begin_symbol(None)
+        .end_symbol(None)
+        .track_symbol(Some("│"))
+        .thumb_symbol("█")
+        .track_style(Style::default().fg(Color::DarkGray))
+        .thumb_style(Style::default().fg(Color::Gray));
+    frame.render_stateful_widget(scrollbar, area, &mut state);
 }
 
 fn pane_border_style(active: bool) -> Style {
@@ -191,7 +228,11 @@ fn save_open_state(
     std::fs::rename(temporary, path)
 }
 
-pub fn play(workspace: &Workspace, repository: Repository) -> io::Result<()> {
+pub fn play(
+    workspace: &Workspace,
+    repository: Repository,
+    preferences: tko::preferences::PreferencesStore,
+) -> io::Result<()> {
     if !std::io::IsTerminal::is_terminal(&stdout()) {
         return Err(io::Error::other("play requires an interactive terminal"));
     }
@@ -199,7 +240,13 @@ pub fn play(workspace: &Workspace, repository: Repository) -> io::Result<()> {
     let _guard = TerminalGuard;
     execute!(stdout(), EnterAlternateScreen, EnableMouseCapture)?;
     let mut terminal = Terminal::new(CrosstermBackend::new(stdout()))?;
-    let mut tree = Tree::new(workspace);
+    let mut workspace = workspace.clone();
+    let mut tree = Tree::new(&workspace);
+    let mut form: Option<assessment::Form> = None;
+    let mut tester: Option<tester::Tester> = None;
+    let timeout = preferences.load().unwrap_or_default().timeout;
+    let mut notice = String::new();
+    let mut commands: Option<palette::Palette> = None;
     let config_path = repository.paths.config_file();
     let mut document = read_repository_document(&config_path)?;
     let mut left_panel_percent = DEFAULT_PANEL_PERCENT;
@@ -220,7 +267,7 @@ pub fn play(workspace: &Workspace, repository: Repository) -> io::Result<()> {
     let mut resizing_panels = false;
     let mut selection: Option<TextSelection> = None;
     let mut selected_text = String::new();
-    let mut details_active = false;
+
     loop {
         let rows = tree.rows();
         list_state.select(tree.selected_index());
@@ -242,16 +289,20 @@ pub fn play(workspace: &Workspace, repository: Repository) -> io::Result<()> {
         let mut content_area = Rect::default();
         let mut panel_area = Rect::default();
         let mut selectable = [Rect::default(); 2];
+        let can_assess = reference
+            .and_then(|key| workspace.task(key).ok())
+            .is_some_and(|task| task.evaluation != tko::catalog::EvalMode::None);
+        let mut assessment_button = Rect::default();
         let mut divider_x = 0;
         terminal.draw(|frame| {
+            if let Some(tester) = tester.as_ref() {
+                tester.render(frame);
+                return;
+            }
             let areas =
                 Layout::vertical([Constraint::Min(1), Constraint::Length(1)]).split(frame.area());
             content_area = areas[0];
-            let columns = Layout::horizontal([
-                Constraint::Percentage(left_panel_percent),
-                Constraint::Percentage(100 - left_panel_percent),
-            ])
-            .split(content_area);
+            let columns = pane_layout(content_area, left_panel_percent, panel.is_open());
             divider_x = columns[0].right();
             panel_area = columns[1];
             let border = Block::default().borders(Borders::ALL);
@@ -288,29 +339,162 @@ pub fn play(workspace: &Workspace, repository: Repository) -> io::Result<()> {
                 .collect::<Vec<_>>();
             let list = List::new(items)
                 .block(
-                    Block::default().borders(Borders::ALL)
-                        .border_style(pane_border_style(!details_active))
+                    Block::default()
+                        .borders(Borders::ALL)
+                        .border_style(pane_border_style(!panel.details_active()))
                         .title(" RKO Play "),
                 )
                 .highlight_symbol("› ")
                 .highlight_style(Style::default().add_modifier(Modifier::BOLD));
             frame.render_stateful_widget(list, columns[0], &mut list_state);
-            panel.render(frame, columns[1], &repository, details_active);
+            if !selectable[0].is_empty() {
+                render_scrollbar(
+                    frame,
+                    Rect {
+                        width: columns[0].width,
+                        x: columns[0].x,
+                        ..selectable[0]
+                    },
+                    rows.len(),
+                    list_state.offset(),
+                );
+            }
+            if panel.is_open() {
+                panel.render(frame, columns[1], &repository, panel.details_active());
+            }
             selected_text = selection.as_ref().map_or_else(String::new, |selection| {
                 selection.paint(frame, selectable[selection.pane])
             });
+            let mut footer = areas[1];
+            if can_assess && footer.width >= 20 {
+                assessment_button = Rect::new(footer.right() - 16, footer.y, 16, 1);
+                footer.width -= assessment_button.width;
+            }
             frame.render_widget(
                 Paragraph::new(match tree.search_text() {
                     _ if !selected_text.is_empty() => "Ctrl+C copy selection  Esc clear".to_owned(),
                     Some(query) => format!("/ {}  ↑/↓ choose  Enter focus  Esc cancel", query),
-                    None => {
-                        "↑/↓ move  ←/→ tree  drag divider to resize  / search  Tab panel  v graph mode  wheel/PgUp/PgDn scroll  Enter toggle  q quit".to_owned()
-                    }
+                    None if !notice.is_empty() => notice.clone(),
+                    None => "P Paleta  / Buscar  Tab Alternar foco".to_owned(),
                 }),
-                areas[1],
+                footer,
             );
+            if !assessment_button.is_empty() {
+                frame.render_widget(
+                    Line::styled(
+                        " Autoavaliar [a]",
+                        Style::default().fg(Color::White).bg(Color::DarkGray),
+                    ),
+                    assessment_button,
+                );
+            }
+            if let Some(form) = form.as_mut() {
+                form.render(frame);
+            }
+            if let Some(commands) = commands.as_mut() {
+                commands.render(frame);
+            }
         })?;
         let input = event::read()?;
+        if let Some(active) = tester.as_mut() {
+            if let Event::Key(key) = &input
+                && key.kind == KeyEventKind::Press
+            {
+                match key.code {
+                    KeyCode::Esc | KeyCode::Char('q') => tester = None,
+                    KeyCode::Up | KeyCode::Char('k') => active.move_by(-1),
+                    KeyCode::Down | KeyCode::Char('j') => active.move_by(1),
+                    KeyCode::Char('r') => {
+                        if let Err(error) = active.rerun(&repository) {
+                            notice = error.to_string();
+                            tester = None;
+                        }
+                    }
+                    _ => {}
+                }
+            }
+            continue;
+        }
+        if let Some(dialog) = form.as_mut() {
+            match dialog.handle(&input, &repository) {
+                assessment::Outcome::Editing => {}
+                assessment::Outcome::Cancel => form = None,
+                assessment::Outcome::Saved => {
+                    for task in workspace
+                        .catalogs
+                        .iter_mut()
+                        .flat_map(|catalog| &mut catalog.quests)
+                        .flat_map(|quest| &mut quest.tasks)
+                    {
+                        if format!("{}@{}", task.source, task.key) == dialog.draft.reference {
+                            task.feedback = true;
+                            task.assessment_solo = dialog.draft.boss;
+                            if dialog.draft.editable_rate {
+                                task.percent = f64::from(dialog.draft.rate);
+                            }
+                        }
+                    }
+                    let state = tree.saved_state();
+                    tree = Tree::new(&workspace);
+                    tree.restore(state);
+                    panel.reload(&repository);
+                    notice = "Autoavaliação registrada.".into();
+                    form = None;
+                }
+            }
+            continue;
+        }
+        if let Some(active) = commands.as_mut() {
+            match active.handle(&input) {
+                palette::Outcome::Continue => {}
+                palette::Outcome::Cancel => commands = None,
+                palette::Outcome::Run(action) => {
+                    match action {
+                        palette::Action::Open(tab) => panel.open(tab, &repository),
+                        palette::Action::CloseTab => panel.close(&repository),
+                        palette::Action::Expand(expanded) => {
+                            tree.set_all_expanded(expanded);
+                            panel.focus_tree();
+                        }
+                    }
+                }
+            }
+            continue;
+        }
+        if palette::shortcut(&input) && tree.search_text().is_none() {
+            selection = None;
+            commands = Some(palette::Palette::default());
+            continue;
+        }
+        notice.clear();
+        let open_assessment = match &input {
+            Event::Key(key) => {
+                key.code == KeyCode::Char('a')
+                    && key.kind == KeyEventKind::Press
+                    && key.modifiers.is_empty()
+                    && tree.search_text().is_none()
+            }
+            Event::Mouse(mouse) => {
+                mouse.kind == MouseEventKind::Down(MouseButton::Left)
+                    && assessment_button.contains(Position::new(mouse.column, mouse.row))
+            }
+            _ => false,
+        };
+        if open_assessment && can_assess {
+            let key = reference.expect("assessment requires selected task");
+            let task = workspace
+                .task(key)
+                .expect("assessment requires catalog entry");
+            match tko::application::assessment::Assessment::load(&repository, key, task) {
+                Ok(draft) => {
+                    form = Some(assessment::Form::new(draft));
+                    selection = None;
+                    // Scrolling the side view keeps keyboard focus unchanged.
+                }
+                Err(error) => notice = error.to_string(),
+            }
+            continue;
+        }
         match &input {
             Event::Mouse(mouse) => {
                 panel.mouse_position = Some(Position::new(mouse.column, mouse.row))
@@ -328,8 +512,8 @@ pub fn play(workspace: &Workspace, repository: Repository) -> io::Result<()> {
                         && mouse.row < content_area.bottom();
                     if !resizing_panels {
                         let position = Position::new(mouse.column, mouse.row);
-                        if content_area.contains(position) {
-                            details_active = panel_area.contains(position);
+                        if content_area.contains(position) && !panel_area.contains(position) {
+                            panel.focus_tree();
                         }
                         panel.click_tab(panel_area, mouse.column, mouse.row, &repository);
                     }
@@ -361,8 +545,8 @@ pub fn play(workspace: &Workspace, repository: Repository) -> io::Result<()> {
                         && mouse.row < panel_area.bottom() =>
                 {
                     selection = None;
-                    details_active = true;
-                    panel.scroll = panel.scroll.saturating_sub(3);
+                    // Scrolling the side view keeps keyboard focus unchanged.
+                    panel.scroll_by(-3);
                 }
                 MouseEventKind::ScrollDown
                     if mouse.column >= panel_area.x
@@ -371,8 +555,8 @@ pub fn play(workspace: &Workspace, repository: Repository) -> io::Result<()> {
                         && mouse.row < panel_area.bottom() =>
                 {
                     selection = None;
-                    details_active = true;
-                    panel.scroll = panel.scroll.saturating_add(3);
+                    // Scrolling the side view keeps keyboard focus unchanged.
+                    panel.scroll_by(3);
                 }
                 MouseEventKind::Drag(MouseButton::Left) | MouseEventKind::Up(MouseButton::Left) => {
                     resizing_panels = false;
@@ -426,35 +610,91 @@ pub fn play(workspace: &Workspace, repository: Repository) -> io::Result<()> {
                     continue;
                 }
                 match key.code {
-                    KeyCode::Tab
-                    | KeyCode::BackTab
-                    | KeyCode::PageUp
-                    | KeyCode::PageDown
-                    | KeyCode::Char('v') => details_active = true,
-                    KeyCode::Up
-                    | KeyCode::Down
-                    | KeyCode::Left
-                    | KeyCode::Right
-                    | KeyCode::Home
-                    | KeyCode::End
-                    | KeyCode::Enter
-                    | KeyCode::Char('j' | 'k' | '/' | ' ') => details_active = false,
+                    KeyCode::Tab | KeyCode::BackTab => {
+                        let reverse = key.code == KeyCode::BackTab
+                            || key.modifiers.contains(KeyModifiers::SHIFT);
+                        panel.cycle(reverse, &repository);
+                        continue;
+                    }
+                    KeyCode::Char('g' | 'l' | 'p' | 'x') if key.modifiers.is_empty() => {
+                        match key.code {
+                            KeyCode::Char('g') => panel.open(panel::Tab::Graph, &repository),
+                            KeyCode::Char('l') => panel.open(panel::Tab::Log, &repository),
+                            KeyCode::Char('p') => panel.open(panel::Tab::Preview, &repository),
+                            _ => panel.close(&repository),
+                        }
+                        continue;
+                    }
                     _ => {}
+                }
+                if panel.details_active() {
+                    match key.code {
+                        KeyCode::Up | KeyCode::Char('k') => {
+                            panel.scroll_by(-1);
+                            continue;
+                        }
+                        KeyCode::Down | KeyCode::Char('j') => {
+                            panel.scroll_by(1);
+                            continue;
+                        }
+                        KeyCode::Left | KeyCode::Right => continue,
+                        _ => {}
+                    }
                 }
                 match key.code {
                     KeyCode::Char('q') | KeyCode::Esc => break,
-                    KeyCode::Tab | KeyCode::BackTab => panel.switch(&repository),
-                    KeyCode::Char('v') => panel.toggle_graph(),
-                    KeyCode::PageUp => panel.scroll = panel.scroll.saturating_sub(5),
-                    KeyCode::PageDown => panel.scroll = panel.scroll.saturating_add(5),
+
+                    KeyCode::PageUp => panel.scroll_by(-5),
+                    KeyCode::PageDown => panel.scroll_by(5),
                     KeyCode::Char('/') => {
                         query_cursor = 0;
                         tree.start_search();
                     }
                     KeyCode::Up | KeyCode::Char('k') => tree.move_by(-1),
                     KeyCode::Down | KeyCode::Char('j') => tree.move_by(1),
+                    KeyCode::Char('[' | ']') => {
+                        tree.set_all_expanded(key.code == KeyCode::Char(']'));
+                        panel.focus_tree();
+                    }
                     KeyCode::Left => tree.move_left(),
                     KeyCode::Right => tree.move_right(),
+                    KeyCode::Enter if !quest => {
+                        if let Some(task) = reference.and_then(|key| workspace.task(key).ok()) {
+                            let folder = tko::application::task::TaskService::new(
+                                tko::application::workspace::WorkspaceService::new(
+                                    repository.clone(),
+                                ),
+                            )
+                            .folder(reference.unwrap());
+                            match folder {
+                                Ok(folder) => {
+                                    let settings =
+                                        tko::config::LanguagesSettings::load_with_fallback(
+                                            &preferences.languages_path(),
+                                            &folder.join("programming-languages.toml"),
+                                        );
+                                    match tester::activate(&repository, task, &settings, timeout) {
+                                        Ok(tester::Activation::Downloaded) => {
+                                            notice =
+                                                "Task downloaded. Press Enter to continue.".into()
+                                        }
+                                        Ok(tester::Activation::Created(path)) => {
+                                            notice = format!(
+                                                "Created {}. Press Enter to test.",
+                                                path.display()
+                                            )
+                                        }
+                                        Ok(tester::Activation::Preview) => {
+                                            panel.open(panel::Tab::Preview, &repository);
+                                        }
+                                        Ok(tester::Activation::Tester(view)) => tester = Some(view),
+                                        Err(error) => notice = error.to_string(),
+                                    }
+                                }
+                                Err(error) => notice = error.to_string(),
+                            }
+                        }
+                    }
                     KeyCode::Enter | KeyCode::Char(' ') => tree.toggle(),
                     KeyCode::Home => tree.home(),
                     KeyCode::End => tree.end(),
@@ -472,6 +712,17 @@ pub fn play(workspace: &Workspace, repository: Repository) -> io::Result<()> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn closed_panel_restores_full_tree_width() {
+        let area = Rect::new(3, 2, 100, 20);
+        let [tree, side] = pane_layout(area, 42, false);
+        assert_eq!(tree, area);
+        assert!(side.is_empty());
+        let [tree, side] = pane_layout(area, 42, true);
+        assert_eq!(tree.width + side.width, area.width);
+        assert!(!side.is_empty());
+    }
 
     #[test]
     fn divider_drag_keeps_both_panels_visible_and_respects_area_origin() {

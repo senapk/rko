@@ -300,6 +300,11 @@ impl<C: GitClient> SourceService<C> {
                             })
                         {
                             task.feedback = feedback;
+                            task.assessment_solo = value("boss").is_some_and(|value| {
+                                value.as_bool() == Some(true)
+                                    || value.as_str() == Some("1")
+                                    || value.as_u64() == Some(1)
+                            });
                         }
                     }
                     task.minutes = (durations.get(&reference).copied().unwrap_or(0) / 60) as u64;

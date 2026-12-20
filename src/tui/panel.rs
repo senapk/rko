@@ -13,7 +13,7 @@ use tko::{
     repository::Repository,
 };
 
-#[derive(Clone, Copy, Default, PartialEq, Eq, serde::Deserialize, serde::Serialize)]
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, serde::Deserialize, serde::Serialize)]
 #[serde(rename_all = "lowercase")]
 pub(super) enum Tab {
     #[default]
@@ -22,15 +22,101 @@ pub(super) enum Tab {
     Log,
 }
 
-const TABS: [(&str, Tab); 3] = [
-    ("Preview", Tab::Preview),
-    ("Graph", Tab::Graph),
-    ("Log", Tab::Log),
-];
+fn tab_index(tab: Tab) -> usize {
+    match tab {
+        Tab::Preview => 0,
+        Tab::Graph => 1,
+        Tab::Log => 2,
+    }
+}
+
+fn tab_label(tab: Tab) -> &'static str {
+    match tab {
+        Tab::Preview => "Preview",
+        Tab::Graph => "Graph",
+        Tab::Log => "Log",
+    }
+}
+
+/// Focus and visibility are independent so the tree can retain a side view.
+#[derive(Debug, Clone, PartialEq, Eq)]
+struct Views {
+    open: Vec<Tab>,
+    visible: Option<Tab>,
+    focus: Option<Tab>,
+}
+
+impl Default for Views {
+    fn default() -> Self {
+        Self {
+            open: vec![Tab::Preview],
+            visible: Some(Tab::Preview),
+            focus: None,
+        }
+    }
+}
+
+impl Views {
+    fn open(&mut self, tab: Tab) {
+        if !self.open.contains(&tab) {
+            self.open.push(tab);
+        }
+        self.visible = Some(tab);
+        self.focus = Some(tab);
+    }
+
+    fn cycle(&mut self, reverse: bool) {
+        if self.open.is_empty() {
+            return;
+        }
+        let next = match self.focus {
+            None if reverse => self.open.last().copied(),
+            None => self.open.first().copied(),
+            Some(tab) => {
+                let index = self.open.iter().position(|t| *t == tab).unwrap_or(0);
+                if reverse {
+                    index.checked_sub(1).map(|i| self.open[i])
+                } else {
+                    self.open.get(index + 1).copied()
+                }
+            }
+        };
+        self.focus = next;
+        if let Some(tab) = next {
+            self.visible = Some(tab);
+        }
+    }
+
+    fn close(&mut self) {
+        let Some(tab) = self.visible else {
+            return;
+        };
+        self.close_tab(tab);
+    }
+
+    fn close_tab(&mut self, tab: Tab) {
+        let Some(index) = self.open.iter().position(|t| *t == tab) else {
+            return;
+        };
+        self.open.remove(index);
+        let next = self.open.get(index).or_else(|| self.open.last()).copied();
+        if self.visible == Some(tab) {
+            self.visible = next;
+        }
+        if self.focus == Some(tab) {
+            self.focus = next;
+        }
+    }
+
+    fn focus_tree(&mut self) {
+        self.focus = None;
+    }
+}
 
 pub(super) struct Panel {
-    pub tab: Tab,
-    pub scroll: u16,
+    views: Views,
+    scroll: u16,
+    tab_scroll: [u16; 3],
     reference: Option<String>,
     content: String,
     task_graph_by_time: bool,
@@ -43,8 +129,9 @@ pub(super) struct Panel {
 impl Default for Panel {
     fn default() -> Self {
         Self {
-            tab: Tab::Preview,
+            views: Views::default(),
             scroll: 0,
+            tab_scroll: [0; 3],
             reference: None,
             task_graph_by_time: false,
             quest_graph_matrix: false,
@@ -57,6 +144,12 @@ impl Default for Panel {
 }
 
 impl Panel {
+    pub fn scroll_by(&mut self, lines: i16) {
+        if self.tab() != Tab::Graph {
+            self.scroll = self.scroll.saturating_add_signed(lines);
+        }
+    }
+
     pub fn set_references(&mut self, references: Vec<String>) {
         self.references = references;
     }
@@ -70,34 +163,73 @@ impl Panel {
         self.reload(repository);
     }
 
-    pub fn switch(&mut self, repository: &Repository) {
-        self.tab = match self.tab {
-            Tab::Preview => Tab::Graph,
-            Tab::Graph => Tab::Log,
-            Tab::Log => Tab::Preview,
-        };
+    pub fn tab(&self) -> Tab {
+        self.views.visible.unwrap_or_default()
+    }
+    pub fn is_open(&self) -> bool {
+        self.views.visible.is_some()
+    }
+    pub fn details_active(&self) -> bool {
+        self.views.focus.is_some()
+    }
+    pub fn focus_tree(&mut self) {
+        self.views.focus_tree();
+    }
+    pub fn cycle(&mut self, reverse: bool, repository: &Repository) {
+        let previous = self.views.visible;
+        self.views.cycle(reverse);
+        if previous != self.views.visible {
+            self.change_view(previous, repository);
+        }
+    }
+    pub fn open(&mut self, tab: Tab, repository: &Repository) {
+        let previous = self.views.visible;
+        self.views.open(tab);
+        if previous != self.views.visible {
+            self.change_view(previous, repository);
+        }
+    }
+    pub fn close(&mut self, repository: &Repository) {
+        let previous = self.views.visible;
+        self.views.close();
+        self.change_view(previous, repository);
+    }
+
+    fn change_view(&mut self, previous: Option<Tab>, repository: &Repository) {
+        if let Some(tab) = previous {
+            self.tab_scroll[tab_index(tab)] = self.scroll;
+        }
         self.reload(repository);
+        if let Some(tab) = self.views.visible {
+            self.scroll = self.tab_scroll[tab_index(tab)];
+        }
     }
 
     pub fn click_tab(&mut self, area: Rect, column: u16, row: u16, repository: &Repository) {
         if row != area.y || column <= area.x || column >= area.right().saturating_sub(1) {
             return;
         }
-        let width: u16 = TABS.iter().map(|(label, _)| tab_width(label)).sum();
-        let mut start = area.x + 1 + area.width.saturating_sub(2).saturating_sub(width) / 2;
-        if column < start {
-            return;
-        }
-        for (label, tab) in TABS {
-            let end = start.saturating_add(tab_width(label));
-            if column < end.saturating_sub(1) {
-                if self.tab != tab {
-                    self.tab = tab;
-                    self.reload(repository);
+        let tabs: Vec<_> = self
+            .views
+            .open
+            .iter()
+            .map(|tab| (closable_label(*tab), *tab))
+            .collect();
+        let width: u16 = tabs.iter().map(|(label, _)| tab_width(label)).sum();
+        let title_area = tab_button_area(area);
+        let mut start = title_area.x + title_area.width.saturating_sub(width) / 2;
+        for (label, tab) in tabs {
+            let end = start.saturating_add(tab_width(&label));
+            if column >= start && column < end.saturating_sub(1) {
+                if column >= end.saturating_sub(4) {
+                    if self.views.visible == Some(tab) {
+                        self.close(repository);
+                    } else {
+                        self.views.close_tab(tab);
+                    }
+                } else {
+                    self.open(tab, repository);
                 }
-                return;
-            }
-            if column < end {
                 return;
             }
             start = end;
@@ -105,11 +237,28 @@ impl Panel {
     }
 
     pub fn restore_view(&mut self, state: &toml::Value) {
-        self.tab = state
+        let visible: Option<Tab> = state
             .get("panel_tab")
             .cloned()
-            .and_then(|tab| tab.try_into().ok())
-            .unwrap_or_default();
+            .and_then(|v| v.try_into().ok());
+        if let Some(open) = state
+            .get("panel_tabs")
+            .cloned()
+            .and_then(|v| v.try_into::<Vec<Tab>>().ok())
+        {
+            self.views.open.clear();
+            for tab in open {
+                if !self.views.open.contains(&tab) {
+                    self.views.open.push(tab);
+                }
+            }
+            self.views.visible = visible
+                .filter(|t| self.views.open.contains(t))
+                .or_else(|| self.views.open.first().copied());
+        } else if let Some(tab) = visible {
+            self.views.open(tab);
+        }
+        self.views.focus_tree();
         self.task_graph_by_time = state
             .get("task_graph_by_time")
             .and_then(toml::Value::as_bool)
@@ -121,9 +270,17 @@ impl Panel {
     }
 
     pub fn save_view(&self, state: &mut toml::Table) -> io::Result<()> {
+        if self.is_open() {
+            state.insert(
+                "panel_tab".into(),
+                toml::Value::try_from(self.tab()).map_err(io::Error::other)?,
+            );
+        } else {
+            state.remove("panel_tab");
+        }
         state.insert(
-            "panel_tab".into(),
-            toml::Value::try_from(self.tab).map_err(io::Error::other)?,
+            "panel_tabs".into(),
+            toml::Value::try_from(self.views.open.clone()).map_err(io::Error::other)?,
         );
         state.insert("task_graph_by_time".into(), self.task_graph_by_time.into());
         state.insert("quest_graph_matrix".into(), self.quest_graph_matrix.into());
@@ -155,7 +312,7 @@ impl Panel {
     }
 
     pub fn click_graph_mode(&mut self, area: Rect, column: u16, row: u16) -> bool {
-        if self.tab != Tab::Graph || !area.contains((column, row).into()) || row != area.y {
+        if self.tab() != Tab::Graph || !area.contains((column, row).into()) || row != area.y {
             return false;
         }
         let modes = self.graph_modes();
@@ -179,16 +336,13 @@ impl Panel {
         false
     }
 
-    pub fn toggle_graph(&mut self) {
-        if self.tab == Tab::Graph {
-            self.set_graph_mode(!self.graph_mode());
-            self.scroll = 0;
-        }
-    }
-
-    fn reload(&mut self, repository: &Repository) {
+    pub(super) fn reload(&mut self, repository: &Repository) {
         self.scroll = 0;
-        if self.tab == Tab::Graph {
+        if !self.is_open() {
+            self.content.clear();
+            return;
+        }
+        if self.tab() == Tab::Graph {
             self.content.clear();
             return;
         }
@@ -196,7 +350,7 @@ impl Panel {
             self.content = "Select a task to view its details.".into();
             return;
         };
-        self.content = match self.tab {
+        self.content = match self.tab() {
             Tab::Preview => {
                 let tasks = TaskService::new(WorkspaceService::new(repository.clone()));
                 match tasks.folder(reference) {
@@ -212,18 +366,7 @@ impl Panel {
                 }
             }
             Tab::Graph => unreachable!(),
-            Tab::Log => match repository.read_events(reference) {
-                Ok(events) if events.is_empty() => "No history found.".into(),
-                Ok(mut events) => {
-                    events.sort_by(|a, b| b.timestamp.cmp(&a.timestamp));
-                    events
-                        .iter()
-                        .map(|event| format!("{}  {}", event.timestamp, event.kind()))
-                        .collect::<Vec<_>>()
-                        .join("\n")
-                }
-                Err(error) => format!("Unable to read history: {error}"),
-            },
+            Tab::Log => super::activity_log::inspect(repository, reference),
         };
     }
 
@@ -394,23 +537,27 @@ impl Panel {
         area: Rect,
         buttons: [(&str, bool); N],
     ) -> Vec<Span<'static>> {
+        self.button_spans(area, &buttons)
+    }
+
+    fn button_spans(&self, area: Rect, buttons: &[(&str, bool)]) -> Vec<Span<'static>> {
         let width = buttons.iter().map(|(label, _)| tab_width(label)).sum();
         let mut x = area.x + area.width.saturating_sub(width) / 2;
         let mut spans = Vec::new();
-        for (label, selected) in buttons {
+        for &(label, selected) in buttons {
             let width = tab_width(label);
             let hit = Rect::new(x, area.y, width - 1, 1).intersection(area);
             let hover = self
                 .mouse_position
                 .is_some_and(|position| hit.contains(position));
             let background = if selected {
-                Color::Blue
+                Color::LightYellow
             } else if hover {
                 Color::Gray
             } else {
                 Color::DarkGray
             };
-            let foreground = if hover && !selected {
+            let foreground = if selected || hover {
                 Color::Black
             } else {
                 Color::White
@@ -425,22 +572,30 @@ impl Panel {
         spans
     }
 
-    pub fn render(&self, frame: &mut Frame<'_>, area: Rect, repository: &Repository, active: bool) {
-        let title_area = Rect::new(
-            area.x.saturating_add(1),
-            area.y,
-            area.width.saturating_sub(2),
-            1,
-        );
-        let spans = self.buttons(
-            title_area,
-            TABS.map(|(label, tab)| (label, self.tab == tab)),
-        );
+    pub fn render(
+        &mut self,
+        frame: &mut Frame<'_>,
+        area: Rect,
+        repository: &Repository,
+        active: bool,
+    ) {
+        let tabs: Vec<_> = self
+            .views
+            .open
+            .iter()
+            .map(|tab| (closable_label(*tab), self.tab() == *tab))
+            .collect();
+        let labels: Vec<_> = tabs
+            .iter()
+            .map(|(label, selected)| (label.as_str(), *selected))
+            .collect();
+        let mut spans = vec![Span::raw(" ")];
+        spans.extend(self.button_spans(tab_button_area(area), &labels));
         let block = Block::default()
             .borders(Borders::ALL)
             .border_style(super::pane_border_style(active))
             .title(Line::from(spans).centered());
-        if self.tab == Tab::Graph {
+        if self.tab() == Tab::Graph {
             let mut inner = block.inner(area);
             frame.render_widget(block, area);
             if inner.is_empty() {
@@ -457,27 +612,47 @@ impl Panel {
             inner.height -= 1;
             let content =
                 self.graph_content(repository, inner.width as usize, inner.height as usize);
-            frame.render_widget(
-                Paragraph::new(content)
-                    .wrap(Wrap { trim: false })
-                    .scroll((self.scroll, 0)),
-                inner,
-            );
+            frame.render_widget(Paragraph::new(content).wrap(Wrap { trim: false }), inner);
             return;
         }
-        let content = if self.tab == Tab::Preview {
+        let content = if self.tab() == Tab::Preview {
             super::markdown::render(&self.content)
         } else {
             ratatui::text::Text::from(self.content.clone())
         };
-        frame.render_widget(
-            Paragraph::new(content)
-                .block(block)
-                .wrap(Wrap { trim: false })
-                .scroll((self.scroll, 0)),
-            area,
-        );
+        let inner = block.inner(area);
+        let paragraph = Paragraph::new(content).wrap(Wrap { trim: false });
+        let total = paragraph.line_count(inner.width);
+        let max_scroll = total.saturating_sub(usize::from(inner.height));
+        self.scroll = usize::from(self.scroll).min(max_scroll) as u16;
+        frame.render_widget(paragraph.block(block).scroll((self.scroll, 0)), area);
+        if !inner.is_empty() {
+            super::render_scrollbar(
+                frame,
+                Rect {
+                    x: area.x,
+                    width: area.width,
+                    ..inner
+                },
+                total,
+                usize::from(self.scroll),
+            );
+        }
     }
+}
+
+fn tab_button_area(frame: Rect) -> Rect {
+    // Reserve both border corners and the blank before the first tab.
+    Rect::new(
+        frame.x.saturating_add(2),
+        frame.y,
+        frame.width.saturating_sub(3),
+        1,
+    )
+}
+
+fn closable_label(tab: Tab) -> String {
+    format!("{} ×", tab_label(tab))
 }
 
 fn tab_width(label: &str) -> u16 {
@@ -522,4 +697,83 @@ fn chart_text(lines: Vec<tko::styled_text::StyledText>) -> ratatui::text::Text<'
             })
             .collect::<Vec<_>>(),
     )
+}
+
+#[cfg(test)]
+mod view_tests {
+    use super::*;
+
+    fn all() -> Views {
+        let mut views = Views::default();
+        views.open.clear();
+        views.visible = None;
+        for tab in [Tab::Graph, Tab::Log, Tab::Preview] {
+            views.open(tab);
+        }
+        views.focus_tree();
+        views
+    }
+
+    #[test]
+    fn opening_existing_tab_does_not_duplicate() {
+        let mut views = all();
+        views.open(Tab::Graph);
+        assert_eq!(views.open.len(), 3);
+        assert_eq!(views.visible, Some(Tab::Graph));
+    }
+
+    #[test]
+    fn focus_cycles_both_directions() {
+        let mut views = all();
+        for expected in [Some(Tab::Graph), Some(Tab::Log), Some(Tab::Preview), None] {
+            views.cycle(false);
+            assert_eq!(views.focus, expected);
+        }
+        for expected in [Some(Tab::Preview), Some(Tab::Log), Some(Tab::Graph), None] {
+            views.cycle(true);
+            assert_eq!(views.focus, expected);
+        }
+    }
+
+    #[test]
+    fn returning_to_tree_keeps_visible_tab() {
+        let mut views = all();
+        views.open(Tab::Log);
+        views.focus_tree();
+        assert_eq!(views.visible, Some(Tab::Log));
+        assert_eq!(views.focus, None);
+    }
+
+    #[test]
+    fn closing_selects_neighbor_then_full_tree() {
+        let mut views = all();
+        views.open(Tab::Log);
+        views.close();
+        assert_eq!(views.visible, Some(Tab::Preview));
+        views.close();
+        assert_eq!(views.visible, Some(Tab::Graph));
+        views.close();
+        assert!(views.open.is_empty());
+        assert_eq!(views.visible, None);
+        assert_eq!(views.focus, None);
+        views.cycle(false);
+        assert_eq!(views.focus, None);
+    }
+
+    #[test]
+    fn graph_modes_survive_view_changes() {
+        let mut panel = Panel {
+            quest: true,
+            ..Panel::default()
+        };
+        panel.set_graph_mode(true);
+        panel.quest = false;
+        panel.set_graph_mode(true);
+        panel.views.open(Tab::Graph);
+        panel.views.open(Tab::Log);
+        panel.views.open(Tab::Graph);
+        assert!(panel.graph_mode());
+        panel.quest = true;
+        assert!(panel.graph_mode());
+    }
 }

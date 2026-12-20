@@ -28,6 +28,7 @@ pub struct CatalogTask {
     pub xp: f64,
     pub percent: f64,
     pub feedback: bool,
+    pub assessment_solo: bool,
     pub minutes: u64,
 }
 
@@ -191,6 +192,7 @@ fn parse_catalog_task(
         },
         percent: 0.0,
         feedback: false,
+        assessment_solo: false,
         minutes: 0,
     })
 }
@@ -298,6 +300,25 @@ impl TreeFormat {
     }
 
     pub fn task(&self, task: &CatalogTask, key_pad: usize, quest_pad: usize) -> StyledText {
+        self.render_task(task, key_pad, quest_pad, false)
+    }
+
+    pub fn task_for_tree(
+        &self,
+        task: &CatalogTask,
+        key_pad: usize,
+        quest_pad: usize,
+    ) -> StyledText {
+        self.render_task(task, key_pad, quest_pad, true)
+    }
+
+    fn render_task(
+        &self,
+        task: &CatalogTask,
+        key_pad: usize,
+        quest_pad: usize,
+        full_mode: bool,
+    ) -> StyledText {
         let mut line = StyledText::default();
         line.push(style("y"), format!("{:>3}", xp_text(task.xp)));
         line.push(style(""), "   ");
@@ -326,21 +347,54 @@ impl TreeFormat {
         } else {
             "○"
         };
-        line.push(style("c"), source);
+        if !full_mode {
+            line.push(style("c"), source);
+            line.push(style(""), " ");
+        }
+        let mode = match task.evaluation {
+            EvalMode::None => {
+                if full_mode {
+                    "Read"
+                } else {
+                    "None"
+                }
+            }
+            EvalMode::SelfAssessment => "Self",
+            EvalMode::Diff => {
+                if full_mode {
+                    "Leet"
+                } else {
+                    "Diff"
+                }
+            }
+        };
+        line.push(style("m"), if full_mode { mode } else { &mode[..1] });
         line.push(style(""), " ");
-        line.push(
-            style("m"),
-            match task.evaluation {
-                EvalMode::None => "N",
-                EvalMode::SelfAssessment => "S",
-                EvalMode::Diff => "D",
-            },
-        );
-        line.push(style(""), " ");
-        line.push(
-            style(if task.feedback { "g" } else { "" }),
-            if task.feedback { "✓ " } else { "✗ " },
-        );
+        if full_mode {
+            let (label, color) = match (task.evaluation, task.feedback, task.assessment_solo) {
+                (EvalMode::None, _, _) => ("---- ", ""),
+                (_, false, _) => {
+                    let color = if task.minutes <= 10 {
+                        "w"
+                    } else if task.percent >= 100.0 {
+                        "r"
+                    } else {
+                        "y"
+                    };
+                    ("Pend ", color)
+                }
+                (_, true, false) => ("Farm ", "g"),
+                (_, true, true) => ("Solo ", "b"),
+            };
+            line.push(style(color), label);
+            line.push(style("c"), source);
+            line.push(style(""), " ");
+        } else {
+            line.push(
+                style(if task.feedback { "g" } else { "" }),
+                if task.feedback { "✓ " } else { "✗ " },
+            );
+        }
         if self.quest_keys {
             line.push(style("b"), format!(" #{:<quest_pad$} ", task.quest));
         }

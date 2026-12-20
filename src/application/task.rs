@@ -28,7 +28,7 @@ impl<C: GitClient> TaskService<C> {
         self.resolve_folder(task)
     }
 
-    fn resolve_folder(&self, task: &CatalogTask) -> Result<PathBuf, TkoError> {
+    pub(crate) fn resolve_folder(&self, task: &CatalogTask) -> Result<PathBuf, TkoError> {
         if task.key.is_empty()
             || !Path::new(&task.key)
                 .components()
