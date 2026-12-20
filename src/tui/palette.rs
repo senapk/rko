@@ -13,6 +13,7 @@ use super::panel::Tab;
 pub(super) enum Action {
     Open(Tab),
     CloseTab,
+    ActivateTask,
     Expand(bool),
 }
 
@@ -30,6 +31,7 @@ pub(super) struct Palette {
     query: String,
     selected: usize,
     hits: Vec<(Rect, Action)>,
+    task_action: Option<&'static str>,
 }
 
 pub(super) enum Outcome {
@@ -46,10 +48,28 @@ pub(super) fn shortcut(event: &Event) -> bool {
 }
 
 impl Palette {
+    pub fn for_task(task: Option<&tko::catalog::CatalogTask>) -> Self {
+        let task_action = task.map(|task| {
+            if task.external && !task.downloaded {
+                "Baixar ou abrir tarefa selecionada"
+            } else if task.evaluation == tko::catalog::EvalMode::None {
+                "Abrir leitura da tarefa"
+            } else {
+                "Criar rascunho ou executar testes da tarefa"
+            }
+        });
+        Self {
+            task_action,
+            ..Self::default()
+        }
+    }
+
     fn matches(&self) -> Vec<(&'static str, Action)> {
         let query = super::highlight::normalized(&self.query);
-        ACTIONS
+        self.task_action
             .into_iter()
+            .map(|label| (label, Action::ActivateTask))
+            .chain(ACTIONS)
             .filter(|(label, _)| {
                 let label = super::highlight::normalized(label);
                 query.split_whitespace().all(|word| label.contains(word))
@@ -61,7 +81,7 @@ impl Palette {
         self.hits.clear();
         let screen = frame.area();
         let width = screen.width.min(52);
-        let height = screen.height.min(11);
+        let height = screen.height.min(12);
         let area = Rect::new(
             screen.x + (screen.width - width) / 2,
             screen.y + (screen.height - height) / 2,

@@ -444,26 +444,30 @@ pub fn play(
             }
             continue;
         }
+        let mut activate_from_palette = false;
         if let Some(active) = commands.as_mut() {
             match active.handle(&input) {
                 palette::Outcome::Continue => {}
                 palette::Outcome::Cancel => commands = None,
-                palette::Outcome::Run(action) => {
-                    match action {
-                        palette::Action::Open(tab) => panel.open(tab, &repository),
-                        palette::Action::CloseTab => panel.close(&repository),
-                        palette::Action::Expand(expanded) => {
-                            tree.set_all_expanded(expanded);
-                            panel.focus_tree();
-                        }
+                palette::Outcome::Run(action) => match action {
+                    palette::Action::Open(tab) => panel.open(tab, &repository),
+                    palette::Action::ActivateTask => activate_from_palette = true,
+                    palette::Action::CloseTab => panel.close(&repository),
+                    palette::Action::Expand(expanded) => {
+                        tree.set_all_expanded(expanded);
+                        panel.focus_tree();
                     }
-                }
+                },
             }
-            continue;
+            if !activate_from_palette {
+                continue;
+            }
         }
         if palette::shortcut(&input) && tree.search_text().is_none() {
             selection = None;
-            commands = Some(palette::Palette::default());
+            commands = Some(palette::Palette::for_task(
+                reference.and_then(|key| workspace.task(key).ok()),
+            ));
             continue;
         }
         notice.clear();
@@ -480,7 +484,7 @@ pub fn play(
             }
             _ => false,
         };
-        if open_assessment && can_assess {
+        if !activate_from_palette && open_assessment && can_assess {
             let key = reference.expect("assessment requires selected task");
             let task = workspace
                 .task(key)
@@ -492,6 +496,47 @@ pub fn play(
                     // Scrolling the side view keeps keyboard focus unchanged.
                 }
                 Err(error) => notice = error.to_string(),
+            }
+            continue;
+        }
+        if !quest
+            && (activate_from_palette
+                || (!panel.details_active()
+                    && tree.search_text().is_none()
+                    && matches!(&input, Event::Key(key) if key.kind == KeyEventKind::Press && key.code == KeyCode::Enter)))
+        {
+            if let Some(task) = reference.and_then(|key| workspace.task(key).ok()) {
+                let activation =
+                    tester::activate(&repository, task, &preferences.languages_path(), timeout);
+                let refresh = (task.external && !task.downloaded)
+                    || matches!(&activation, Ok(tester::Activation::Created(_)));
+                match activation {
+                    Ok(tester::Activation::Created(path)) => {
+                        notice = format!(
+                            "Rascunho criado em {}. Pressione Enter para abrir o Tester.",
+                            path.display()
+                        );
+                    }
+                    Ok(tester::Activation::Preview) => panel.open(panel::Tab::Preview, &repository),
+                    Ok(tester::Activation::Tester(view)) => tester = Some(view),
+                    Err(error) => notice = error.to_string(),
+                }
+                if refresh {
+                    let service =
+                        tko::application::workspace::WorkspaceService::new(repository.clone());
+                    match service.load(false) {
+                        Ok(updated) => {
+                            let state = tree.saved_state();
+                            workspace = updated;
+                            tree = Tree::new(&workspace);
+                            tree.restore(state);
+                            panel.reload(&repository);
+                        }
+                        Err(error) => {
+                            notice = format!("{notice} Erro ao atualizar a árvore: {error}")
+                        }
+                    }
+                }
             }
             continue;
         }
@@ -637,7 +682,7 @@ pub fn play(
                             panel.scroll_by(1);
                             continue;
                         }
-                        KeyCode::Left | KeyCode::Right => continue,
+                        KeyCode::Left | KeyCode::Right | KeyCode::Enter => continue,
                         _ => {}
                     }
                 }
@@ -658,43 +703,6 @@ pub fn play(
                     }
                     KeyCode::Left => tree.move_left(),
                     KeyCode::Right => tree.move_right(),
-                    KeyCode::Enter if !quest => {
-                        if let Some(task) = reference.and_then(|key| workspace.task(key).ok()) {
-                            let folder = tko::application::task::TaskService::new(
-                                tko::application::workspace::WorkspaceService::new(
-                                    repository.clone(),
-                                ),
-                            )
-                            .folder(reference.unwrap());
-                            match folder {
-                                Ok(folder) => {
-                                    let settings =
-                                        tko::config::LanguagesSettings::load_with_fallback(
-                                            &preferences.languages_path(),
-                                            &folder.join("programming-languages.toml"),
-                                        );
-                                    match tester::activate(&repository, task, &settings, timeout) {
-                                        Ok(tester::Activation::Downloaded) => {
-                                            notice =
-                                                "Task downloaded. Press Enter to continue.".into()
-                                        }
-                                        Ok(tester::Activation::Created(path)) => {
-                                            notice = format!(
-                                                "Created {}. Press Enter to test.",
-                                                path.display()
-                                            )
-                                        }
-                                        Ok(tester::Activation::Preview) => {
-                                            panel.open(panel::Tab::Preview, &repository);
-                                        }
-                                        Ok(tester::Activation::Tester(view)) => tester = Some(view),
-                                        Err(error) => notice = error.to_string(),
-                                    }
-                                }
-                                Err(error) => notice = error.to_string(),
-                            }
-                        }
-                    }
                     KeyCode::Enter | KeyCode::Char(' ') => tree.toggle(),
                     KeyCode::Home => tree.home(),
                     KeyCode::End => tree.end(),

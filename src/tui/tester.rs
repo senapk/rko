@@ -24,7 +24,6 @@ use tko::{
 };
 
 pub(super) enum Activation {
-    Downloaded,
     Created(PathBuf),
     Preview,
     Tester(Tester),
@@ -78,7 +77,12 @@ fn solution(folder: &Path, lang: &str) -> Option<PathBuf> {
             .map(|e| e.path())
             .filter(|p| p.is_file() && p.extension().and_then(|s| s.to_str()) == Some(lang))
             .collect();
-        files.sort();
+        files.sort_by_key(|file| {
+            (
+                file.file_stem().is_none_or(|stem| stem != "draft"),
+                file.clone(),
+            )
+        });
         if let Some(file) = files.into_iter().next() {
             return Some(file);
         }
@@ -93,8 +97,9 @@ fn create_draft(folder: &Path, lang: &str, settings: &LanguagesSettings) -> io::
     if !lang.chars().all(|c| c.is_ascii_alphanumeric()) || lang.is_empty() {
         return Err(io::Error::other("Invalid language extension."));
     }
-    fs::create_dir_all(folder)?;
-    let path = folder.join(format!("draft.{lang}"));
+    let directory = folder.join("src").join(lang);
+    fs::create_dir_all(&directory)?;
+    let path = directory.join(format!("draft.{lang}"));
     let mut file = fs::OpenOptions::new()
         .write(true)
         .create_new(true)
@@ -106,22 +111,29 @@ fn create_draft(folder: &Path, lang: &str, settings: &LanguagesSettings) -> io::
 pub(super) fn activate(
     repository: &Repository,
     task: &CatalogTask,
-    settings: &LanguagesSettings,
+    global_languages: &Path,
     timeout: u64,
 ) -> Result<Activation, Box<dyn std::error::Error>> {
     let reference = format!("{}@{}", task.source, task.key);
     let service = TaskService::new(WorkspaceService::new(repository.clone()));
-    let folder = service.folder(&reference)?;
-    if task.external && !folder.join("README.md").is_file() {
-        service.download(&reference, false)?;
-        return Ok(Activation::Downloaded);
-    }
+    let folder = service.resolve_folder(task)?;
+    let folder = if task.external && !folder.join("README.md").is_file() {
+        service.download(&reference, false)?
+    } else {
+        folder
+    };
     if task.evaluation == EvalMode::None {
         return Ok(Activation::Preview);
     }
     let lang = language(repository)?;
+    let settings = LanguagesSettings::load_with_fallback(
+        global_languages,
+        &folder.join("programming-languages.toml"),
+    );
     let Some(solution) = solution(&folder, &lang) else {
-        return Ok(Activation::Created(create_draft(&folder, &lang, settings)?));
+        return Ok(Activation::Created(create_draft(
+            &folder, &lang, &settings,
+        )?));
     };
     let cases = tko::loader::discover(&folder, tko::loader::DEFAULT_DIRECTORY_PATTERN)
         .map_err(|error| io::Error::other(error.to_string()))?
@@ -144,7 +156,7 @@ pub(super) fn activate(
         },
         selected: 0,
     };
-    tester.run(repository, settings, timeout)?;
+    tester.run(repository, &settings, timeout)?;
     Ok(Activation::Tester(tester))
 }
 

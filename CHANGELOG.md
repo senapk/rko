@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.1.4 — 2026-12-20
+
+- Continue task activation after downloading an activity. Open the reading preview, create a missing draft, or launch the Tester in the same action.
+- Look for a solution in the configured language and create new drafts under `src/<language>/` without overwriting existing files.
+- Expose the selected task's activation in the command palette and keep task activation on the tree when using Enter.
+
 ## 0.1.3 — 2026-12-20
 
 - Activate tasks with Enter to download an activity, create a draft, or open the interactive Tester for an available solution.

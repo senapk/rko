@@ -53,4 +53,4 @@ A CLI atual valida parsing TIO, importação/exportação VPL/cases, TOML com in
 
 ### Ativação de tarefas na TUI
 
-Na árvore, `Enter` expande ou recolhe uma quest. Em uma tarefa externa ainda ausente, baixa a atividade. Para tarefas avaliáveis sem solução no idioma configurado, cria `draft.<ext>` sem sobrescrever arquivos. Com uma solução disponível, abre o Tester e executa os casos. No Tester, use as setas para selecionar um caso, `r` para repetir e `Esc` para voltar.
+Na árvore, `Enter` expande ou recolhe uma quest. Em uma tarefa externa ainda ausente, baixa a atividade e continua a abertura. Para tarefas avaliáveis sem solução no idioma configurado, cria `src/<idioma>/draft.<ext>` sem sobrescrever arquivos. Com uma solução disponível, abre o Tester e executa os casos. No Tester, use as setas para selecionar um caso, `r` para repetir e `Esc` para voltar.
