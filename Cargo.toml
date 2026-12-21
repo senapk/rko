@@ -1,6 +1,6 @@
 [package]
 name = "tko"
-version = "0.1.4"
+version = "0.1.5"
 edition = "2024"
 license = "MIT"
 description = "Migração incremental do TKO para Rust"
@@ -21,3 +21,7 @@ unicode-normalization = "0.1"
 serde = { version = "1.0.228", features = ["derive"] }
 serde_json = { version = "1.0.151", features = ["arbitrary_precision"] }
 toml = { version = "0.8.2", features = ["preserve_order"] }
+shlex = "1.3"
+
+[target.'cfg(unix)'.dependencies]
+libc = "0.2"

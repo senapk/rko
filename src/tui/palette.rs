@@ -12,18 +12,18 @@ use super::panel::Tab;
 #[derive(Clone, Copy)]
 pub(super) enum Action {
     Open(Tab),
-    CloseTab,
     ActivateTask,
     Expand(bool),
 }
 
-const ACTIONS: [(&str, Action); 6] = [
-    ("Abrir Preview", Action::Open(Tab::Preview)),
-    ("Abrir Graph", Action::Open(Tab::Graph)),
-    ("Abrir Log", Action::Open(Tab::Log)),
-    ("Fechar aba atual", Action::CloseTab),
-    ("Expandir todas as quests", Action::Expand(true)),
-    ("Recolher todas as quests", Action::Expand(false)),
+type Command = (&'static str, Option<&'static str>, Action);
+
+const ACTIONS: [Command; 5] = [
+    ("Abrir Preview", Some("p"), Action::Open(Tab::Preview)),
+    ("Abrir Graph", Some("g"), Action::Open(Tab::Graph)),
+    ("Abrir Log", Some("l"), Action::Open(Tab::Log)),
+    ("Expandir todas as quests", Some("]"), Action::Expand(true)),
+    ("Recolher todas as quests", Some("["), Action::Expand(false)),
 ];
 
 #[derive(Default)]
@@ -64,13 +64,13 @@ impl Palette {
         }
     }
 
-    fn matches(&self) -> Vec<(&'static str, Action)> {
+    fn matches(&self) -> Vec<Command> {
         let query = super::highlight::normalized(&self.query);
         self.task_action
             .into_iter()
-            .map(|label| (label, Action::ActivateTask))
+            .map(|label| (label, Some("Enter"), Action::ActivateTask))
             .chain(ACTIONS)
-            .filter(|(label, _)| {
+            .filter(|(label, _, _)| {
                 let label = super::highlight::normalized(label);
                 query.split_whitespace().all(|word| label.contains(word))
             })
@@ -80,8 +80,8 @@ impl Palette {
     pub fn render(&mut self, frame: &mut Frame<'_>) {
         self.hits.clear();
         let screen = frame.area();
-        let width = screen.width.min(52);
-        let height = screen.height.min(12);
+        let width = screen.width.min(58);
+        let height = screen.height.min(11);
         let area = Rect::new(
             screen.x + (screen.width - width) / 2,
             screen.y + (screen.height - height) / 2,
@@ -104,7 +104,9 @@ impl Palette {
         let visible = usize::from(inner.height.saturating_sub(2));
         let actions = self.matches();
         let offset = (self.selected + 1).saturating_sub(visible);
-        for (row, (label, action)) in actions.into_iter().skip(offset).take(visible).enumerate() {
+        for (row, (label, shortcut, action)) in
+            actions.into_iter().skip(offset).take(visible).enumerate()
+        {
             let area = Rect {
                 y: inner.y + 1 + row as u16,
                 height: 1,
@@ -115,7 +117,8 @@ impl Palette {
             } else {
                 Style::default()
             };
-            frame.render_widget(Paragraph::new(label).style(style), area);
+            let row = format!(" {:<5}  {label}", shortcut.unwrap_or(""));
+            frame.render_widget(Paragraph::new(row).style(style), area);
             self.hits.push((area, action));
         }
         if inner.height > 1 {
@@ -141,7 +144,7 @@ impl Palette {
                 match key.code {
                     KeyCode::Esc => return Outcome::Cancel,
                     KeyCode::Enter => {
-                        if let Some((_, action)) = self.matches().get(self.selected) {
+                        if let Some((_, _, action)) = self.matches().get(self.selected) {
                             return Outcome::Run(*action);
                         }
                     }

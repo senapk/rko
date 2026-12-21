@@ -194,6 +194,20 @@ impl Drop for TerminalGuard {
     }
 }
 
+fn with_normal_terminal(
+    terminal: &mut Terminal<CrosstermBackend<io::Stdout>>,
+    action: impl FnOnce() -> io::Result<()>,
+) -> io::Result<io::Result<()>> {
+    terminal.show_cursor()?;
+    execute!(stdout(), DisableMouseCapture, LeaveAlternateScreen)?;
+    disable_raw_mode()?;
+    let result = action();
+    enable_raw_mode()?;
+    execute!(stdout(), EnterAlternateScreen, EnableMouseCapture)?;
+    terminal.clear()?;
+    Ok(result)
+}
+
 fn read_repository_document(path: &std::path::Path) -> io::Result<toml::Table> {
     toml::from_str(&std::fs::read_to_string(path)?).map_err(io::Error::other)
 }
@@ -244,7 +258,11 @@ pub fn play(
     let mut tree = Tree::new(&workspace);
     let mut form: Option<assessment::Form> = None;
     let mut tester: Option<tester::Tester> = None;
-    let timeout = preferences.load().unwrap_or_default().timeout;
+    let mut settings = preferences.load().unwrap_or_default();
+    let mut diff_mode = match settings.diff_mode {
+        tko::preferences::GlobalDiffMode::Down => tko::presentation::DiffMode::Down,
+        tko::preferences::GlobalDiffMode::Side => tko::presentation::DiffMode::Side,
+    };
     let mut notice = String::new();
     let mut commands: Option<palette::Palette> = None;
     let config_path = repository.paths.config_file();
@@ -295,7 +313,8 @@ pub fn play(
         let mut assessment_button = Rect::default();
         let mut divider_x = 0;
         terminal.draw(|frame| {
-            if let Some(tester) = tester.as_ref() {
+            if let Some(tester) = tester.as_mut() {
+                tester.poll();
                 tester.render(frame);
                 return;
             }
@@ -395,23 +414,92 @@ pub fn play(
                 commands.render(frame);
             }
         })?;
+        if tester.as_ref().is_some_and(tester::Tester::is_running)
+            && !event::poll(std::time::Duration::from_millis(50))?
+        {
+            continue;
+        }
         let input = event::read()?;
         if let Some(active) = tester.as_mut() {
-            if let Event::Key(key) = &input
-                && key.kind == KeyEventKind::Press
-            {
-                match key.code {
-                    KeyCode::Esc | KeyCode::Char('q') => tester = None,
-                    KeyCode::Up | KeyCode::Char('k') => active.move_by(-1),
-                    KeyCode::Down | KeyCode::Char('j') => active.move_by(1),
-                    KeyCode::Char('r') => {
-                        if let Err(error) = active.rerun(&repository) {
-                            notice = error.to_string();
-                            tester = None;
+            match &input {
+                Event::Key(key)
+                    if matches!(key.kind, KeyEventKind::Press | KeyEventKind::Repeat) =>
+                {
+                    match key.code {
+                        KeyCode::Esc | KeyCode::Char('q') if !active.is_running() => tester = None,
+                        KeyCode::Left => active.move_by(-1),
+                        KeyCode::Right => active.move_by(1),
+                        KeyCode::Up | KeyCode::Char('k') => active.scroll_by(-1),
+                        KeyCode::Down | KeyCode::Char('j') => active.scroll_by(1),
+                        KeyCode::PageUp => active.scroll_by(-8),
+                        KeyCode::PageDown => active.scroll_by(8),
+                        KeyCode::Char('f') if key.kind == KeyEventKind::Press => {
+                            active.toggle_lock()
                         }
+                        KeyCode::Char('l')
+                            if key.kind == KeyEventKind::Press && !active.is_running() =>
+                        {
+                            settings.timeout = active.cycle_timeout();
+                            if let Err(error) = preferences.save(&settings) {
+                                active.show_error(error);
+                            }
+                        }
+                        KeyCode::Char('v')
+                            if key.kind == KeyEventKind::Press && !active.is_running() =>
+                        {
+                            let result = with_normal_terminal(&mut terminal, || {
+                                active.open_files(&settings.editor)
+                            })?;
+                            if let Err(error) = result {
+                                active.show_error(error);
+                            }
+                        }
+                        KeyCode::Char('d') if key.kind == KeyEventKind::Press => {
+                            diff_mode = active.toggle_diff();
+                            settings.diff_mode = match diff_mode {
+                                tko::presentation::DiffMode::Down => {
+                                    tko::preferences::GlobalDiffMode::Down
+                                }
+                                tko::presentation::DiffMode::Side => {
+                                    tko::preferences::GlobalDiffMode::Side
+                                }
+                            };
+                            if let Err(error) = preferences.save(&settings) {
+                                active.show_error(error);
+                            }
+                        }
+                        KeyCode::Enter | KeyCode::Char('r' | 't' | 'e') | KeyCode::Backspace
+                            if key.kind == KeyEventKind::Press
+                                && !active.is_running()
+                                && (!active.has_cases()
+                                    || matches!(
+                                        key.code,
+                                        KeyCode::Char('e') | KeyCode::Backspace
+                                    )) =>
+                        {
+                            let result = with_normal_terminal(&mut terminal, || {
+                                active.run_free(&repository)
+                            })?;
+                            if let Err(error) = result {
+                                active.show_error(error);
+                            }
+                        }
+                        KeyCode::Enter | KeyCode::Char('r' | 't')
+                            if key.kind == KeyEventKind::Press =>
+                        {
+                            if let Err(error) = active.start(&repository) {
+                                active.show_error(error);
+                            }
+                        }
+                        _ => {}
                     }
-                    _ => {}
                 }
+                Event::Mouse(mouse) => match mouse.kind {
+                    MouseEventKind::ScrollUp => active.scroll_by(-3),
+                    MouseEventKind::ScrollDown => active.scroll_by(3),
+                    _ => {}
+                },
+                _ => {}
             }
             continue;
         }
@@ -452,7 +540,6 @@ pub fn play(
                 palette::Outcome::Run(action) => match action {
                     palette::Action::Open(tab) => panel.open(tab, &repository),
                     palette::Action::ActivateTask => activate_from_palette = true,
-                    palette::Action::CloseTab => panel.close(&repository),
                     palette::Action::Expand(expanded) => {
                         tree.set_all_expanded(expanded);
                         panel.focus_tree();
@@ -506,8 +593,13 @@ pub fn play(
                     && matches!(&input, Event::Key(key) if key.kind == KeyEventKind::Press && key.code == KeyCode::Enter)))
         {
             if let Some(task) = reference.and_then(|key| workspace.task(key).ok()) {
-                let activation =
-                    tester::activate(&repository, task, &preferences.languages_path(), timeout);
+                let activation = tester::activate(
+                    &repository,
+                    task,
+                    &preferences.languages_path(),
+                    settings.timeout,
+                    diff_mode,
+                );
                 let refresh = (task.external && !task.downloaded)
                     || matches!(&activation, Ok(tester::Activation::Created(_)));
                 match activation {

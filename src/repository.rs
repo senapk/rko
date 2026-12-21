@@ -833,7 +833,7 @@ impl Repository {
     }
 }
 
-/// Read the original Python execution record as the current event envelope.
+/// Read the original Python execution and audit records as the current event envelope.
 /// The conversion is in-memory only; all writes continue to use the current schema.
 fn normalize_history_event(
     value: serde_json::Value,
@@ -847,19 +847,25 @@ fn normalize_history_event(
     let Some(object) = value.as_object() else {
         return Err(current_error.to_string());
     };
-    let is_legacy_python_execution = !object.contains_key("schema_version")
-        && object.get("type").and_then(serde_json::Value::as_str) == Some("execution")
-        && object.get("result").is_some();
-    if !is_legacy_python_execution {
+    let kind = object.get("type").and_then(serde_json::Value::as_str);
+    let is_legacy_python_event = !object.contains_key("schema_version")
+        && !object.contains_key("reference")
+        && match kind {
+            Some("execution") => object.contains_key("result"),
+            Some("audit") => object.get("files").is_some_and(serde_json::Value::is_array),
+            _ => false,
+        };
+    if !is_legacy_python_event {
         return Err(current_error.to_string());
     }
+    let kind = kind.expect("recognized legacy event type");
 
     let legacy_timestamp = object
         .get("timestamp")
         .and_then(serde_json::Value::as_str)
-        .ok_or_else(|| "legacy execution event has no timestamp".to_owned())?;
+        .ok_or_else(|| format!("legacy {kind} event has no timestamp"))?;
     let parsed = NaiveDateTime::parse_from_str(legacy_timestamp, "%Y-%m-%d_%H-%M-%S")
-        .map_err(|error| format!("invalid legacy execution timestamp: {error}"))?;
+        .map_err(|error| format!("invalid legacy {kind} timestamp: {error}"))?;
     let timestamp = DateTime::<Utc>::from_naive_utc_and_offset(parsed, Utc)
         .to_rfc3339_opts(chrono::SecondsFormat::Millis, true);
 
@@ -868,14 +874,15 @@ fn normalize_history_event(
         .filter(|(key, _)| key.as_str() != "timestamp" && key.as_str() != "type")
         .map(|(key, value)| (key.clone(), value.clone()))
         .collect::<serde_json::Map<_, _>>();
-    if let Some(percent) = object
-        .get("result")
-        .and_then(|result| {
-            result
-                .as_f64()
-                .or_else(|| result.as_str()?.parse::<f64>().ok())
-        })
-        .filter(|percent| percent.is_finite())
+    if kind == "execution"
+        && let Some(percent) = object
+            .get("result")
+            .and_then(|result| {
+                result
+                    .as_f64()
+                    .or_else(|| result.as_str()?.parse::<f64>().ok())
+            })
+            .filter(|percent| percent.is_finite())
     {
         payload.insert(
             "report".to_owned(),
@@ -886,7 +893,7 @@ fn normalize_history_event(
     let event = HistoryEvent {
         schema_version: 1,
         timestamp,
-        event_type: "execution".to_owned(),
+        event_type: kind.to_owned(),
         reference: expected_reference.to_owned(),
         payload,
     };

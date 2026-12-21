@@ -731,3 +731,6 @@ fn styled_line(symbol: &str, style: TextStyle, message: String) -> StyledText {
     line.push(style, message);
     line
 }
+
+mod tester_diff;
+pub use tester_diff::{build_case_output, first_case_difference};

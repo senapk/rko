@@ -457,3 +457,100 @@ fn side_diff_presents_input_before_expected_and_received() {
     assert!(rows.iter().any(|line| line.contains("3")));
     assert!(rows.iter().any(|line| line.contains("4")));
 }
+
+#[test]
+fn tester_diff_matches_python_colors_after_a_later_line_diverges() {
+    let input = tko::case::Case {
+        name: "multiline".into(),
+        input: String::new(),
+        expected: "igual\nabcXz\n".into(),
+        grade: None,
+        source: "cases.tio".into(),
+    };
+    let mut result = case(CaseStatus::WrongOutput);
+    result.execution.received = "igual\nabcYz\n".into();
+    for mode in [presentation::DiffMode::Down, presentation::DiffMode::Side] {
+        let output = presentation::build_case_output(&input, &result, mode, 80);
+        assert_eq!(
+            presentation::first_case_difference(&input, &result),
+            Some((2, 4))
+        );
+        let colored: Vec<_> = output
+            .iter()
+            .flat_map(|line| &line.runs)
+            .filter_map(|run| Some((run.text.as_str(), run.style.foreground?)))
+            .collect();
+        assert!(colored.contains(&("abc", 'g')));
+        assert!(colored.contains(&("Xz", 'y')));
+        assert!(colored.contains(&("Yz", 'r')));
+    }
+}
+
+#[test]
+fn tester_diff_matches_python_builder_fixtures() {
+    #[derive(serde::Deserialize)]
+    struct Fixture {
+        name: String,
+        mode: String,
+        width: usize,
+        input: String,
+        expected: String,
+        received: String,
+        status: CaseStatus,
+        rows: Vec<Vec<(String, Option<char>)>>,
+    }
+    let fixtures: Vec<Fixture> =
+        serde_json::from_str(include_str!("fixtures/tester-diff/python.json")).unwrap();
+    for fixture in fixtures {
+        let input = tko::case::Case {
+            name: "sample".into(),
+            input: fixture.input,
+            expected: fixture.expected,
+            grade: None,
+            source: "cases.tio".into(),
+        };
+        let mut result = case(fixture.status);
+        result.execution.received = fixture.received;
+        let mode = if fixture.mode == "side" {
+            presentation::DiffMode::Side
+        } else {
+            presentation::DiffMode::Down
+        };
+        let actual = presentation::build_case_output(&input, &result, mode, fixture.width);
+        assert_eq!(
+            actual.len(),
+            fixture.rows.len(),
+            "{} {}",
+            fixture.name,
+            fixture.mode
+        );
+        for (index, (actual, expected)) in actual.iter().zip(fixture.rows).enumerate() {
+            let text: String = expected.iter().map(|(text, _)| text.as_str()).collect();
+            let colors: Vec<_> = expected
+                .iter()
+                .flat_map(|(text, color)| text.chars().map(|_| *color))
+                .collect();
+            let actual_colors: Vec<_> = actual
+                .runs
+                .iter()
+                .flat_map(|run| run.text.chars().map(|_| run.style.foreground))
+                .collect();
+            assert_eq!(
+                actual.plain_text(),
+                text,
+                "{} {} row {}",
+                fixture.name,
+                fixture.mode,
+                index + 1
+            );
+            assert_eq!(
+                actual_colors,
+                colors,
+                "{} {} row {}",
+                fixture.name,
+                fixture.mode,
+                index + 1
+            );
+        }
+    }
+}

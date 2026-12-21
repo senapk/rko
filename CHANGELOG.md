@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.1.5 — 2026-12-21
+
+- Run Tester cases in a background thread and update the compact result header as cases finish.
+- Match the Python Tester diff layout and colors, show the first differing line and column, and display runtime diagnostics once.
+- Add case locking, persistent timeout and diff settings, interactive free execution, and opening files in the configured editor.
+- Read legacy audit events in the Log and Graph views.
+- Align shortcuts in the command palette and remove its redundant close-tab action.
+- Port Python execution cases and Diff Builder fixtures into the Rust test suite.
+
 ## 0.1.4 — 2026-12-20
 
 - Continue task activation after downloading an activity. Open the reading preview, create a missing draft, or launch the Tester in the same action.
