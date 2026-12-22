@@ -24,6 +24,8 @@ jobs:
           --test selector
           --test styled_text
           --test xp
+      - name: Verify that timeouts terminate subprocess trees
+        run: cargo +stable test --locked --test windows_executor
       - name: Exercise the native CLI
         run: |
           cargo +stable test --locked --test cli_exit repo_list_uses_index_tasks_and_filters_downloaded -- --exact
