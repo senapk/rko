@@ -331,7 +331,13 @@ impl Repository {
                 "task reference must be source@task",
             )
         })?;
-        if source.is_empty() || task.is_empty() {
+        if source.is_empty()
+            || source.contains(['/', '\\'])
+            || !Path::new(source)
+                .components()
+                .all(|part| matches!(part, std::path::Component::Normal(_)))
+            || task.is_empty()
+        {
             return Err(io::Error::new(
                 io::ErrorKind::InvalidInput,
                 "invalid task reference",
@@ -353,13 +359,13 @@ impl Repository {
     }
 
     pub fn history_events_folder(&self, reference: &str) -> io::Result<PathBuf> {
-        let (_, legacy_events) = self.history_paths(reference)?;
-        Ok(legacy_events.with_file_name("events"))
+        let (_, events) = self.history_paths(reference)?;
+        Ok(events.with_file_name("events"))
     }
 
     pub fn has_history_events(&self, reference: &str) -> io::Result<bool> {
-        let (_, legacy_events) = self.history_paths(reference)?;
-        if legacy_events.is_file() {
+        let (_, events) = self.history_paths(reference)?;
+        if events.is_file() {
             return Ok(true);
         }
         let folder = self.history_events_folder(reference)?;
@@ -409,44 +415,13 @@ impl Repository {
     }
 
     pub fn append_history<T: Serialize>(&self, reference: &str, value: &T) -> io::Result<PathBuf> {
-        let (source, task) = reference.split_once('@').ok_or_else(|| {
-            io::Error::new(
-                io::ErrorKind::InvalidInput,
-                "task reference must be source@task",
-            )
-        })?;
-        if source.is_empty() || task.is_empty() {
-            return Err(io::Error::new(
-                io::ErrorKind::InvalidInput,
-                "invalid task reference",
-            ));
-        }
-        let relative = Path::new(task);
-        if relative.is_absolute()
-            || relative
-                .components()
-                .any(|component| component == std::path::Component::ParentDir)
-        {
-            return Err(io::Error::new(
-                io::ErrorKind::InvalidInput,
-                "invalid task path",
-            ));
-        }
-        let folder = self.paths.history_folder().join(source).join(relative);
-        let event: serde_json::Value = serde_json::to_value(value)
-            .map_err(|error| io::Error::new(io::ErrorKind::InvalidData, error))?;
-        let timestamp = event
-            .get("timestamp")
-            .and_then(serde_json::Value::as_str)
-            .and_then(|value| DateTime::parse_from_rfc3339(value).ok())
-            .map(|value| value.with_timezone(&Utc))
-            .unwrap_or_else(Utc::now);
-        let events_folder = folder.join("events");
-        fs::create_dir_all(&events_folder)?;
-        let target = events_folder.join(format!("{}.jsonl", timestamp.format("%Y-%m-%d-%H")));
-        let mut line = serde_json::to_vec(&event)
+        let (_, target) = self.history_paths(reference)?;
+        let mut line = serde_json::to_vec(value)
             .map_err(|error| io::Error::new(io::ErrorKind::InvalidData, error))?;
         line.push(b'\n');
+        fs::create_dir_all(target.parent().expect("history parent"))?;
+        // Match Python's separate lock file so both producers can append safely.
+        let _lock = lock_file(&target.with_extension("jsonl.lock"))?;
         fs::OpenOptions::new()
             .create(true)
             .append(true)
@@ -456,36 +431,9 @@ impl Repository {
     }
 
     pub fn load_history<T: DeserializeOwned>(&self, reference: &str) -> io::Result<Vec<T>> {
-        let (source, task) = reference.split_once('@').ok_or_else(|| {
-            io::Error::new(
-                io::ErrorKind::InvalidInput,
-                "task reference must be source@task",
-            )
-        })?;
-        if source.is_empty() || task.is_empty() {
-            return Err(io::Error::new(
-                io::ErrorKind::InvalidInput,
-                "invalid task reference",
-            ));
-        }
-        let relative = Path::new(task);
-        if relative.is_absolute()
-            || relative
-                .components()
-                .any(|component| component == std::path::Component::ParentDir)
-        {
-            return Err(io::Error::new(
-                io::ErrorKind::InvalidInput,
-                "invalid task path",
-            ));
-        }
-        let folder = self.paths.history_folder().join(source).join(relative);
-        let legacy_events = folder.join("events.jsonl");
-        let events_folder = folder.join("events");
+        let (legacy, current_events) = self.history_paths(reference)?;
+        let events_folder = current_events.with_file_name("events");
         let mut event_files = Vec::new();
-        if legacy_events.is_file() {
-            event_files.push(legacy_events);
-        }
         if events_folder.is_dir() {
             event_files.extend(
                 fs::read_dir(&events_folder)?
@@ -498,6 +446,9 @@ impl Repository {
             );
         }
         event_files.sort();
+        if current_events.is_file() {
+            event_files.push(current_events);
+        }
         if !event_files.is_empty() {
             let mut records = Vec::new();
             for events in event_files {
@@ -523,7 +474,6 @@ impl Repository {
             }
             return Ok(records);
         }
-        let legacy = folder.join("run.json");
         if legacy.is_file() {
             let text = read_utf8(&legacy)?;
             let value = serde_json::from_str(&text)
@@ -535,7 +485,7 @@ impl Repository {
 
     pub fn load_history_events(&self, reference: &str) -> io::Result<Vec<HistoryEvent>> {
         let records: Vec<serde_json::Value> = self.load_history(reference)?;
-        let events = records
+        let mut events = records
             .into_iter()
             .enumerate()
             .map(|(index, record)| {
@@ -555,6 +505,7 @@ impl Repository {
                 )
             })?;
         }
+        events.sort_by_cached_key(|event| DateTime::parse_from_rfc3339(&event.timestamp).ok());
         Ok(events)
     }
 
@@ -599,7 +550,7 @@ impl Repository {
     }
 
     pub fn migrate_track_history(&self, reference: &str) -> io::Result<Option<PathBuf>> {
-        let events = self.history_events_folder(reference)?;
+        let (_, events) = self.history_paths(reference)?;
         let (source, task) = reference.split_once('@').expect("validated reference");
         let track = self
             .paths
@@ -831,6 +782,17 @@ impl Repository {
         }
         Ok(events)
     }
+}
+
+pub(crate) fn lock_file(path: &Path) -> io::Result<fs::File> {
+    let file = fs::OpenOptions::new()
+        .create(true)
+        .read(true)
+        .write(true)
+        .truncate(false)
+        .open(path)?;
+    file.lock()?;
+    Ok(file)
 }
 
 /// Read the original Python execution and audit records as the current event envelope.

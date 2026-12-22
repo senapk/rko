@@ -1,6 +1,7 @@
 //! Operações sobre uma tarefa identificada pela chave do catálogo.
 use crate::{
     application::{
+        audit,
         run::{self, RunObserver, RunReport},
         workspace::WorkspaceService,
     },
@@ -128,10 +129,13 @@ impl<C: GitClient> TaskService<C> {
             reference: reference.into(),
             report: report.clone(),
         };
-        self.workspace
-            .sources
-            .repository
-            .append_history(reference, &record)?;
+        audit::record_execution(
+            &self.workspace.sources.repository,
+            reference,
+            &folder,
+            solution,
+            &record,
+        )?;
         Ok(report)
     }
 }

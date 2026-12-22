@@ -240,7 +240,7 @@ impl Job {
                         if let Ok(mut progress) = worker_progress.lock() {
                             progress.exit_code = code;
                         }
-                        repository.append_history(&reference, &json!({
+                        tko::application::audit::record_execution(&repository, &reference, &files.folder, &solution, &json!({
                             "schema_version": 1,
                             "timestamp": chrono::Utc::now().to_rfc3339(),
                             "type": "free_execution", "reference": reference, "exit_code": code,
@@ -254,7 +254,7 @@ impl Job {
                     &solution, &selected, timeout, runner, &mut observer, files.settings,
                 ).and_then(|report| {
                     if !worker_cancel.load(Ordering::Relaxed) {
-                        repository.append_history(&reference, &json!({
+                        tko::application::audit::record_execution(&repository, &reference, &files.folder, &solution, &json!({
                             "schema_version": 1,
                             "timestamp": chrono::Utc::now().to_rfc3339_opts(chrono::SecondsFormat::Millis, true),
                             "type": if full_suite { "execution" } else { "locked_execution" },
@@ -578,7 +578,10 @@ fn run_conpty(
                 if let Ok(mut state) = progress.lock() {
                     let start = state.terminal.len().saturating_sub(3);
                     state.terminal.extend_from_slice(&bytes[..count]);
-                    if state.terminal[start..].windows(4).any(|bytes| bytes == b"\x1b[6n") {
+                    if state.terminal[start..]
+                        .windows(4)
+                        .any(|bytes| bytes == b"\x1b[6n")
+                    {
                         cursor_requested.store(true, Ordering::Relaxed);
                     }
                     let extra = state.terminal.len().saturating_sub(MAX_TERMINAL_BYTES);

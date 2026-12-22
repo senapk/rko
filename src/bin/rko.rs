@@ -302,6 +302,21 @@ enum RepoCommand {
         #[arg(long)]
         refresh: bool,
     },
+    /// Capture versions of files in a local activity.
+    Audit {
+        #[command(subcommand)]
+        command: AuditCommand,
+    },
+}
+
+#[derive(Debug, Subcommand)]
+enum AuditCommand {
+    /// Capture changed text files and record an audit event.
+    Capture {
+        reference: String,
+        #[arg(required = true)]
+        files: Vec<PathBuf>,
+    },
 }
 
 #[derive(Debug, Subcommand)]
@@ -658,6 +673,21 @@ fn run() -> Result<()> {
                 quest,
                 refresh,
             } => repo_list(all, downloaded, quest, refresh),
+            RepoCommand::Audit {
+                command: AuditCommand::Capture { reference, files },
+            } => {
+                let repository = current_repository()?;
+                let service = TaskService::new(WorkspaceService::new(repository.clone()));
+                let folder = service.folder(&reference)?;
+                let files =
+                    tko::application::audit::capture(&repository, &reference, &folder, &files)?;
+                if json {
+                    output(&serde_json::json!({ "reference": reference, "files": files }))
+                } else {
+                    println!("{reference} · {} arquivo(s) versionado(s)", files.len());
+                    Ok(())
+                }
+            }
         },
         Command::Task { command } => match command {
             TaskCommand::Show {
@@ -1230,10 +1260,10 @@ fn history_migrate(reference: &str, dry_run: bool, json: bool) -> Result<()> {
         } else {
             track.display().to_string()
         },
-        events: if events_folder.exists() {
-            events_folder.display().to_string()
-        } else {
+        events: if events.exists() || !events_folder.exists() {
             events.display().to_string()
+        } else {
+            events_folder.display().to_string()
         },
     };
     if json {

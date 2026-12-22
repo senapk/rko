@@ -169,11 +169,7 @@ fn catalog_reads_legacy_logs_alongside_current_history_without_migrating_them() 
     let task = &catalog.quests[0].tasks[0];
     assert_eq!(task.percent, 75.0);
     assert_eq!(task.minutes, 30);
-    let events_folder = root.join(".tko/history/labs/code/events");
-    let history = fs::read_dir(events_folder)
-        .unwrap()
-        .map(|entry| fs::read_to_string(entry.unwrap().path()).unwrap())
-        .collect::<String>();
+    let history = fs::read_to_string(root.join(".tko/history/labs/code/events.jsonl")).unwrap();
     assert!(!history.contains("legacy_log"));
     fs::remove_dir_all(root).unwrap();
 }

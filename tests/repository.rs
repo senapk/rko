@@ -184,6 +184,41 @@ fn appends_history_events_as_jsonl_without_overwriting() {
 }
 
 #[test]
+fn execution_and_audit_can_append_to_the_same_file_concurrently() {
+    let root = temp_dir();
+    let repo = Repository::init(&root).unwrap();
+    let reference = "labs@task";
+    std::thread::scope(|scope| {
+        for kind in ["execution", "audit"] {
+            let repo = &repo;
+            scope.spawn(move || {
+                for index in 0..16 {
+                    repo.append_history(
+                        reference,
+                        &serde_json::json!({
+                            "schema_version": 1, "timestamp": "2026-12-21T01:02:03Z",
+                            "type": kind, "reference": reference, "index": index
+                        }),
+                    )
+                    .unwrap();
+                }
+            });
+        }
+    });
+    let events = repo.load_history_events(reference).unwrap();
+    assert_eq!(events.len(), 32);
+    for kind in ["execution", "audit"] {
+        let indices: Vec<_> = events
+            .iter()
+            .filter(|event| event.kind() == kind)
+            .map(|event| event.payload["index"].as_u64().unwrap())
+            .collect();
+        assert_eq!(indices, (0..16).collect::<Vec<_>>());
+    }
+    fs::remove_dir_all(root).unwrap();
+}
+
+#[test]
 fn loads_jsonl_history_and_falls_back_to_legacy_json() {
     let root = temp_dir();
     let repo = Repository::init(&root).unwrap();
@@ -241,7 +276,7 @@ fn migrates_track_jsonl_to_unified_events_with_standard_timestamp() {
     .unwrap();
     let events = repo.migrate_track_history("labs@task").unwrap().unwrap();
     let records: Vec<serde_json::Value> = repo.load_history("labs@task").unwrap();
-    assert!(events.is_dir());
+    assert!(events.is_file());
     assert_eq!(records[0]["type"], "track");
     assert_eq!(records[0]["legacy_timestamp"], "2026-11-17_12-30-00");
     assert!(

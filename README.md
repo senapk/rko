@@ -76,6 +76,16 @@ A CLI atual valida parsing TIO, importação/exportação VPL/cases, TOML com in
 
 Na árvore, `Enter` expande ou recolhe uma quest. Em uma tarefa externa ainda ausente, baixa a atividade e continua a abertura. Para tarefas avaliáveis sem solução no idioma configurado, cria `src/<idioma>/draft.<ext>` sem sobrescrever arquivos. Com uma solução disponível, abre o Tester e executa os casos. No Tester, use as setas para selecionar um caso, `r` para repetir e `Esc` para voltar.
 
+## Auditoria de arquivos
+
+O Tester registra a solução local no histórico da atividade. Para capturar manualmente as alterações em um arquivo, passe o identificador da atividade e o caminho relativo à pasta dela.
+
+```bash
+rko repo audit capture labs@motoca src/py/draft.py
+```
+
+Execução e captura manual acrescentam seus eventos ao mesmo `events.jsonl`, com tipos distintos. Os conteúdos ficam em `files/` no histórico da atividade e versões consecutivas idênticas são reaproveitadas.
+
 ## Catálogo no navegador
 
 `rko web [pasta]` inicia um servidor em `http://127.0.0.1:8765/`. Abra esse endereço no navegador para buscar tarefas, expandir quests e consultar progresso, autoavaliação e tempo. Use `--port` para escolher outra porta e `Ctrl+C` para encerrar o servidor.

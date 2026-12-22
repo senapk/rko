@@ -27,6 +27,7 @@ hyper = { version = "1", features = ["http1", "server"] }
 hyper-util = { version = "0.1", features = ["tokio"] }
 http-body-util = "0.1"
 tokio = { version = "1", features = ["net", "rt", "time"] }
+blake2 = "0.10.6"
 
 [target.'cfg(unix)'.dependencies]
 libc = "0.2"

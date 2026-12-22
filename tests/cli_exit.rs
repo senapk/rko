@@ -522,6 +522,85 @@ fn repo_list_uses_index_tasks_and_filters_downloaded() {
 }
 
 #[test]
+fn audit_capture_shares_history_with_execution_and_only_stores_changes() {
+    let root = temp_dir("audit-capture");
+    let repo = Repository::init(&root).unwrap();
+    let reference = "labs@echo";
+    fs::write(
+        root.join("README.md"),
+        "- [ ] `eval=diff` [Echo](echo/README.md)\n",
+    )
+    .unwrap();
+    let source = root.join("echo/src/py");
+    fs::create_dir_all(&source).unwrap();
+    fs::write(root.join("echo/README.md"), "# Echo\n").unwrap();
+    fs::write(source.join("draft.py"), "print(1)\n").unwrap();
+    let (_, events) = repo.history_paths(reference).unwrap();
+    let shards = repo.history_events_folder(reference).unwrap();
+    fs::create_dir_all(&shards).unwrap();
+    let historic = serde_json::json!({
+        "schema_version": 1, "timestamp": "2024-01-01T00:00:00Z",
+        "type": "execution", "reference": reference, "report": {"percent": 20}
+    });
+    fs::write(shards.join("2024-01-01-00.jsonl"), format!("{historic}\n")).unwrap();
+    let recorded = serde_json::json!({
+        "schema_version": 1, "timestamp": "2024-01-02T00:00:00Z",
+        "type": "execution", "reference": reference, "report": {"percent": 80}
+    });
+    assert_eq!(repo.append_history(reference, &recorded).unwrap(), events);
+
+    let capture = || {
+        let output = invoke(
+            &[
+                "--json",
+                "repo",
+                "audit",
+                "capture",
+                reference,
+                "src/py/draft.py",
+            ],
+            &root,
+        );
+        assert!(
+            output.status.success(),
+            "{}",
+            String::from_utf8_lossy(&output.stderr)
+        );
+        serde_json::from_slice::<serde_json::Value>(&output.stdout).unwrap()
+    };
+    assert_eq!(capture()["files"], serde_json::json!(["src/py/draft.py"]));
+    assert_eq!(capture()["files"], serde_json::json!([]));
+    fs::write(source.join("draft.py"), "print(2)\n").unwrap();
+    assert_eq!(capture()["files"], serde_json::json!(["src/py/draft.py"]));
+    let snapshot_path = events.with_file_name("files").join("src/py/draft.py.jsonl");
+    let versions = fs::read_to_string(snapshot_path).unwrap();
+    let versions: Vec<serde_json::Value> = versions
+        .lines()
+        .map(|line| serde_json::from_str(line).unwrap())
+        .collect();
+    assert_eq!(versions.len(), 2);
+    assert_eq!(versions[0]["content"], "print(1)\n");
+    assert_eq!(versions[1]["content"], "print(2)\n");
+    assert_eq!(fs::read_to_string(&events).unwrap().lines().count(), 3);
+    let history = repo.load_history_events(reference).unwrap();
+    assert_eq!(
+        history.iter().map(|event| event.kind()).collect::<Vec<_>>(),
+        ["execution", "execution", "audit", "audit"]
+    );
+    assert_eq!(
+        history[3].payload["files"],
+        serde_json::json!(["src/py/draft.py"])
+    );
+    let rejected = invoke(
+        &["repo", "audit", "capture", reference, "../README.md"],
+        &root,
+    );
+    assert!(!rejected.status.success());
+    assert_eq!(fs::read_to_string(events).unwrap().lines().count(), 3);
+    fs::remove_dir_all(root).unwrap();
+}
+
+#[test]
 fn history_migrate_supports_dry_run_and_json_report() {
     let root = temp_dir("history-migrate");
     let project = root.join("project");
@@ -538,13 +617,13 @@ fn history_migrate_supports_dry_run_and_json_report() {
     assert_eq!(dry.status.code(), Some(0));
     let dry_report: serde_json::Value = serde_json::from_slice(&dry.stdout).unwrap();
     assert_eq!(dry_report["status"], "would_migrate");
-    assert!(!legacy_dir.join("events").exists());
+    assert!(!legacy_dir.join("events.jsonl").exists());
     let migrate = invoke(&["--json", "history", "migrate", "labs@task"], &project);
     assert_eq!(migrate.status.code(), Some(0));
     let report: serde_json::Value = serde_json::from_slice(&migrate.stdout).unwrap();
     assert_eq!(report["status"], "migrated");
     assert!(legacy.is_file());
-    assert!(legacy_dir.join("events").is_dir());
+    assert!(legacy_dir.join("events.jsonl").is_file());
     fs::remove_dir_all(root).unwrap();
 }
 
@@ -567,12 +646,7 @@ fn history_migrate_converts_legacy_track_jsonl() {
     assert_eq!(migrate.status.code(), Some(0));
     let report: serde_json::Value = serde_json::from_slice(&migrate.stdout).unwrap();
     assert_eq!(report["status"], "migrated");
-    let events = project.join(".tko/history/labs/task/events");
-    let event_file = fs::read_dir(events)
-        .unwrap()
-        .map(|entry| entry.unwrap().path())
-        .next()
-        .unwrap();
+    let event_file = project.join(".tko/history/labs/task/events.jsonl");
     let line = fs::read_to_string(event_file).unwrap();
     let event: serde_json::Value = serde_json::from_str(line.trim()).unwrap();
     assert_eq!(event["type"], "track");
@@ -603,8 +677,16 @@ fn history_migrate_legacy_converts_csv_and_daily_logs() {
     let report: serde_json::Value = serde_json::from_slice(&migrate.stdout).unwrap();
     assert_eq!(report["status"], "migrated");
     assert_eq!(report["migrated_events"], 2);
-    assert!(project.join(".tko/history/labs/csv-task/events").is_dir());
-    assert!(project.join(".tko/history/labs/log-task/events").is_dir());
+    assert!(
+        project
+            .join(".tko/history/labs/csv-task/events.jsonl")
+            .is_file()
+    );
+    assert!(
+        project
+            .join(".tko/history/labs/log-task/events.jsonl")
+            .is_file()
+    );
     fs::remove_dir_all(root).unwrap();
 }
 

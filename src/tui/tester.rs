@@ -325,8 +325,11 @@ impl Tester {
         } else if !status.success() {
             println!("A solução terminou com {status}.");
         }
-        repository.append_history(
+        tko::application::audit::record_execution(
+            repository,
             &self.reference,
+            &self.folder,
+            &self.solution,
             &serde_json::json!({
                 "schema_version": 1,
                 "timestamp": chrono::Utc::now().to_rfc3339(),
@@ -379,6 +382,7 @@ impl Tester {
         }
         let reference = self.reference.clone();
         let solution = self.solution.clone();
+        let folder = self.folder.clone();
         let settings = self.settings.clone();
         let repository = repository.clone();
         let timeout = self.timeout;
@@ -398,8 +402,11 @@ impl Tester {
                         settings,
                     )
                     .and_then(|report| {
-                        repository.append_history(
+                        tko::application::audit::record_execution(
+                            &repository,
                             &reference,
+                            &folder,
+                            &solution,
                             &serde_json::json!({
                                 "schema_version": 1,
                                 "timestamp": chrono::Utc::now().to_rfc3339(),
