@@ -562,11 +562,11 @@ fn run_conpty(
         .map_err(io::Error::other)?;
     let mut reader = pair.master.try_clone_reader().map_err(io::Error::other)?;
     let mut writer = pair.master.take_writer().map_err(io::Error::other)?;
-    let mut child = pair.slave.spawn_command(command).map_err(io::Error::other)?;
-    drop(pair.slave);
-
     let finished = AtomicBool::new(false);
+    let started = AtomicBool::new(false);
+    let cursor_requested = AtomicBool::new(false);
     std::thread::scope(|scope| {
+        let cursor_requested = &cursor_requested;
         // ConPTY uses synchronous pipes and may write while closing the console.
         // Drain output independently of both the input writer and process wait.
         scope.spawn(move || {
@@ -576,15 +576,31 @@ fn run_conpty(
                     break;
                 }
                 if let Ok(mut state) = progress.lock() {
+                    let start = state.terminal.len().saturating_sub(3);
                     state.terminal.extend_from_slice(&bytes[..count]);
+                    if state.terminal[start..].windows(4).any(|bytes| bytes == b"\x1b[6n") {
+                        cursor_requested.store(true, Ordering::Relaxed);
+                    }
                     let extra = state.terminal.len().saturating_sub(MAX_TERMINAL_BYTES);
                     state.terminal.drain(..extra);
                 }
             }
         });
         let finished = &finished;
+        let started = &started;
         scope.spawn(move || {
             while !finished.load(Ordering::Relaxed) {
+                // portable-pty enables cursor inheritance. The browser shows a
+                // transcript, so report the top-left as the initial position.
+                if cursor_requested.swap(false, Ordering::Relaxed)
+                    && writer.write_all(b"\x1b[1;1R").is_err()
+                {
+                    break;
+                }
+                if !started.load(Ordering::Relaxed) {
+                    std::thread::sleep(Duration::from_millis(25));
+                    continue;
+                }
                 match input.recv_timeout(Duration::from_millis(25)) {
                     Ok(bytes) => {
                         // The browser sends Unix terminal controls. Windows
@@ -607,19 +623,24 @@ fn run_conpty(
                 }
             }
         });
-        if let Ok(mut state) = progress.lock() {
-            state.terminal_ready = true;
-        }
-        let status = loop {
-            match child.try_wait() {
-                Ok(Some(status)) => break Ok(Some(status.exit_code() as i32)),
-                Ok(None) if cancel.load(Ordering::Relaxed) => {
-                    break child.kill().and_then(|()| child.wait().map(|_| None));
-                }
-                Ok(None) => std::thread::sleep(Duration::from_millis(25)),
-                Err(error) => break Err(error),
+        let child = pair.slave.spawn_command(command).map_err(io::Error::other);
+        drop(pair.slave);
+        let status = child.and_then(|mut child| {
+            started.store(true, Ordering::Relaxed);
+            if let Ok(mut state) = progress.lock() {
+                state.terminal_ready = true;
             }
-        };
+            loop {
+                match child.try_wait() {
+                    Ok(Some(status)) => break Ok(Some(status.exit_code() as i32)),
+                    Ok(None) if cancel.load(Ordering::Relaxed) => {
+                        break child.kill().and_then(|()| child.wait().map(|_| None));
+                    }
+                    Ok(None) => std::thread::sleep(Duration::from_millis(25)),
+                    Err(error) => break Err(error),
+                }
+            }
+        });
         finished.store(true, Ordering::Relaxed);
         drop(pair.master);
         status
