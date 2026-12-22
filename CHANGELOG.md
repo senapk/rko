@@ -7,6 +7,7 @@
 - Add a browser Tester with case selection and locking, configurable timeouts, and colored diffs in vertical or side-by-side layouts.
 - Run solutions interactively in the browser through a Unix pseudoterminal and open solution files in the configured editor from the Tester.
 - Share the repository's programming language setting between the web interface and the TUI.
+- Install or update `rko` from GitHub Releases with a Bash installer for Linux and macOS.
 
 ## 0.1.5 — 2026-12-21
 

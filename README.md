@@ -25,6 +25,18 @@ Migração do TKO Python com preservação dos comportamentos observáveis e rev
 
 Código, documentação, ferramentas, fixtures e evidências deste projeto ficam neste diretório. O clone Python é a referência; não é destino da implementação.
 
+## Instalação e atualização
+
+Use o mesmo comando para instalar ou atualizar o `rko` no Linux e no macOS.
+
+```bash
+curl -fsSL https://github.com/senapk/rko/releases/latest/download/install.sh | bash
+```
+
+O instalador verifica o checksum e coloca o binário em `~/.local/bin/rko`. Use `RKO_INSTALL_DIR` para alterar o destino ou troque `bash` por `bash -s -- v0.1.6` para selecionar uma versão específica. A pasta de instalação precisa estar no `PATH` para chamar `rko` diretamente.
+
+O workflow de release publica o instalador e os binários quando uma tag como `v0.1.6`, correspondente à versão do Cargo, é enviada ao GitHub. Em um checkout local, também é possível compilar e instalar com `cargo install --path . --locked --bin rko`.
+
 ## TUI de navegação
 
 Execute `rko play` ou `rko open` dentro de um repositório TKO.
