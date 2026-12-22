@@ -26,6 +26,8 @@ jobs:
           --test xp
       - name: Verify that timeouts terminate subprocess trees
         run: cargo +stable test --locked --test windows_executor
+      - name: Exercise ConPTY with interactive input
+        run: cargo +stable test --locked --bin rko conpty_accepts_input_and_collects_output
       - name: Exercise the native CLI
         run: |
           cargo +stable test --locked --test cli_exit repo_list_uses_index_tasks_and_filters_downloaded -- --exact

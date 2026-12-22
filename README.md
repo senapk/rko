@@ -86,4 +86,4 @@ No servidor local, **Baixar** traz uma atividade externa para o repositório. **
 
 Para exportar uma captura do catálogo em HTML, use `rko web [pasta] --output rko-web.html`.
 
-Em uma atividade de código disponível, **Executar** abre o Tester no navegador. Em **Testes**, selecione um caso para consultar o diff ou fixe o caso para executar só ele. Em **Execução livre**, escreva no campo de entrada ou digite diretamente no painel de saída. O servidor usa um pseudoterminal em sistemas Unix e mantém uma execução ativa por vez.
+Em uma atividade de código disponível, **Executar** abre o Tester no navegador. Em **Testes**, selecione um caso para consultar o diff ou fixe o caso para executar só ele. Em **Execução livre**, escreva no campo de entrada ou digite diretamente no painel de saída. O servidor usa um pseudoterminal no Linux, no macOS e no Windows com ConPTY, e mantém uma execução ativa por vez.

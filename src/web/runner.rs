@@ -515,7 +515,118 @@ fn free_run(
     }
 }
 
-#[cfg(not(unix))]
+#[cfg(windows)]
+fn free_run(
+    solution: &Path,
+    settings: LanguagesSettings,
+    runner: BrowserRunner,
+    input: mpsc::Receiver<Vec<u8>>,
+    progress: &Arc<Mutex<Progress>>,
+    cancel: &AtomicBool,
+) -> io::Result<Option<i32>> {
+    let mut solver =
+        tko::solver::SolverBuilder::with_runner(vec![solution.to_owned()], settings, runner)?;
+    solver.prepare()?;
+    if let Some(error) = solver.compile_error() {
+        return Err(io::Error::other(error));
+    }
+    let executable = solver
+        .executable()
+        .ok_or_else(|| io::Error::other("Solução indisponível."))?;
+    let (program, args) = executable
+        .command
+        .split_first()
+        .ok_or_else(|| io::Error::other("Comando vazio."))?;
+    let mut command = portable_pty::CommandBuilder::new(program);
+    command.args(args);
+    command.cwd(&executable.folder);
+    run_conpty(command, input, progress, cancel)
+}
+
+#[cfg(windows)]
+fn run_conpty(
+    command: portable_pty::CommandBuilder,
+    input: mpsc::Receiver<Vec<u8>>,
+    progress: &Mutex<Progress>,
+    cancel: &AtomicBool,
+) -> io::Result<Option<i32>> {
+    use std::io::{Read, Write};
+
+    let pair = portable_pty::native_pty_system()
+        .openpty(portable_pty::PtySize {
+            rows: 24,
+            cols: 100,
+            pixel_width: 0,
+            pixel_height: 0,
+        })
+        .map_err(io::Error::other)?;
+    let mut reader = pair.master.try_clone_reader().map_err(io::Error::other)?;
+    let mut writer = pair.master.take_writer().map_err(io::Error::other)?;
+    let mut child = pair.slave.spawn_command(command).map_err(io::Error::other)?;
+    drop(pair.slave);
+
+    let finished = AtomicBool::new(false);
+    std::thread::scope(|scope| {
+        // ConPTY uses synchronous pipes and may write while closing the console.
+        // Drain output independently of both the input writer and process wait.
+        scope.spawn(move || {
+            let mut bytes = [0; 4096];
+            while let Ok(count) = reader.read(&mut bytes) {
+                if count == 0 {
+                    break;
+                }
+                if let Ok(mut state) = progress.lock() {
+                    state.terminal.extend_from_slice(&bytes[..count]);
+                    let extra = state.terminal.len().saturating_sub(MAX_TERMINAL_BYTES);
+                    state.terminal.drain(..extra);
+                }
+            }
+        });
+        let finished = &finished;
+        scope.spawn(move || {
+            while !finished.load(Ordering::Relaxed) {
+                match input.recv_timeout(Duration::from_millis(25)) {
+                    Ok(bytes) => {
+                        // The browser sends Unix terminal controls. Windows
+                        // console input uses Enter after Ctrl+Z to request EOF.
+                        let mut keys = Vec::with_capacity(bytes.len());
+                        for byte in bytes {
+                            match byte {
+                                b'\n' => keys.push(b'\r'),
+                                4 => keys.extend_from_slice(&[26, b'\r']),
+                                127 => keys.push(8),
+                                _ => keys.push(byte),
+                            }
+                        }
+                        if writer.write_all(&keys).is_err() {
+                            break;
+                        }
+                    }
+                    Err(mpsc::RecvTimeoutError::Timeout) => {}
+                    Err(mpsc::RecvTimeoutError::Disconnected) => break,
+                }
+            }
+        });
+        if let Ok(mut state) = progress.lock() {
+            state.terminal_ready = true;
+        }
+        let status = loop {
+            match child.try_wait() {
+                Ok(Some(status)) => break Ok(Some(status.exit_code() as i32)),
+                Ok(None) if cancel.load(Ordering::Relaxed) => {
+                    break child.kill().and_then(|()| child.wait().map(|_| None));
+                }
+                Ok(None) => std::thread::sleep(Duration::from_millis(25)),
+                Err(error) => break Err(error),
+            }
+        };
+        finished.store(true, Ordering::Relaxed);
+        drop(pair.master);
+        status
+    })
+}
+
+#[cfg(not(any(unix, windows)))]
 fn free_run(
     _: &Path,
     _: LanguagesSettings,
@@ -525,6 +636,40 @@ fn free_run(
     _: &AtomicBool,
 ) -> io::Result<Option<i32>> {
     Err(io::Error::other(
-        "A execução livre no navegador requer um pseudoterminal Unix.",
+        "A execução livre no navegador requer um pseudoterminal compatível.",
     ))
+}
+
+#[cfg(all(test, windows))]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn conpty_accepts_input_and_collects_output() {
+        let mut command = portable_pty::CommandBuilder::new("powershell.exe");
+        command.args([
+            "-NoLogo",
+            "-NoProfile",
+            "-Command",
+            "$line = [Console]::ReadLine(); [Console]::WriteLine('recebido: ' + $line)",
+        ]);
+        let (send, input) = mpsc::channel();
+        send.send(b"42\n".to_vec()).unwrap();
+        let progress = Mutex::new(Progress::default());
+        let cancelled = Arc::new(AtomicBool::new(false));
+        let watchdog = cancelled.clone();
+        let (done, finished) = mpsc::channel::<()>();
+        let timer = std::thread::spawn(move || {
+            if finished.recv_timeout(Duration::from_secs(20)).is_err() {
+                watchdog.store(true, Ordering::Relaxed);
+            }
+        });
+        let result = run_conpty(command, input, &progress, &cancelled);
+        let _ = done.send(());
+        timer.join().unwrap();
+        assert_eq!(result.unwrap(), Some(0));
+        let state = progress.into_inner().unwrap();
+        let output = String::from_utf8_lossy(&state.terminal);
+        assert!(output.contains("recebido: 42"), "{output:?}");
+    }
 }
