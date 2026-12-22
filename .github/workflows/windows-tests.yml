@@ -1,0 +1,31 @@
+name: Windows tests
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: windows-2022
+    steps:
+      - uses: actions/checkout@v4
+      - name: Run portable tests
+        run: >
+          cargo +stable test --locked
+          --test catalog
+          --test chart
+          --test error
+          --test run_service
+          --test selector
+          --test styled_text
+          --test xp
+      - name: Exercise the native CLI
+        run: |
+          cargo +stable test --locked --test cli_exit repo_list_uses_index_tasks_and_filters_downloaded -- --exact
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          cargo +stable test --locked --test cli_exit config_set_and_reset_use_injected_global_directory -- --exact
