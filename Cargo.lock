@@ -937,6 +937,7 @@ dependencies = [
  "toml",
  "toml_edit",
  "unicode-normalization",
+ "windows-sys 0.59.0",
 ]
 
 [[package]]

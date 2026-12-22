@@ -190,6 +190,10 @@ fn execute(
             error
         }
     })?;
+    #[cfg(windows)]
+    let mut job = (timeout.is_some() || cancelled.is_some())
+        .then(|| windows_job::attach(&child).ok())
+        .flatten();
     let stdin = child.stdin.take();
     let input = input.as_bytes().to_vec();
     let stdin_writer = thread::spawn(move || {
@@ -223,11 +227,15 @@ fn execute(
                     libc::kill(-(child.id() as libc::pid_t), libc::SIGKILL);
                 }
             }
+            #[cfg(windows)]
+            drop(job.take());
             let _ = child.kill();
             break child.wait()?;
         }
         thread::sleep(Duration::from_millis(5));
     };
+    #[cfg(windows)]
+    drop(job);
     if interrupted {
         return Err(io::Error::new(
             io::ErrorKind::Interrupted,
@@ -264,6 +272,48 @@ fn execute(
         stderr,
         timed_out,
     })
+}
+
+#[cfg(windows)]
+mod windows_job {
+    use std::{
+        io,
+        os::windows::io::{AsRawHandle, FromRawHandle, OwnedHandle},
+        process::Child,
+        ptr,
+    };
+    use windows_sys::Win32::System::JobObjects::{
+        AssignProcessToJobObject, CreateJobObjectW, JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE,
+        JOBOBJECT_EXTENDED_LIMIT_INFORMATION, JobObjectExtendedLimitInformation,
+        SetInformationJobObject,
+    };
+
+    pub(super) fn attach(child: &Child) -> io::Result<OwnedHandle> {
+        // SAFETY: the unnamed job has default security attributes.
+        let handle = unsafe { CreateJobObjectW(ptr::null(), ptr::null()) };
+        if handle.is_null() {
+            return Err(io::Error::last_os_error());
+        }
+        // SAFETY: the successful call returned a handle owned by this process.
+        let job = unsafe { OwnedHandle::from_raw_handle(handle) };
+        // SAFETY: the structure contains C integer fields whose defaults are zero.
+        let mut limits: JOBOBJECT_EXTENDED_LIMIT_INFORMATION = unsafe { std::mem::zeroed() };
+        limits.BasicLimitInformation.LimitFlags = JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE;
+        // SAFETY: the job and child handles are live and limits matches the information class.
+        unsafe {
+            if SetInformationJobObject(
+                handle,
+                JobObjectExtendedLimitInformation,
+                (&raw const limits).cast(),
+                std::mem::size_of_val(&limits) as u32,
+            ) == 0
+                || AssignProcessToJobObject(handle, child.as_raw_handle()) == 0
+            {
+                return Err(io::Error::last_os_error());
+            }
+        }
+        Ok(job)
+    }
 }
 
 fn read_all(mut stream: impl Read) -> io::Result<Vec<u8>> {
