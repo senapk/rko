@@ -38,6 +38,8 @@ use tko::{
 
 #[path = "../tui/mod.rs"]
 mod tui;
+#[path = "../web/mod.rs"]
+mod web;
 
 type Result<T> = std::result::Result<T, Box<dyn Error>>;
 
@@ -198,6 +200,16 @@ enum Command {
     /// Browse the task tree in the terminal.
     Play {
         folder: Option<PathBuf>,
+    },
+    /// Serve the repository task tree in a local browser.
+    Web {
+        folder: Option<PathBuf>,
+        /// Export a standalone HTML file instead of starting the server.
+        #[arg(short, long)]
+        output: Option<PathBuf>,
+        /// Local HTTP port. Use 0 to choose an available port.
+        #[arg(long, default_value_t = 8765)]
+        port: u16,
     },
     #[command(name = "run-command")]
     Execute {
@@ -535,6 +547,30 @@ fn run() -> Result<()> {
                 .ok_or_else(|| TkoError::new(ErrorKind::NotFound, NO_REPOSITORY))?;
             let workspace = WorkspaceService::new(repository.clone()).load(false)?;
             tui::play(&workspace, repository, preferences_store())?;
+            Ok(())
+        }
+        Command::Web {
+            folder,
+            output: file,
+            port,
+        } => {
+            let repository = Repository::open(folder.as_deref().unwrap_or(Path::new(".")))
+                .ok_or_else(|| TkoError::new(ErrorKind::NotFound, NO_REPOSITORY))?;
+            let workspace = WorkspaceService::new(repository.clone()).load(false)?;
+            let root = &repository.paths.root_dir;
+            let name = root
+                .file_name()
+                .unwrap_or(root.as_os_str())
+                .to_string_lossy()
+                .into_owned();
+            if let Some(file) = file {
+                web::export(&workspace, &name, &file)?;
+                print_styled_lines(vec![presentation::path_result(
+                    &file.canonicalize()?.display().to_string(),
+                )]);
+            } else {
+                web::serve(workspace, repository, name, port, preferences_store())?;
+            }
             Ok(())
         }
         Command::Execute {

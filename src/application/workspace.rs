@@ -43,12 +43,21 @@ impl<C: GitClient> WorkspaceService<C> {
     }
 
     pub fn load(&self, refresh: bool) -> Result<Workspace, TkoError> {
+        let language = super::language::current(&self.sources.repository)?;
+        self.load_for_language(refresh, &language)
+    }
+
+    pub(super) fn load_for_language(
+        &self,
+        refresh: bool,
+        language: &str,
+    ) -> Result<Workspace, TkoError> {
         let config = self.sources.repository.load_config()?;
         let catalogs = config
             .profile
             .sources
             .keys()
-            .map(|label| self.sources.catalog(label, refresh))
+            .map(|label| self.sources.catalog_with_language(label, refresh, language))
             .collect::<Result<Vec<_>, _>>()?;
         Ok(Workspace { catalogs })
     }

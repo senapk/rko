@@ -1,6 +1,8 @@
 pub mod assessment;
+pub mod editor;
 pub mod index;
 pub mod index_download;
+pub mod language;
 pub mod markdown;
 pub mod run;
 pub mod session;

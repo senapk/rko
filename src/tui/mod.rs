@@ -5,7 +5,7 @@ mod highlight;
 mod markdown;
 mod palette;
 mod panel;
-mod tester;
+pub(crate) mod tester;
 mod tree;
 
 use crossterm::{
@@ -266,6 +266,7 @@ pub fn play(
     let mut notice = String::new();
     let mut commands: Option<palette::Palette> = None;
     let config_path = repository.paths.config_file();
+    let mut current_language = tko::application::language::current(&repository)?;
     let mut document = read_repository_document(&config_path)?;
     let mut left_panel_percent = DEFAULT_PANEL_PERCENT;
     let mut panel = panel::Panel::default();
@@ -394,7 +395,14 @@ pub fn play(
                     _ if !selected_text.is_empty() => "Ctrl+C copy selection  Esc clear".to_owned(),
                     Some(query) => format!("/ {}  ↑/↓ choose  Enter focus  Esc cancel", query),
                     None if !notice.is_empty() => notice.clone(),
-                    None => "P Paleta  / Buscar  Tab Alternar foco".to_owned(),
+                    None => format!(
+                        "P Paleta  / Buscar  Tab Alternar foco  L Idioma ({})",
+                        if current_language.is_empty() {
+                            "não definido"
+                        } else {
+                            &current_language
+                        }
+                    ),
                 }),
                 footer,
             );
@@ -540,6 +548,36 @@ pub fn play(
                 palette::Outcome::Run(action) => match action {
                     palette::Action::Open(tab) => panel.open(tab, &repository),
                     palette::Action::ActivateTask => activate_from_palette = true,
+                    palette::Action::LanguageMenu => {
+                        commands = Some(palette::Palette::for_languages(
+                            tko::application::language::options(&preferences.languages_path()),
+                            &current_language,
+                        ));
+                    }
+                    palette::Action::SetLanguage(index) => {
+                        if let Some(language) = active.language(index).map(str::to_owned) {
+                            match tko::application::language::select(
+                                &repository,
+                                &preferences.languages_path(),
+                                &language,
+                            ) {
+                                Ok(updated) => {
+                                    let state = tree.saved_state();
+                                    workspace = updated;
+                                    tree = Tree::new(&workspace);
+                                    tree.restore(state);
+                                    current_language = language;
+                                    panel.reload(&repository);
+                                    notice = format!(
+                                        "Idioma: {}",
+                                        tko::application::language::label(&current_language)
+                                    );
+                                }
+                                Err(error) => notice = error.to_string(),
+                            }
+                            commands = None;
+                        }
+                    }
                     palette::Action::Expand(expanded) => {
                         tree.set_all_expanded(expanded);
                         panel.focus_tree();
@@ -549,6 +587,18 @@ pub fn play(
             if !activate_from_palette {
                 continue;
             }
+        }
+        if tree.search_text().is_none()
+            && matches!(&input, Event::Key(key) if key.kind == KeyEventKind::Press
+                && key.code == KeyCode::Char('L')
+                && !key.modifiers.intersects(KeyModifiers::CONTROL | KeyModifiers::ALT))
+        {
+            selection = None;
+            commands = Some(palette::Palette::for_languages(
+                tko::application::language::options(&preferences.languages_path()),
+                &current_language,
+            ));
+            continue;
         }
         if palette::shortcut(&input) && tree.search_text().is_none() {
             selection = None;

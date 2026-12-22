@@ -25,6 +25,7 @@ pub struct CatalogTask {
     pub external: bool,
     pub origin_url: Option<String>,
     pub downloaded: bool,
+    pub available_locally: bool,
     pub xp: f64,
     pub percent: f64,
     pub feedback: bool,
@@ -185,6 +186,7 @@ fn parse_catalog_task(
         external: external || remote,
         origin_url: remote.then_some(link),
         downloaded: false,
+        available_locally: false,
         xp: if evaluation == EvalMode::None {
             0.0
         } else {
@@ -269,7 +271,7 @@ fn time(minutes: u64) -> String {
     }
 }
 
-fn xp_text(xp: f64) -> String {
+pub fn xp_text(xp: f64) -> String {
     if xp < 10.0 {
         format!("{:.1}", (xp * 10.0).trunc() / 10.0)
     } else {

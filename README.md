@@ -34,6 +34,7 @@ Execute `rko play` ou `rko open` dentro de um repositório TKO.
 | `g`, `l`, `p` | Abrir ou selecionar Graph, Log ou Preview |
 | `x` | Fechar a aba visível |
 | `P` / `Ctrl+P` | Abrir a paleta de comandos |
+| `L` | Trocar a linguagem de programação do repositório |
 | `[` / `]` | Recolher ou expandir todas as quests |
 | `Tab` / `Shift+Tab` | Percorrer o foco nos dois sentidos |
 | `↑` / `↓` | Navegar na árvore ou rolar a aba em foco |
@@ -54,3 +55,15 @@ A CLI atual valida parsing TIO, importação/exportação VPL/cases, TOML com in
 ### Ativação de tarefas na TUI
 
 Na árvore, `Enter` expande ou recolhe uma quest. Em uma tarefa externa ainda ausente, baixa a atividade e continua a abertura. Para tarefas avaliáveis sem solução no idioma configurado, cria `src/<idioma>/draft.<ext>` sem sobrescrever arquivos. Com uma solução disponível, abre o Tester e executa os casos. No Tester, use as setas para selecionar um caso, `r` para repetir e `Esc` para voltar.
+
+## Catálogo no navegador
+
+`rko web [pasta]` inicia um servidor em `http://127.0.0.1:8765/`. Abra esse endereço no navegador para buscar tarefas, expandir quests e consultar progresso, autoavaliação e tempo. Use `--port` para escolher outra porta e `Ctrl+C` para encerrar o servidor.
+
+No catálogo web, use **Linguagem** para trocar o idioma dos rascunhos e das soluções. A seleção é compartilhada com a TUI.
+
+No servidor local, **Baixar** traz uma atividade externa para o repositório. **Autoavaliar** abre o formulário ao lado da tarefa quando seus arquivos estão disponíveis.
+
+Para exportar uma captura do catálogo em HTML, use `rko web [pasta] --output rko-web.html`.
+
+Em uma atividade de código disponível, **Executar** abre o Tester no navegador. Em **Testes**, selecione um caso para consultar o diff ou fixe o caso para executar só ele. Em **Execução livre**, escreva no campo de entrada ou digite diretamente no painel de saída. O servidor usa um pseudoterminal em sistemas Unix e mantém uma execução ativa por vez.

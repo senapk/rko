@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.1.6 — 2026-12-21
+
+- Add `rko web` to serve the task catalog on localhost, with a configurable port and standalone HTML export.
+- Search tasks, expand or collapse all quests, and see XP, progress, time, download, and self-assessment status in the browser. Download activities and submit self-assessments from the catalog.
+- Add a browser Tester with case selection and locking, configurable timeouts, and colored diffs in vertical or side-by-side layouts.
+- Run solutions interactively in the browser through a Unix pseudoterminal and open solution files in the configured editor from the Tester.
+- Share the repository's programming language setting between the web interface and the TUI.
+
 ## 0.1.5 — 2026-12-21
 
 - Run Tester cases in a background thread and update the compact result header as cases finish.

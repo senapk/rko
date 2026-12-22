@@ -62,25 +62,7 @@ pub(super) struct Tester {
     diff_mode: DiffMode,
 }
 
-fn language(repository: &Repository) -> io::Result<String> {
-    let text = fs::read_to_string(repository.paths.config_file())?;
-    let config: toml::Value = toml::from_str(&text).map_err(io::Error::other)?;
-    Ok(config
-        .get("profile")
-        .and_then(|v| v.get("language"))
-        .and_then(toml::Value::as_str)
-        .filter(|s| !s.is_empty())
-        .or_else(|| {
-            config
-                .get("preferences")
-                .and_then(|v| v.get("lang"))
-                .and_then(toml::Value::as_str)
-        })
-        .unwrap_or("")
-        .to_owned())
-}
-
-fn solution(folder: &Path, lang: &str) -> Option<PathBuf> {
+pub(crate) fn solution(folder: &Path, lang: &str) -> Option<PathBuf> {
     if lang.is_empty() || !lang.chars().all(|c| c.is_ascii_alphanumeric()) {
         return None;
     }
@@ -110,7 +92,11 @@ fn solution(folder: &Path, lang: &str) -> Option<PathBuf> {
     None
 }
 
-fn create_draft(folder: &Path, lang: &str, settings: &LanguagesSettings) -> io::Result<PathBuf> {
+pub(crate) fn create_draft(
+    folder: &Path,
+    lang: &str,
+    settings: &LanguagesSettings,
+) -> io::Result<PathBuf> {
     let setup = settings
         .get(lang)
         .ok_or_else(|| io::Error::other("Select a supported language first."))?;
@@ -146,7 +132,7 @@ pub(super) fn activate(
     if task.evaluation == EvalMode::None {
         return Ok(Activation::Preview);
     }
-    let lang = language(repository)?;
+    let lang = tko::application::language::current(repository)?;
     let settings = LanguagesSettings::load_with_fallback(
         global_languages,
         &folder.join("programming-languages.toml"),
@@ -237,47 +223,12 @@ impl Tester {
     }
 
     pub fn open_files(&self, editor: &str) -> io::Result<()> {
-        let command =
-            shlex::split(editor).ok_or_else(|| io::Error::other("Comando do editor inválido."))?;
-        let (program, args) = command
-            .split_first()
-            .ok_or_else(|| io::Error::other("Nenhum editor configurado."))?;
-        let language = self
-            .solution
-            .extension()
-            .and_then(|ext| ext.to_str())
-            .unwrap_or("");
-        let source_dir = self.solution.parent().unwrap_or(&self.folder);
-        let mut files = vec![self.solution.clone()];
-        for entry in fs::read_dir(source_dir)? {
-            let path = entry?.path();
-            let extension = path.extension().and_then(|ext| ext.to_str()).unwrap_or("");
-            let relevant = extension == language
-                || extension == "md"
-                || matches!((language, extension), ("c" | "cpp", "h") | ("cpp", "hpp"));
-            if relevant
-                && path.is_file()
-                && !path
-                    .file_name()
-                    .is_some_and(|name| name.to_string_lossy().starts_with('_'))
-            {
-                files.push(path);
-            }
-        }
-        let readme = self.folder.join("README.md");
-        if readme.is_file() {
-            files.push(readme);
-        }
-        files.sort();
-        files.dedup();
-        let status = std::process::Command::new(program)
-            .args(args)
-            .args(files)
-            .current_dir(&self.folder)
-            .status()
-            .map_err(|error| {
-                io::Error::other(format!("Não foi possível abrir {program}: {error}"))
-            })?;
+        let mut command =
+            tko::application::editor::task_files(editor, &self.folder, Some(&self.solution))?;
+        let program = command.get_program().to_string_lossy().into_owned();
+        let status = command.status().map_err(|error| {
+            io::Error::other(format!("Não foi possível abrir {program}: {error}"))
+        })?;
         if !status.success() {
             return Err(io::Error::other(format!(
                 "O editor {program} terminou com {status}."

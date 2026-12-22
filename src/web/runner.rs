@@ -1,0 +1,530 @@
+use std::{
+    io,
+    path::{Path, PathBuf},
+    sync::{
+        Arc, Mutex,
+        atomic::{AtomicBool, Ordering},
+        mpsc,
+    },
+    time::Duration,
+};
+
+use serde::Deserialize;
+use serde_json::{Value, json};
+use tko::{
+    application::{
+        run::{self, ReportedCase, RunObserver},
+        task::TaskService,
+        workspace::WorkspaceService,
+    },
+    case::Case,
+    catalog::{CatalogTask, EvalMode},
+    config::LanguagesSettings,
+    executor::{self, CommandRunner, Execution},
+    preferences::PreferencesStore,
+    presentation::{self, DiffMode},
+    repository::Repository,
+};
+
+use crate::tui::tester::{create_draft, solution};
+
+const MAX_TERMINAL_BYTES: usize = 256 * 1024;
+
+#[derive(Deserialize)]
+pub struct RunRequest {
+    pub reference: String,
+    #[serde(default)]
+    pub free: bool,
+    pub case: Option<usize>,
+    pub timeout: Option<u64>,
+}
+
+#[derive(Deserialize)]
+pub struct RunControl {
+    pub id: u64,
+    pub input: Option<String>,
+    pub width: Option<usize>,
+    pub case: Option<usize>,
+    #[serde(default)]
+    pub side: bool,
+}
+
+struct TaskFiles {
+    folder: PathBuf,
+    language: String,
+    solution: Option<PathBuf>,
+    settings: LanguagesSettings,
+}
+
+fn task_files(
+    repository: &Repository,
+    task: &CatalogTask,
+    preferences: &PreferencesStore,
+) -> io::Result<TaskFiles> {
+    if task.evaluation == EvalMode::None {
+        return Err(io::Error::other("Esta atividade é de leitura."));
+    }
+    let folder = TaskService::new(WorkspaceService::new(repository.clone()))
+        .resolve_folder(task)
+        .map_err(io::Error::other)?;
+    if !folder.join("README.md").is_file() {
+        return Err(io::Error::other("Baixe a atividade antes de executar."));
+    }
+    let language = tko::application::language::current(repository)?;
+    let settings = LanguagesSettings::load_with_fallback(
+        &preferences.languages_path(),
+        &folder.join("programming-languages.toml"),
+    );
+    let solution = solution(&folder, &language);
+    Ok(TaskFiles {
+        folder,
+        language,
+        settings,
+        solution,
+    })
+}
+
+fn load_cases(folder: &Path) -> io::Result<Vec<Case>> {
+    Ok(
+        tko::loader::discover(folder, tko::loader::DEFAULT_DIRECTORY_PATTERN)
+            .map_err(|error| io::Error::other(error.to_string()))?
+            .into_iter()
+            .map(|item| item.case)
+            .collect(),
+    )
+}
+
+pub fn open_files(
+    repository: &Repository,
+    task: &CatalogTask,
+    preferences: &PreferencesStore,
+) -> io::Result<()> {
+    use std::process::Stdio;
+
+    let files = task_files(repository, task, preferences)?;
+    let editor = preferences.load()?.editor;
+    let mut command =
+        tko::application::editor::task_files(&editor, &files.folder, files.solution.as_deref())?;
+    let program = command.get_program().to_string_lossy().into_owned();
+    let mut child = command
+        .stdin(Stdio::null())
+        .stdout(Stdio::null())
+        .stderr(Stdio::null())
+        .spawn()
+        .map_err(|error| io::Error::other(format!("Não foi possível abrir {program}: {error}")))?;
+    std::thread::spawn(move || {
+        let _ = child.wait();
+    });
+    Ok(())
+}
+
+pub fn describe(
+    repository: &Repository,
+    task: &CatalogTask,
+    preferences: &PreferencesStore,
+    draft: bool,
+) -> io::Result<Value> {
+    let mut files = task_files(repository, task, preferences)?;
+    if draft && files.solution.is_none() {
+        files.solution = Some(create_draft(
+            &files.folder,
+            &files.language,
+            &files.settings,
+        )?);
+    }
+    let cases = load_cases(&files.folder)?;
+    Ok(json!({
+        "title": task.title, "language": files.language,
+        "solution": files.solution.as_ref().and_then(|path| path.file_name()).map(|name| name.to_string_lossy()),
+        "cases": cases.iter().map(|case| &case.name).collect::<Vec<_>>(),
+        "timeout": preferences.load()?.timeout,
+    }))
+}
+
+#[derive(Default)]
+struct Progress {
+    results: Vec<(usize, Case, ReportedCase)>,
+    terminal: Vec<u8>,
+    terminal_ready: bool,
+    exit_code: Option<i32>,
+    error: Option<String>,
+    status: Option<String>,
+}
+
+pub struct Job {
+    pub id: u64,
+    pub reference: String,
+    pub full_suite: bool,
+    pub free: bool,
+    pub passed_percent: Option<u8>,
+    total: usize,
+    cancel: Arc<AtomicBool>,
+    progress: Arc<Mutex<Progress>>,
+    input: Option<mpsc::SyncSender<Vec<u8>>>,
+}
+
+struct Observer {
+    progress: Arc<Mutex<Progress>>,
+    indices: Vec<usize>,
+}
+
+impl RunObserver for Observer {
+    fn case_finished_with_input(&mut self, input: &Case, case: &ReportedCase) {
+        if let Ok(mut progress) = self.progress.lock() {
+            let index = self.indices[progress.results.len()];
+            progress.results.push((index, input.clone(), case.clone()));
+        }
+    }
+}
+
+struct BrowserRunner(Arc<AtomicBool>);
+
+impl CommandRunner for BrowserRunner {
+    fn run(
+        &self,
+        command: &[String],
+        input: &str,
+        folder: Option<&Path>,
+        timeout: Option<Duration>,
+    ) -> io::Result<Execution> {
+        executor::run_cancellable(command, input, folder, timeout, &self.0)
+    }
+}
+
+impl Job {
+    pub fn start(
+        id: u64,
+        repository: &Repository,
+        task: &CatalogTask,
+        preferences: &PreferencesStore,
+        request: RunRequest,
+    ) -> io::Result<Self> {
+        let files = task_files(repository, task, preferences)?;
+        let solution = files
+            .solution
+            .ok_or_else(|| io::Error::other("Crie um rascunho antes de executar."))?;
+        let cases = if request.free {
+            Vec::new()
+        } else {
+            load_cases(&files.folder)?
+        };
+        if !request.free && cases.is_empty() {
+            return Err(io::Error::other(
+                "A atividade não tem casos. Use Execução livre.",
+            ));
+        }
+        let indices: Vec<_> = match request.case {
+            Some(index) if !request.free && index < cases.len() => vec![index],
+            Some(_) => return Err(io::Error::other("Caso de teste inválido.")),
+            None => (0..cases.len()).collect(),
+        };
+        let total = indices.len();
+        let selected: Vec<_> = indices.iter().map(|&index| cases[index].clone()).collect();
+        let full_suite = !request.free && request.case.is_none();
+        let timeout = request.timeout.unwrap_or(preferences.load()?.timeout);
+        if timeout > 3600 {
+            return Err(io::Error::other("Limite de execução inválido."));
+        }
+        let cancel = Arc::new(AtomicBool::new(false));
+        let progress = Arc::new(Mutex::new(Progress::default()));
+        let (send, receive) = mpsc::sync_channel(64);
+        let repository = repository.clone();
+        let reference = request.reference.clone();
+        let worker_cancel = cancel.clone();
+        let worker_progress = progress.clone();
+        std::thread::Builder::new().name("rko-web-run".into()).spawn(move || {
+            let runner = BrowserRunner(worker_cancel.clone());
+            let result = if request.free {
+                free_run(&solution, files.settings, runner, receive, &worker_progress, &worker_cancel)
+                    .and_then(|code| {
+                        if let Ok(mut progress) = worker_progress.lock() {
+                            progress.exit_code = code;
+                        }
+                        repository.append_history(&reference, &json!({
+                            "schema_version": 1,
+                            "timestamp": chrono::Utc::now().to_rfc3339(),
+                            "type": "free_execution", "reference": reference, "exit_code": code,
+                            "interrupted": worker_cancel.load(Ordering::Relaxed)
+                        }))?;
+                        Ok(None)
+                    })
+            } else {
+                let mut observer = Observer { progress: worker_progress.clone(), indices };
+                run::execute_solution_with_settings(
+                    &solution, &selected, timeout, runner, &mut observer, files.settings,
+                ).and_then(|report| {
+                    if !worker_cancel.load(Ordering::Relaxed) {
+                        repository.append_history(&reference, &json!({
+                            "schema_version": 1,
+                            "timestamp": chrono::Utc::now().to_rfc3339_opts(chrono::SecondsFormat::Millis, true),
+                            "type": if full_suite { "execution" } else { "locked_execution" },
+                            "reference": reference,
+                            "case_index": request.case.map(|index| index + 1),
+                            "report": report,
+                        }))?;
+                    }
+                    if let Some(error) = report.compile_error {
+                        return Err(io::Error::other(error));
+                    }
+                    Ok(full_suite.then_some(report.percent))
+                })
+            };
+            if let Ok(mut progress) = worker_progress.lock() {
+                let cancelled = worker_cancel.load(Ordering::Relaxed);
+                progress.status = Some(if cancelled { "Interrompida" }
+                    else if result.is_err() { "Falhou" } else { "Concluída" }.into());
+                if request.free && !cancelled && result.is_ok() {
+                    progress.status = Some(match progress.exit_code {
+                        Some(0) => "Concluída".into(),
+                        Some(code) => format!("Terminou com código {code}"),
+                        None => "Processo encerrado por sinal".into(),
+                    });
+                }
+                match result {
+                    Ok(Some(percent)) if !cancelled => {
+                        // The full-suite progress is returned separately from individual cases.
+                        progress.status = Some(format!("Concluída · {percent}%"));
+                    }
+                    Err(error) if !cancelled => progress.error = Some(error.to_string()),
+                    _ => {}
+                }
+            }
+        })?;
+        Ok(Self {
+            id,
+            reference: request.reference,
+            full_suite,
+            free: request.free,
+            passed_percent: None,
+            total,
+            cancel,
+            progress,
+            input: request.free.then_some(send),
+        })
+    }
+
+    pub fn active(&self) -> bool {
+        self.progress
+            .lock()
+            .is_ok_and(|progress| progress.status.is_none())
+    }
+
+    pub fn stop(&self) {
+        self.cancel.store(true, Ordering::Relaxed);
+    }
+
+    pub fn write(&self, input: String) -> io::Result<()> {
+        if input.len() > 4096 {
+            return Err(io::Error::other("Entrada longa demais."));
+        }
+        self.input
+            .as_ref()
+            .filter(|_| self.active())
+            .ok_or_else(|| io::Error::other("O terminal não está ativo."))?
+            .try_send(input.into_bytes())
+            .map_err(io::Error::other)
+    }
+
+    pub fn status(&mut self, request: &RunControl) -> io::Result<Value> {
+        let progress = self
+            .progress
+            .lock()
+            .map_err(|_| io::Error::other("Execução indisponível."))?;
+        let done = progress.status.is_some();
+        let cases: Vec<_> = progress
+            .results
+            .iter()
+            .map(|(index, _, result)| {
+                json!({
+                    "index": index, "status": result.execution.status,
+                })
+            })
+            .collect();
+        let passed = progress
+            .results
+            .iter()
+            .filter(|(_, _, result)| result.execution.status == executor::CaseStatus::Success)
+            .count();
+        if done
+            && self.full_suite
+            && !self.cancel.load(Ordering::Relaxed)
+            && progress.error.is_none()
+            && self.total > 0
+        {
+            self.passed_percent = Some((passed * 100 / self.total) as u8);
+        }
+        let selected = request.case.and_then(|index| {
+            progress
+                .results
+                .iter()
+                .find(|(candidate, _, _)| *candidate == index)
+        });
+        let output = selected.map(|(_, input, result)| {
+            presentation::build_case_output(
+                input,
+                result,
+                if request.side {
+                    DiffMode::Side
+                } else {
+                    DiffMode::Down
+                },
+                request.width.unwrap_or(80).clamp(24, 180),
+            )
+        });
+        let difference = selected
+            .and_then(|(_, input, result)| presentation::first_case_difference(input, result))
+            .map(|(line, column)| json!({"line": line, "column": column}));
+        Ok(json!({
+            "done": done, "mode": if self.free { "free" } else { "tests" },
+            "status": progress.status.as_deref().unwrap_or("Executando…"),
+            "error": progress.error, "cases": cases, "passed": passed, "total": self.total,
+            "terminal": String::from_utf8_lossy(&progress.terminal),
+            "terminal_ready": progress.terminal_ready && !done,
+            "output": output, "difference": difference,
+        }))
+    }
+}
+
+#[cfg(unix)]
+fn free_run(
+    solution: &Path,
+    settings: LanguagesSettings,
+    runner: BrowserRunner,
+    input: mpsc::Receiver<Vec<u8>>,
+    progress: &Arc<Mutex<Progress>>,
+    cancel: &AtomicBool,
+) -> io::Result<Option<i32>> {
+    use std::{
+        fs::File,
+        io::{Read, Write},
+        os::{
+            fd::{AsRawFd, FromRawFd},
+            unix::process::CommandExt,
+        },
+        process::{Command, Stdio},
+    };
+    let mut solver =
+        tko::solver::SolverBuilder::with_runner(vec![solution.to_owned()], settings, runner)?;
+    solver.prepare()?;
+    if let Some(error) = solver.compile_error() {
+        return Err(io::Error::other(error));
+    }
+    let executable = solver
+        .executable()
+        .ok_or_else(|| io::Error::other("Solução indisponível."))?;
+    let (program, args) = executable
+        .command
+        .split_first()
+        .ok_or_else(|| io::Error::other("Comando vazio."))?;
+
+    let mut master = -1;
+    let mut slave = -1;
+    let size = libc::winsize {
+        ws_row: 24,
+        ws_col: 100,
+        ws_xpixel: 0,
+        ws_ypixel: 0,
+    };
+    // SAFETY: openpty initializes both descriptors on success, then File owns them.
+    if unsafe {
+        libc::openpty(
+            &mut master,
+            &mut slave,
+            std::ptr::null_mut(),
+            std::ptr::null(),
+            &size,
+        )
+    } < 0
+    {
+        return Err(io::Error::last_os_error());
+    }
+    let mut master = unsafe { File::from_raw_fd(master) };
+    let slave = unsafe { File::from_raw_fd(slave) };
+    // SAFETY: fcntl updates the valid master descriptor. Nonblocking writes keep cancellation responsive.
+    if unsafe { libc::fcntl(master.as_raw_fd(), libc::F_SETFL, libc::O_NONBLOCK) } < 0 {
+        return Err(io::Error::last_os_error());
+    }
+    let master_fd = master.as_raw_fd();
+    let mut reader = master.try_clone()?;
+    let mut command = Command::new(program);
+    command
+        .args(args)
+        .current_dir(&executable.folder)
+        .env("TERM", "dumb")
+        .stdin(Stdio::from(slave.try_clone()?))
+        .stdout(Stdio::from(slave.try_clone()?))
+        .stderr(Stdio::from(slave));
+    // SAFETY: only async-signal-safe system calls run in the child before exec.
+    unsafe {
+        command.pre_exec(move || {
+            if libc::setsid() < 0 || libc::ioctl(0, libc::TIOCSCTTY, 0) < 0 {
+                return Err(io::Error::last_os_error());
+            }
+            libc::close(master_fd);
+            #[cfg(target_os = "linux")]
+            if libc::prctl(libc::PR_SET_PDEATHSIG, libc::SIGKILL) < 0 {
+                return Err(io::Error::last_os_error());
+            }
+            Ok(())
+        });
+    }
+    let mut child = command.spawn()?;
+    drop(command);
+    if let Ok(mut progress) = progress.lock() {
+        progress.terminal_ready = true;
+    }
+    let mut pending: Vec<u8> = Vec::new();
+    let mut bytes = [0; 4096];
+    let mut status = None;
+    loop {
+        for _ in 0..16 {
+            match reader.read(&mut bytes) {
+                Ok(0) => break,
+                Ok(n) => {
+                    if let Ok(mut state) = progress.lock() {
+                        state.terminal.extend_from_slice(&bytes[..n]);
+                        let extra = state.terminal.len().saturating_sub(MAX_TERMINAL_BYTES);
+                        state.terminal.drain(..extra);
+                    }
+                }
+                Err(_) => break,
+            }
+        }
+        if let Some(exit) = status {
+            return Ok(std::process::ExitStatus::code(&exit));
+        }
+        status = child.try_wait()?;
+        if status.is_none() && cancel.load(Ordering::Relaxed) {
+            // SAFETY: setsid made this child the leader of its own process group.
+            unsafe {
+                libc::kill(-(child.id() as libc::pid_t), libc::SIGKILL);
+            }
+            status = Some(child.wait()?);
+        }
+        if pending.is_empty() {
+            pending = input.try_recv().unwrap_or_default();
+        }
+        if !pending.is_empty()
+            && let Ok(count) = master.write(&pending)
+        {
+            pending.drain(..count);
+        }
+        if status.is_none() {
+            std::thread::sleep(Duration::from_millis(25));
+        }
+    }
+}
+
+#[cfg(not(unix))]
+fn free_run(
+    _: &Path,
+    _: LanguagesSettings,
+    _: BrowserRunner,
+    _: mpsc::Receiver<Vec<u8>>,
+    _: &Arc<Mutex<Progress>>,
+    _: &AtomicBool,
+) -> io::Result<Option<i32>> {
+    Err(io::Error::other(
+        "A execução livre no navegador requer um pseudoterminal Unix.",
+    ))
+}

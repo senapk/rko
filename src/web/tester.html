@@ -1,0 +1,400 @@
+<!doctype html>
+<html lang="pt-BR">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>RKO · Execução</title>
+<style>
+:root{color-scheme:light;--ink:#172a24;--muted:#4b6257;--accent:#196047;--line:#d3ded6;--paper:#fff}
+*{box-sizing:border-box}
+body{margin:0;background:#f2f5ef;color:var(--ink);font:16px/1.5 system-ui,sans-serif}
+main{max-width:75rem;margin:auto;padding:clamp(1rem,4vw,3rem)}
+a{color:var(--accent)}
+header{margin-bottom:1.3rem}
+h1{font-size:clamp(1.8rem,5vw,2.6rem);line-height:1.15;margin:.5rem 0}
+#solution,#summary{color:var(--muted)}
+nav,.tester-tabs,.controls,.cases,.terminal-input{display:flex;flex-wrap:wrap;align-items:center;gap:.55rem}
+nav{border-bottom:1px solid var(--line);margin-bottom:1rem;padding-bottom:.7rem}
+button,input,textarea,select{font:inherit;border:1px solid var(--line);border-radius:.45rem;padding:.45rem .65rem;background:var(--paper);color:var(--ink)}
+button{cursor:pointer}
+button[aria-selected=true],button[aria-pressed=true],.primary{color:white;background:var(--accent);border-color:var(--accent)}
+button:disabled{opacity:.55;cursor:default}
+button:focus-visible,a:focus-visible,pre:focus-visible,input:focus-visible,textarea:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
+.cases{margin:.8rem 0}
+.cases button{padding:.2rem .5rem;font:600 .9rem ui-monospace,monospace}
+.cases button[data-status=SUCCESS]:not([aria-pressed=true]){color:#166239}
+.cases button[data-status=WRONG_OUTPUT]:not([aria-pressed=true]),.cases button[data-status=EXECUTION_ERROR]:not([aria-pressed=true]){color:#9d312b}
+pre{background:#18251f;color:#e7efe8;padding:1rem;border-radius:.5rem;min-height:11rem;max-height:55vh;overflow:auto;white-space:pre;line-height:1.5;tab-size:4;font:14px/1.5 ui-monospace,SFMono-Regular,Consolas,monospace}
+#result{font-variant-ligatures:none;font-kerning:none;letter-spacing:0;margin:.4rem 0 0;scrollbar-gutter:stable}
+.diff-heading{display:flex;flex-wrap:wrap;justify-content:space-between;gap:.25rem 1rem;align-items:baseline}
+.diff-heading h2{font-size:1rem;margin:0}
+#difference{color:#842819;font-weight:600;margin:0}
+#terminal{min-height:16rem;white-space:pre-wrap}
+.terminal-input textarea{flex:1;min-width:12rem;resize:vertical}
+#failure{color:#922f24;white-space:pre-wrap}
+#failure:empty,[hidden]{display:none!important}
+</style>
+<main>
+  <header><a href="/">← Atividades</a><h1 id="title">Execução</h1><p id="solution"></p></header>
+  <p id="failure" role="alert"></p>
+  <nav id="tester-navigation" aria-label="Controles do Tester" hidden>
+    <div class="tester-tabs" id="tester-tabs" role="tablist" aria-label="Modo de execução">
+      <button id="tests-tab" type="button" role="tab" aria-controls="tests">Testes</button>
+      <button id="free-tab" type="button" role="tab" aria-controls="free">Execução livre</button>
+    </div>
+    <button id="open-files" type="button">Ver arquivos</button>
+    <span id="editor-status" role="status"></span>
+  </nav>
+  <button id="draft" hidden type="button">Criar rascunho</button>
+  <div id="runner" hidden>
+    <p role="status" id="status"></p>
+    <section id="tests" role="tabpanel" aria-labelledby="tests-tab">
+      <div class="controls">
+        <button id="test" class="primary" type="button">Testar</button>
+        <button id="stop-tests" type="button" disabled>Parar</button>
+        <label>Limite <select id="timeout"><option value="1">1 s</option><option value="2">2 s</option><option value="4">4 s</option><option value="0">Sem limite</option></select></label>
+        <label>Diff <select id="diff"><option value="down">Vertical</option><option value="side">Lado a lado</option></select></label>
+        <button id="pin" type="button" aria-pressed="false">Fixar caso</button>
+      </div>
+      <p id="summary"></p>
+      <div class="cases" id="cases" aria-label="Casos de teste"></div>
+      <div class="diff-heading">
+        <h2 id="result-title">Resultado do caso</h2>
+        <p id="difference" hidden></p>
+      </div>
+      <pre id="result" tabindex="0" aria-labelledby="result-title"></pre>
+    </section>
+    <section id="free" role="tabpanel" aria-labelledby="free-tab" hidden>
+      <div class="controls">
+        <button id="execute" class="primary" type="button">Executar</button>
+        <button id="stop-free" type="button" disabled>Parar</button>
+      </div>
+      <pre id="terminal" tabindex="0" aria-label="Terminal interativo" aria-describedby="terminal-help"></pre>
+      <small id="terminal-help">Cole ou digite a entrada abaixo. Use <strong>Fim da entrada</strong> se a solução precisar ler até EOF.</small>
+      <form id="send" class="terminal-input">
+        <textarea id="command" rows="2" aria-label="Entrada da solução" placeholder="Digite ou cole a entrada da solução" disabled></textarea>
+        <button type="submit" disabled>Enviar</button>
+        <button id="send-eof" type="button" disabled>Fim da entrada</button>
+        <button id="interrupt" type="button" disabled>Ctrl+C</button>
+      </form>
+    </section>
+  </div>
+</main>
+<script>
+const byId = id => document.getElementById(id);
+const reference = new URLSearchParams(location.search).get('task') || '';
+let task;
+let job = null;
+let busy = false;
+let starting = false;
+let polling = false;
+let resumePoll = false;
+let pollTimer;
+let renderedDiff = '';
+const measure = document.createElement('canvas').getContext('2d');
+let mode = 'tests';
+let selected = 0;
+let locked = null;
+let results = [];
+let sent = Promise.resolve();
+let terminalReady = false;
+const palette = {g:'#8fe5a7',r:'#ff9a91',y:'#ffe295',b:'#9fcbff',c:'#8ee5db',m:'#edb6ff',s:'#a6b6ab',w:'#fff',k:'#121b17'};
+
+async function api(route, data) {
+  const response = await fetch('/api/tester/' + route, {
+    method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(data)
+  });
+  const result = await response.json();
+  if (!response.ok) throw new Error(result.error);
+  return result;
+}
+function failure(error) { byId('failure').textContent = error?.message || ''; }
+function selectMode(next) {
+  mode = next;
+  for (const tab of ['tests','free']) {
+    byId(tab).hidden = tab !== mode;
+    byId(tab+'-tab').setAttribute('aria-selected', tab === mode);
+  }
+  if (mode === 'tests' && job?.mode === 'tests') poll();
+}
+function controls() {
+  const active = busy || starting;
+  byId('test').disabled = active || !task?.cases.length;
+  byId('execute').disabled = active;
+  byId('stop-tests').disabled = !busy || job?.mode !== 'tests';
+  byId('stop-free').disabled = !busy || job?.mode !== 'free';
+  for (const field of byId('send').elements) field.disabled = !busy || job?.mode !== 'free' || !terminalReady;
+  byId('pin').disabled = active || !task?.cases.length;
+}
+function makeCases() {
+  const container = byId('cases');
+  container.replaceChildren(...task.cases.map((name, index) => {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.title = name || 'Caso ' + (index + 1);
+    button.addEventListener('click', () => {
+      if (selected !== index) {
+        selected = index;
+        renderDiff(null, null);
+        byId('result').scrollTop = 0;
+        byId('result').scrollLeft = 0;
+      }
+      paintCases();
+      if (job?.mode === 'tests') poll();
+    });
+    return button;
+  }));
+  paintCases();
+}
+function paintCases() {
+  const statuses = new Map(results.map(result => [result.index, result.status]));
+  const marks = {SUCCESS:'✓', WRONG_OUTPUT:'✗', EXECUTION_ERROR:'!'};
+  [...byId('cases').children].forEach((button,index) => {
+    const status = statuses.get(index);
+    button.textContent = String(index+1).padStart(2,'0') + (marks[status] || '·') + (locked === index ? ' 🔒' : '');
+    button.dataset.status = status || '';
+    button.setAttribute('aria-pressed', selected === index);
+  });
+}
+async function load(route = 'task') {
+  try {
+    task = await api(route, {reference});
+    byId('title').textContent = task.title || reference;
+    byId('solution').textContent = reference + (task.solution ? ' · ' + task.solution : ' · Sem rascunho');
+    byId('runner').hidden = !task.solution;
+    byId('draft').hidden = Boolean(task.solution);
+    byId('tester-navigation').hidden = false;
+    byId('tester-tabs').hidden = !task.solution;
+    byId('draft').disabled = !task.language;
+    if (!task.language) failure(new Error('Configure o idioma da tarefa no repositório.'));
+    const timeout = byId('timeout');
+    if (![...timeout.options].some(option => Number(option.value) === task.timeout)) {
+      timeout.add(new Option(task.timeout + ' s', task.timeout));
+    }
+    timeout.value = task.timeout;
+    selectMode(task.cases.length ? 'tests' : 'free');
+    makeCases();
+    renderDiff(null, null);
+    controls();
+  } catch (error) { failure(error); }
+}
+async function start(next) {
+  if (busy || starting) return;
+  failure();
+  starting = true;
+  controls();
+  try {
+    const {id} = await api('start', {
+      reference, free: next === 'free', case: next === 'tests' ? locked : null,
+      timeout: Number(byId('timeout').value)
+    });
+    job = {id, mode: next};
+    busy = true;
+    terminalReady = false;
+    results = [];
+    paintCases();
+    renderDiff(null, null);
+    byId('result').scrollTop = 0;
+    byId('terminal').textContent = '';
+    byId('status').textContent = 'Executando…';
+    if (next === 'free') {
+      byId('execute').textContent = 'Executar novamente';
+      byId('terminal').textContent = 'Iniciando o terminal…';
+    }
+    poll();
+  } catch (error) { failure(error); }
+  finally { starting = false; controls(); }
+}
+
+function diffWidth() {
+  const panel = byId('result');
+  if (!panel.clientWidth || !measure) return 80;
+  const style = getComputedStyle(panel);
+  measure.font = `${style.fontSize} ${style.fontFamily}`;
+  const pixels = panel.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight);
+  return Math.max(24, Math.min(180, Math.floor(pixels / measure.measureText('0').width)));
+}
+
+function renderDiff(lines, difference) {
+  const target = byId('result');
+  const heading = byId('result-title');
+  const caseName = task?.cases[selected];
+  heading.textContent = caseName
+    ? `Caso ${selected + 1} · ${caseName}`
+    : `Caso ${selected + 1}`;
+  const location = byId('difference');
+  location.hidden = !difference;
+  location.textContent = difference
+    ? `Primeira diferença: linha ${difference.line}, coluna ${difference.column}`
+    : '';
+
+  // Polling may return an unchanged diff. Keep its DOM and text selection intact.
+  const key = JSON.stringify([selected, lines, busy]);
+  if (key === renderedDiff) return;
+  renderedDiff = key;
+  if (!lines) {
+    target.textContent = busy ? 'Aguardando o resultado deste caso…' : 'Caso ainda não executado.';
+    return;
+  }
+
+  const fragment = document.createDocumentFragment();
+  lines.forEach((line, index) => {
+    if (index) fragment.append('\n');
+    for (const run of line.runs) {
+      const span = document.createElement('span');
+      const style = run.style;
+      span.textContent = run.text;
+      const fg = palette[style.foreground] || '#e7efe8';
+      const bg = palette[style.background?.toLowerCase()] || '#18251f';
+      if (style.foreground || style.reverse) span.style.color = style.reverse ? bg : fg;
+      if (style.background || style.reverse) span.style.backgroundColor = style.reverse ? fg : bg;
+      if (style.bold) span.style.fontWeight = 'bold';
+      if (style.italic) span.style.fontStyle = 'italic';
+      span.style.textDecorationLine = [style.underline && 'underline', style.strike && 'line-through'].filter(Boolean).join(' ');
+      fragment.append(span);
+    }
+  });
+  target.replaceChildren(fragment);
+}
+
+async function poll() {
+  clearTimeout(pollTimer);
+  if (!job) return;
+  if (polling) { resumePoll = true; return; }
+  polling = true;
+  const current = job;
+  const currentCase = selected;
+  const side = byId('diff').value === 'side';
+  const width = diffWidth();
+  try {
+    const result = await api('status', {
+      id: current.id, case: currentCase, side, width
+    });
+    if (current !== job) return;
+    busy = !result.done;
+    byId('status').textContent = result.status;
+    if (result.error) failure(new Error(result.error));
+    if (current.mode === 'tests') {
+      results = result.cases;
+      paintCases();
+      byId('summary').textContent = result.passed + '/' + result.total + ' aprovados';
+      if (currentCase === selected && side === (byId('diff').value === 'side') && width === diffWidth()) {
+        renderDiff(result.output, result.difference);
+      }
+    } else {
+      const wasReady = terminalReady;
+      terminalReady = result.terminal_ready && !result.done;
+      const terminal = byId('terminal');
+      // Plain terminal transcript. Keep prompts and newlines, discard display control sequences.
+      const text = result.terminal.replace(/\x1b\[[0-?]*[ -/]*[@-~]/g, '').replace(/\r\n/g, '\n').replace(/\r/g,'\n');
+      const displayed = text || (result.error ? result.error :
+        (result.done ? 'A solução terminou sem imprimir saída.' :
+          (terminalReady ? '' : 'Iniciando o terminal…')));
+      if (terminal.textContent !== displayed) {
+        const pinned = terminal.scrollTop + terminal.clientHeight >= terminal.scrollHeight - 24;
+        terminal.textContent = displayed;
+        if (pinned) terminal.scrollTop = terminal.scrollHeight;
+      }
+      if (!wasReady && terminalReady && mode === 'free') {
+        controls();
+        if (document.activeElement === byId('execute') || document.activeElement === document.body) {
+          byId('command').focus({preventScroll:true});
+        }
+      }
+    }
+  } catch (error) { busy = false; failure(error); }
+  finally {
+    polling = false;
+    controls();
+    if (resumePoll) { resumePoll = false; queueMicrotask(poll); }
+    else if (busy) pollTimer = setTimeout(poll, 180);
+  }
+}
+
+function terminalInput(input) {
+  if (!busy || job?.mode !== 'free' || !terminalReady) return;
+  const id = job.id;
+  sent = sent.catch(() => {}).then(() => api('input', {id, input})).catch(failure);
+}
+function stop() { if (busy) api('stop', {id:job.id}).catch(failure); }
+byId('tests-tab').onclick = () => selectMode('tests');
+byId('free-tab').onclick = () => selectMode('free');
+byId('open-files').onclick = async () => {
+  const button = byId('open-files');
+  const feedback = byId('editor-status');
+  feedback.textContent = '';
+  button.disabled = true;
+  failure();
+  try {
+    await api('files', {reference});
+    feedback.textContent = 'Arquivos enviados ao editor.';
+  } catch (error) {
+    failure(error);
+  } finally {
+    button.disabled = false;
+  }
+};
+byId('draft').onclick = () => load('draft');
+byId('test').onclick = () => start('tests');
+byId('execute').onclick = () => start('free');
+byId('stop-tests').onclick = stop;
+byId('stop-free').onclick = stop;
+byId('diff').onchange = () => { if (job?.mode === 'tests') poll(); };
+let previousWidth = 0;
+new ResizeObserver(() => {
+  const width = diffWidth();
+  if (width === previousWidth) return;
+  previousWidth = width;
+  if (mode === 'tests' && job?.mode === 'tests') poll();
+}).observe(byId('result'));
+byId('pin').onclick = () => {
+  locked = locked === null ? selected : null;
+  byId('pin').setAttribute('aria-pressed', locked !== null);
+  paintCases();
+};
+function takeInput() {
+  const field = byId('command');
+  const value = field.value.replace(/\r\n/g, '\n');
+  field.value = '';
+  return value;
+}
+byId('send').onsubmit = event => {
+  event.preventDefault();
+  const input = takeInput();
+  terminalInput(input.endsWith('\n') ? input : input + '\n');
+};
+function sendEof() {
+  // Canonical PTYs use Ctrl+D to release pending text first, then signal EOF.
+  const input = takeInput();
+  terminalInput(input ? (input.endsWith('\n') ? input : input + '\n') + '\x04' : '\x04');
+}
+byId('send-eof').onclick = sendEof;
+byId('command').addEventListener('keydown', event => {
+  if (event.key === 'Enter' && !event.shiftKey && !event.isComposing) {
+    event.preventDefault();
+    byId('send').requestSubmit();
+  } else if (event.ctrlKey && event.key.toLowerCase() === 'd') {
+    event.preventDefault();
+    sendEof();
+  }
+});
+byId('interrupt').onclick = () => terminalInput('');
+byId('terminal').addEventListener('paste', event => {
+  if (!terminalReady) return;
+  event.preventDefault();
+  terminalInput(event.clipboardData.getData('text').replace(/\r\n/g, '\n'));
+});
+byId('terminal').addEventListener('keydown', event => {
+  if (!busy) return;
+  const special = {Enter:'\r', Backspace:'\x7f', Tab:'\t', ArrowUp:'\x1b[A', ArrowDown:'\x1b[B', ArrowLeft:'\x1b[D', ArrowRight:'\x1b[C'};
+  const input = event.ctrlKey ? ({c:'\x03',d:'\x04'}[event.key.toLowerCase()]) : special[event.key] || (event.key.length === 1 && !event.metaKey && !event.altKey ? event.key : '');
+  if (!input || event.key === 'Tab') return;
+  if (event.ctrlKey && event.key.toLowerCase() === 'c' && document.getSelection()?.toString()) return;
+  event.preventDefault();
+  terminalInput(input);
+});
+window.addEventListener('pagehide', () => {
+  if (busy) navigator.sendBeacon('/api/tester/stop', new Blob([JSON.stringify({id:job.id})], {type:'application/json'}));
+});
+load();
+</script>
+</html>

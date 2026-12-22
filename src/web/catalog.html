@@ -1,0 +1,298 @@
+<!doctype html>
+<html lang="pt-BR">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>RKO · Atividades</title>
+<style>
+:root{color-scheme:light;--ink:#172a24;--muted:#4b6257;--accent:#196047;--line:#d3ded6;--paper:#fff}
+*{box-sizing:border-box}
+body{margin:0;background:#f2f5ef;color:var(--ink);font:16px/1.5 system-ui,sans-serif}
+main{max-width:75rem;margin:auto;padding:clamp(1rem,4vw,3rem)}
+header{border-bottom:2px solid var(--accent);padding-bottom:1.3rem;margin-bottom:1.5rem}
+h1{font-size:clamp(2rem,5vw,3rem);line-height:1.1;margin:.3rem 0}
+.brand,.mode{font:600 .8rem ui-monospace,monospace;color:var(--accent)}
+header p{margin:.5rem 0 0;color:var(--muted);overflow-wrap:anywhere}
+.toolbar{display:flex;flex-wrap:wrap;align-items:end;gap:.7rem 1rem}
+.search-field{flex:1 1 18rem;max-width:34rem}
+.quest-actions{display:flex;flex-wrap:wrap;gap:.5rem}
+select{max-width:100%;padding:.65rem .8rem;border:1px solid var(--line);background:var(--paper);color:var(--ink);border-radius:.45rem;font:inherit}
+#language-error{display:block;color:#9c2f23;max-width:18rem}
+#language-error:empty{display:none}
+button{padding:.65rem .85rem;border:1px solid var(--line);border-radius:.45rem;background:var(--paper);color:var(--accent);font:inherit;font-weight:600;cursor:pointer}
+button:hover{border-color:var(--accent)}
+label{display:block;font-weight:600;margin-bottom:.4rem}
+input{width:100%;max-width:34rem;padding:.65rem .8rem;font:inherit;background:var(--paper);color:var(--ink);border:1px solid var(--line);border-radius:.45rem}
+:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
+section{margin-top:1.5rem}
+.quest{background:var(--paper);border:1px solid var(--line);border-radius:.5rem;margin:.7rem 0}
+summary{cursor:pointer;padding:.8rem 1rem;font-weight:650}
+summary small{margin-left:.7rem}
+small{font-size:.8rem;color:var(--muted);font-weight:400}
+ul{list-style:none;padding:0;margin:0}
+li{display:grid;grid-template-columns:minmax(0,1fr) 3rem 4rem 5rem 5rem 5rem 6rem 8rem;gap:.55rem;align-items:center;border-top:1px solid var(--line);padding:.65rem 1rem}
+li small{display:block;overflow-wrap:anywhere}
+li span:not(.mode){font-size:.88rem;font-variant-numeric:tabular-nums}
+.task-actions :is(button,a){padding:.35rem .55rem;font-size:.85rem;margin:.15rem 0;white-space:nowrap}
+.task-actions .run-task{display:inline-block;border-radius:.45rem;background:var(--accent);color:white;text-decoration:none;font-weight:600}
+.task-actions button[data-completed]{background:#e3f1e7;border-color:#97bca7}
+.task-actions:empty{display:none}
+.task-actions small,.form-error{color:#9c2f23}
+button:disabled{opacity:.55;cursor:default}
+dialog{width:min(44rem,calc(100% - 2rem));max-height:calc(100% - 2rem);border:1px solid var(--line);border-radius:.6rem;background:var(--paper);color:var(--ink);padding:clamp(1rem,4vw,2rem)}
+dialog::backdrop{background:#10251d99}
+dialog h2{margin:0 0 .3rem}
+form{display:grid;gap:1rem}
+form fieldset{display:flex;flex-wrap:wrap;gap:.7rem;border:0;padding:0;margin:0}
+form fieldset label{display:flex;align-items:center;gap:.3rem}
+form fieldset input{width:auto}
+form textarea{width:100%;min-height:3.5rem;resize:vertical;font:inherit;padding:.5rem .7rem;border:1px solid var(--line);border-radius:.4rem}
+form [type=number]{max-width:10rem}
+form :is(input,textarea):disabled{color:var(--muted);background:repeating-linear-gradient(135deg,#edf1ed 0 6px,#f6f8f5 6px 12px);cursor:not-allowed}
+form [data-field]:has(textarea:disabled) label{color:var(--muted)}
+.form-actions{display:flex;justify-content:flex-end;gap:.5rem}
+.form-actions [type=submit]{background:var(--accent);color:white}
+.form-error:empty{display:none}
+[hidden]{display:none!important}
+@media(max-width:58rem){li{grid-template-columns:repeat(3,minmax(0,1fr))}li div{grid-column:1/-1}}
+</style>
+<main>
+  <header>
+    <span class="brand">RKO</span>
+    <h1>Atividades</h1>
+    <p><!-- REPOSITORY --></p>
+  </header>
+  <div class="toolbar">
+    <div class="search-field">
+      <label for="search">Buscar atividade ou quest</label>
+      <input type="search" id="search" autocomplete="off">
+    </div>
+    <!-- LANGUAGE -->
+    <div class="quest-actions">
+      <button type="button" id="collapse-all" aria-controls="catalog">Recolher tudo</button>
+      <button type="button" id="expand-all" aria-controls="catalog">Expandir tudo</button>
+    </div>
+  </div>
+  <section id="catalog" aria-label="Quests">
+    <!-- QUESTS -->
+  </section>
+  <p id="empty" role="status" hidden>Nenhuma atividade encontrada.</p>
+  <dialog id="assessment-dialog" aria-labelledby="assessment-title">
+    <form id="assessment-form">
+      <div>
+        <h2 id="assessment-title">Autoavaliação</h2>
+        <small id="assessment-task"></small>
+      </div>
+      <div>
+        <label for="assessment-rate">Progresso (%)</label>
+        <input id="assessment-rate" name="rate" type="number" min="0" max="100" required>
+      </div>
+      <div>
+        <label for="assessment-study">Tempo de estudo (minutos)</label>
+        <input id="assessment-study" name="study" type="number" min="0" max="4294967295" required>
+      </div>
+      <fieldset>
+        <legend>Modo</legend>
+        <label><input type="radio" name="mode" value="study"> Estudo</label>
+        <label><input type="radio" name="mode" value="solo"> Avaliação</label>
+      </fieldset>
+      <small id="assessment-declaration"></small>
+      <div data-field="0"><label for="assessment-what">O que fez ou falta fazer?</label><textarea id="assessment-what"></textarea></div>
+      <div data-field="1"><label for="assessment-how">Como e com quem realizou?</label><textarea id="assessment-how"></textarea></div>
+      <div data-field="2"><label for="assessment-tools">Que ferramentas usou, incluindo IA?</label><textarea id="assessment-tools"></textarea></div>
+      <div data-field="3"><label for="assessment-learned">O que aprendeu ou precisa estudar?</label><textarea id="assessment-learned"></textarea></div>
+      <div class="form-error" id="assessment-error" role="alert"></div>
+      <div class="form-actions">
+        <button type="button" id="assessment-cancel">Cancelar</button>
+        <button type="submit">Salvar</button>
+      </div>
+    </form>
+  </dialog>
+</main>
+<script>
+const search = document.querySelector('#search');
+const quests = [...document.querySelectorAll('.quest')].map(quest => ({
+  quest,
+  title: normalize(quest.querySelector('summary span').textContent),
+  tasks: [...quest.querySelectorAll('li')].map(row => ({
+    row,
+    title: normalize(row.querySelector('div').textContent)
+  })),
+  expanded: quest.open
+}));
+function normalize(text) {
+  return text.normalize('NFD').replace(/\p{M}/gu, '').toLocaleLowerCase('pt-BR');
+}
+let wasFiltering = false;
+function filter() {
+  const query = normalize(search.value.trim());
+  if (query && !wasFiltering) {
+    for (const item of quests) item.expanded = item.quest.open;
+  }
+  wasFiltering = Boolean(query);
+  let visible = 0;
+  for (const {quest, title, tasks, expanded} of quests) {
+    const questMatches = title.includes(query);
+    let shown = 0;
+    for (const {row, title: task} of tasks) {
+      row.hidden = !questMatches && !task.includes(query);
+      if (!row.hidden) shown++;
+    }
+    quest.hidden = !questMatches && !shown;
+    if (query) quest.open = !quest.hidden;
+    else quest.open = expanded;
+    visible += shown;
+  }
+  document.querySelector('#empty').hidden = visible > 0;
+}
+function setAllExpanded(expanded) {
+  for (const item of quests) {
+    item.expanded = expanded;
+    item.quest.open = expanded;
+  }
+}
+document.querySelector('#collapse-all').addEventListener('click', () => setAllExpanded(false));
+document.querySelector('#expand-all').addEventListener('click', () => setAllExpanded(true));
+search.addEventListener('input', filter);
+filter();
+
+const catalog = document.querySelector('#catalog');
+function prepareRunLink(link) {
+  const reference = link.closest('li').querySelector('.reference').textContent;
+  link.href = '/tester?' + new URLSearchParams({task: reference});
+}
+catalog.querySelectorAll('.run-task').forEach(prepareRunLink);
+const dialog = document.querySelector('#assessment-dialog');
+const form = document.querySelector('#assessment-form');
+const rate = form.elements.rate;
+const study = form.elements.study;
+const answers = [...form.querySelectorAll('textarea')];
+const formError = document.querySelector('#assessment-error');
+const saveButton = form.querySelector('[type=submit]');
+const cancelButton = document.querySelector('#assessment-cancel');
+let assessedRow = null;
+
+async function request(path, data) {
+  const response = await fetch(path, {
+    method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(data)
+  });
+  const value = await response.json();
+  if (!response.ok) throw new Error(value.error);
+  return value;
+}
+
+const languageControl = document.querySelector('#language');
+let savedLanguage = languageControl?.value;
+languageControl?.addEventListener('change', async () => {
+  const feedback = document.querySelector('#language-error');
+  feedback.textContent = '';
+  languageControl.disabled = true;
+  try {
+    const result = await request('/api/language', {language: languageControl.value});
+    savedLanguage = result.language;
+    location.reload();
+  } catch (error) {
+    feedback.textContent = error.message;
+    languageControl.value = savedLanguage;
+    languageControl.disabled = false;
+  }
+});
+
+function updateAssessmentFields() {
+  const solo = form.elements.mode.value === 'solo';
+  const enabled = [Number(rate.value) < 100, !solo, !solo, true];
+  document.querySelector('#assessment-declaration').textContent = solo
+    ? 'Avaliação: sem pesquisa, ajuda externa ou IA.'
+    : 'Estudo: pesquisa, ajuda externa e IA são permitidas.';
+  answers.forEach((field, index) => {
+    field.disabled = !enabled[index];
+    field.required = enabled[index];
+  });
+}
+
+catalog.addEventListener('click', async event => {
+  const button = event.target.closest('button[data-action]');
+  if (!button || button.disabled) return;
+  const row = button.closest('li');
+  const reference = row.querySelector('.reference').textContent;
+  let error = row.querySelector('.task-error');
+  if (!error) {
+    error = document.createElement('small');
+    error.className = 'task-error';
+    error.setAttribute('role', 'status');
+    button.parentNode.append(error);
+  }
+  error.textContent = '';
+  button.disabled = true;
+  try {
+    if (button.dataset.action === 'download') {
+      const result = await request('/api/download', {reference});
+      row.querySelector('[data-download]').textContent = result.download;
+      button.remove();
+      if (row.querySelector('[data-action=assessment]') && !row.querySelector('.run-task')) {
+        const link = document.createElement('a');
+        link.className = 'run-task';
+        link.textContent = 'Executar';
+        row.querySelector('.task-actions').prepend(link);
+        prepareRunLink(link);
+      }
+      const assess = row.querySelector('[data-action=assessment]');
+      if (assess) {
+        assess.disabled = false;
+        assess.focus();
+      }
+    } else {
+      const data = await request('/api/assessment/open', {reference});
+      assessedRow = row;
+      document.querySelector('#assessment-task').textContent = reference;
+      formError.textContent = '';
+      rate.value = data.rate;
+      rate.disabled = !data.editable_rate;
+      study.value = data.study;
+      form.elements.mode.value = data.boss ? 'solo' : 'study';
+      answers.forEach((field, index) => { field.value = data.answers[index]; });
+      updateAssessmentFields();
+      if (!dialog.open) dialog.showModal();
+      (rate.disabled ? study : rate).focus();
+    }
+  } catch (failure) {
+    error.textContent = failure.message;
+  } finally {
+    button.disabled = false;
+  }
+});
+
+form.addEventListener('input', updateAssessmentFields);
+cancelButton.addEventListener('click', () => dialog.close());
+dialog.addEventListener('cancel', event => {
+  if (saveButton.disabled) event.preventDefault();
+});
+form.addEventListener('submit', async event => {
+  event.preventDefault();
+  if (!assessedRow || saveButton.disabled) return;
+  formError.textContent = '';
+  saveButton.disabled = true;
+  cancelButton.disabled = true;
+  try {
+    const result = await request('/api/assessment/save', {
+      reference: assessedRow.querySelector('.reference').textContent,
+      rate: Number(rate.value),
+      study: Number(study.value),
+      boss: form.elements.mode.value === 'solo',
+      answers: answers.map(field => field.value)
+    });
+    assessedRow.querySelector('[data-progress]').textContent = result.progress;
+    assessedRow.querySelector('[data-assessment]').textContent = result.assessment;
+    const button = assessedRow.querySelector('[data-action=assessment]');
+    button.setAttribute('data-completed', '');
+    button.title = 'Autoavaliação feita. Clique para revisar.';
+    button.textContent = '✓ Autoavaliar';
+    dialog.close();
+  } catch (failure) {
+    formError.textContent = failure.message;
+  } finally {
+    saveButton.disabled = false;
+    cancelButton.disabled = false;
+  }
+});
+</script>
+</html>

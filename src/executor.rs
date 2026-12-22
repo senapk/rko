@@ -116,6 +116,26 @@ where
         .into_iter()
         .map(|part| part.as_ref().to_owned())
         .collect();
+    run_process(&args, input, folder, timeout, None)
+}
+
+pub fn run_cancellable(
+    command: &[String],
+    input: &str,
+    folder: Option<&Path>,
+    timeout: Option<Duration>,
+    cancelled: &std::sync::atomic::AtomicBool,
+) -> io::Result<Execution> {
+    run_process(command, input, folder, timeout, Some(cancelled))
+}
+
+fn run_process(
+    args: &[String],
+    input: &str,
+    folder: Option<&Path>,
+    timeout: Option<Duration>,
+    cancelled: Option<&std::sync::atomic::AtomicBool>,
+) -> io::Result<Execution> {
     let Some(program) = args.first() else {
         return Err(io::Error::new(io::ErrorKind::InvalidInput, "empty command"));
     };
@@ -129,7 +149,12 @@ where
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
         .stderr(Stdio::piped());
-    execute(builder, input, timeout)
+    #[cfg(unix)]
+    if cancelled.is_some() {
+        use std::os::unix::process::CommandExt;
+        builder.process_group(0);
+    }
+    execute(builder, input, timeout, cancelled)
 }
 
 /// Executa uma linha através do shell POSIX, equivalente ao comando textual Python.
@@ -142,7 +167,19 @@ pub fn run_shell(
     run(["sh", "-c", command], input, folder, timeout)
 }
 
-fn execute(mut builder: Command, input: &str, timeout: Option<Duration>) -> io::Result<Execution> {
+fn execute(
+    mut builder: Command,
+    input: &str,
+    timeout: Option<Duration>,
+    cancelled: Option<&std::sync::atomic::AtomicBool>,
+) -> io::Result<Execution> {
+    use std::sync::atomic::Ordering;
+    if cancelled.is_some_and(|flag| flag.load(Ordering::Relaxed)) {
+        return Err(io::Error::new(
+            io::ErrorKind::Interrupted,
+            "Execução interrompida.",
+        ));
+    }
     let mut child = builder.spawn().map_err(|error| {
         if error.kind() == io::ErrorKind::NotFound {
             io::Error::new(
@@ -153,26 +190,53 @@ fn execute(mut builder: Command, input: &str, timeout: Option<Duration>) -> io::
             error
         }
     })?;
-    if let Some(mut stdin) = child.stdin.take() {
-        stdin.write_all(input.as_bytes())?;
-    }
+    let stdin = child.stdin.take();
+    let input = input.as_bytes().to_vec();
+    let stdin_writer = thread::spawn(move || {
+        if let Some(mut stdin) = stdin {
+            match stdin.write_all(&input) {
+                Err(error) if error.kind() == io::ErrorKind::BrokenPipe => Ok(()),
+                result => result,
+            }
+        } else {
+            Ok(())
+        }
+    });
     let stdout = child.stdout.take().expect("stdout capturado");
     let stderr = child.stderr.take().expect("stderr capturado");
     let stdout_reader = thread::spawn(move || read_all(stdout));
     let stderr_reader = thread::spawn(move || read_all(stderr));
     let started = Instant::now();
     let mut timed_out = false;
+    let mut interrupted = false;
     let status = loop {
         if let Some(status) = child.try_wait()? {
             break status;
         }
-        if timeout.is_some_and(|limit| started.elapsed() >= limit) {
-            timed_out = true;
+        interrupted = cancelled.is_some_and(|flag| flag.load(Ordering::Relaxed));
+        if interrupted || timeout.is_some_and(|limit| started.elapsed() >= limit) {
+            timed_out = !interrupted;
+            #[cfg(unix)]
+            if cancelled.is_some() {
+                // SAFETY: the child is the leader of its own process group.
+                unsafe {
+                    libc::kill(-(child.id() as libc::pid_t), libc::SIGKILL);
+                }
+            }
             let _ = child.kill();
             break child.wait()?;
         }
         thread::sleep(Duration::from_millis(5));
     };
+    if interrupted {
+        return Err(io::Error::new(
+            io::ErrorKind::Interrupted,
+            "Execução interrompida.",
+        ));
+    }
+    stdin_writer
+        .join()
+        .map_err(|_| io::Error::other("stdin writer failed"))??;
     let stdout = String::from_utf8(
         stdout_reader
             .join()

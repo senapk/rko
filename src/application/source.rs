@@ -157,27 +157,22 @@ impl<C: GitClient> SourceService<C> {
 
     /// Load activity metadata from the index, preserving document order.
     pub fn catalog(&self, label: &str, refresh: bool) -> Result<Catalog, TkoError> {
+        let language = super::language::current(&self.repository)?;
+        self.catalog_with_language(label, refresh, &language)
+    }
+
+    pub(super) fn catalog_with_language(
+        &self,
+        label: &str,
+        refresh: bool,
+        language: &str,
+    ) -> Result<Catalog, TkoError> {
         let source = self.source(label)?;
         let index = self.index(label, refresh)?;
         let content = read_utf8(&index)?;
         let external = source.r#type == crate::repository::SourceType::Git;
         let mut catalog = Catalog::try_parse(label, &content, external)
             .map_err(|error| TkoError::new(ErrorKind::InvalidInput, format!("{label}: {error}")))?;
-        let config_text = read_utf8(&self.repository.paths.config_file())?;
-        let config: toml::Value = toml::from_str(&config_text)
-            .map_err(|error| TkoError::new(ErrorKind::InvalidInput, error.to_string()))?;
-        let language = config
-            .get("profile")
-            .and_then(|profile| profile.get("language"))
-            .and_then(toml::Value::as_str)
-            .filter(|value| !value.is_empty())
-            .or_else(|| {
-                config
-                    .get("preferences")
-                    .and_then(|preferences| preferences.get("lang"))
-                    .and_then(toml::Value::as_str)
-            })
-            .unwrap_or("");
         catalog.filter_language(language);
         let mut histories = std::collections::HashMap::new();
         let mut timeline = Vec::new();
@@ -233,6 +228,7 @@ impl<C: GitClient> SourceService<C> {
         for quest in &mut catalog.quests {
             for task in &mut quest.tasks {
                 let folder = task_folder(&self.repository.paths.root_dir, &index, task);
+                task.available_locally = folder.join("README.md").is_file();
                 task.downloaded = !(task.evaluation == EvalMode::None && !task.external)
                     && has_draft(&folder, language);
                 let reference = format!("{}@{}", task.source, task.key);
