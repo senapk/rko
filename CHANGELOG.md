@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.7 — 2026-12-21
+
+- Fix macOS pseudoterminal compilation for free execution in the browser.
+
 ## 0.1.6 — 2026-12-21
 
 - Add `rko web` to serve the task catalog on localhost, with a configurable port and standalone HTML export.

@@ -20,7 +20,7 @@ tag=${1:-}
 [[ $repository =~ ^[A-Za-z0-9_-]+/[A-Za-z0-9_.-]+$ ]] ||
     fail 'RKO_REPOSITORY deve usar o formato DONO/REPOSITORIO'
 [[ -z $tag || $tag =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] ||
-    fail 'informe uma tag no formato v0.1.6'
+    fail 'informe uma tag no formato v0.1.7'
 
 case "$(uname -s)/$(uname -m)" in
     Linux/x86_64) target=x86_64-unknown-linux-gnu ;;
