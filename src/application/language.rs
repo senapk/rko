@@ -69,7 +69,7 @@ pub fn select(
         .iter()
         .any(|option| option == language)
     {
-        return Err(io::Error::other("Linguagem não configurada no RKO."));
+        return Err(io::Error::other("Language is not configured in RKO."));
     }
     let workspace = WorkspaceService::new(repository.clone())
         .load_for_language(false, language)
@@ -86,7 +86,7 @@ pub fn select(
     let preferences = config
         .get_mut("preferences")
         .and_then(Item::as_table_like_mut)
-        .ok_or_else(|| io::Error::other("Preferências do repositório inválidas."))?;
+        .ok_or_else(|| io::Error::other("Invalid repository preferences."))?;
     preferences.insert("lang", value(language));
     let path = repository.paths.config_file();
     let staging = path.with_extension(format!("lang-{}.tmp", std::process::id()));

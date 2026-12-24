@@ -634,10 +634,10 @@ pub fn task_history_graph_summary(
     );
     line.push(
         TextStyle::parse("b"),
-        format!("Tempo {hours:02}h {minutes:02}min "),
+        format!("Time {hours:02}h {minutes:02}min "),
     );
     line.push(TextStyle::parse("m"), format!("Linhas {max_lines:.0} "));
-    line.push(TextStyle::parse("r"), format!("Versões {versions} "));
+    line.push(TextStyle::parse("r"), format!("Versions {versions} "));
     line
 }
 

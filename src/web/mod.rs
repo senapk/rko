@@ -21,7 +21,7 @@ const LEGACY_PAGE_PREFIX: &str = concat!(
     "<!doctype html>\n<html lang=\"pt-BR\">\n",
     "<meta charset=\"utf-8\">\n",
     "<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\n",
-    "<title>RKO · Atividades</title>\n",
+    "<title>RKO · Tasks</title>\n",
 );
 
 pub fn export(workspace: &Workspace, repository: &str, output: &Path) -> io::Result<()> {
@@ -42,7 +42,7 @@ fn render(
     {
         let _ = write!(
             rows,
-            "<details open class=\"quest\"><summary><span>{}</span><small>{} atividades</small></summary><ul>",
+            "<details open class=\"quest\"><summary><span>{}</span><small>{} tasks</small></summary><ul>",
             escape(&quest.title),
             quest.tasks.len()
         );
@@ -52,73 +52,135 @@ fn render(
                 EvalMode::SelfAssessment => "Self",
                 EvalMode::Diff => "Leet",
             };
-            let assessment = match (task.evaluation, task.feedback, task.assessment_solo) {
-                (EvalMode::None, _, _) => "—",
-                (_, false, _) => "Pend",
-                (_, true, false) => "Farm",
-                (_, true, true) => "Solo",
-            };
-            let download = match (task.external, task.available_locally) {
-                (true, true) => "Baixada",
-                (true, false) => "Não baixada",
-                (false, true) => "Local",
-                (false, false) => "Ausente",
-            };
             let progress = if task.evaluation == EvalMode::None {
                 "—".to_owned()
             } else {
                 format!("{:.0}%", task.percent)
             };
-            let mut actions = String::new();
+            let mut run_action = String::new();
+            let mut download_actions = String::new();
+            let mut feedback_actions = String::new();
+            let mut view_action = String::new();
+            let mut delete_action = String::new();
+            let mut timeline_action = String::new();
             if interactive {
-                if task.evaluation != EvalMode::None && task.available_locally {
-                    actions.push_str(r#"<a class="run-task" href="/tester">Executar</a>"#);
-                }
-                if task.external && !task.available_locally {
-                    actions.push_str(
-                        r#"<button type="button" data-action="download">Baixar</button>"#,
-                    );
-                }
-                if task.evaluation != EvalMode::None {
-                    let disabled = if task.available_locally {
-                        ""
-                    } else {
-                        " disabled"
-                    };
-                    let (status, label) = if task.feedback {
-                        (
-                            r#" data-completed title="Autoavaliação feita. Clique para revisar.""#,
-                            "✓ Autoavaliar",
-                        )
-                    } else {
-                        ("", "Autoavaliar")
-                    };
-                    let _ = write!(
-                        actions,
-                        r#"<button type="button" data-action="assessment"{disabled}{status}>{label}</button>"#
-                    );
-                }
+                let run_eligible = task.evaluation != EvalMode::None;
+                let run_disabled = if run_eligible && task.available_locally {
+                    ""
+                } else {
+                    " disabled"
+                };
+                let _ = write!(
+                    run_action,
+                    r#"<button type="button" class="run-task" data-action="run" data-runnable="{run_eligible}"{run_disabled}>Run</button>"#
+                );
+                let timeline_disabled = if task.execution_versions == 0 && task.audit_versions == 0
+                {
+                    " disabled"
+                } else {
+                    ""
+                };
+                let _ = write!(
+                    timeline_action,
+                    r#"<button type="button" data-action="timeline"{timeline_disabled}>Timeline</button>"#
+                );
+
+                let download_enabled = task.external;
+                let download_action = if task.available_locally {
+                    "update"
+                } else {
+                    "download"
+                };
+                let download_label = if task.available_locally {
+                    "Download ↻"
+                } else {
+                    "Download"
+                };
+                let download_disabled = if download_enabled { "" } else { " disabled" };
+                let download_title = if task.available_locally {
+                    " title=\"Download updated description and tests while keeping student code\""
+                } else {
+                    ""
+                };
+                let _ = write!(
+                    download_actions,
+                    r#"<button type="button" data-action="{download_action}"{download_title}{download_disabled}>{download_label}</button>"#
+                );
+                let delete_disabled = if task.external && task.available_locally {
+                    ""
+                } else {
+                    " disabled"
+                };
+                let _ = write!(
+                    view_action,
+                    r#"<button type="button" data-action="view" title="Activity view is not available yet" disabled>View</button>"#
+                );
+                let _ = write!(
+                    delete_action,
+                    r#"<button type="button" data-action="delete" class="delete-task"{delete_disabled}>Delete</button>"#
+                );
+
+                let assessable = task.evaluation != EvalMode::None;
+                let feedback_disabled = if assessable && task.available_locally {
+                    ""
+                } else {
+                    " disabled"
+                };
+                let (state, label, title) = if task.feedback && task.assessment_solo {
+                    ("solo", "Solo", "Solo feedback complete. Click to review.")
+                } else if task.feedback {
+                    ("study", "Farm", "Farm feedback complete. Click to review.")
+                } else if task.minutes <= 10 {
+                    ("pending-short", "Feedback", "Feedback is pending.")
+                } else if task.percent >= 100.0 {
+                    (
+                        "pending-complete",
+                        "Feedback",
+                        "Feedback is pending after more than 10 minutes at 100%.",
+                    )
+                } else {
+                    (
+                        "pending-progress",
+                        "Feedback",
+                        "Feedback is pending after more than 10 minutes.",
+                    )
+                };
+                let _ = write!(
+                    feedback_actions,
+                    r#"<button type="button" class="feedback-button" data-action="assessment" data-assessable="{assessable}" data-state="{state}" title="{title}"{feedback_disabled}>{label}</button>"#
+                );
             }
+            let actions = if interactive {
+                format!(
+                    "{}{}",
+                    action_row("primary", &format!("{feedback_actions}{view_action}")),
+                    action_row("download", &format!("{download_actions}{delete_action}")),
+                )
+            } else {
+                String::new()
+            };
             let _ = write!(
                 rows,
                 concat!(
-                    "<li><div><strong>{}</strong><small class=\"reference\">{}@{}</small></div>",
-                    "<span><small>XP</small>{}</span><span class=\"mode\"><small>Modo</small>{}</span>",
-                    "<span><small>Progresso</small><b data-progress>{}</b></span>",
-                    "<span><small>Avaliação</small><b data-assessment>{}</b></span>",
-                    "<span><small>Tempo</small>{} min</span><span><small>Download</small><b data-download>{}</b></span>",
-                    "<div class=\"task-actions\">{}</div></li>"
+                    "<li><div class=\"task-heading\"><strong>{}</strong><small class=\"reference\">{}@{}</small><div class=\"task-meta\"><small>XP</small><span>{}</span><small>Mode</small><span class=\"mode\">{}</span><small>Time</small><span>{:02}h{:02}</span></div></div>",
+                    "<div class=\"progress-cell\">{}<span><small>Progress</small><b data-progress>{}</b></span></div>",
+                    "<div class=\"task-actions\">{}</div>",
+                    "<div class=\"statistics-cell\">{}<span class=\"statistics\"><small>Statistics</small>E {} · A {}</span></div>",
+                    "</li>"
                 ),
                 escape(&task.title),
                 escape(&task.source),
                 escape(&task.key),
                 xp_text(task.xp),
                 mode,
+                task.minutes / 60,
+                task.minutes % 60,
+                run_action,
                 progress,
-                assessment,
-                task.minutes,
-                download,
-                actions
+                actions,
+                timeline_action,
+                version_count(task.execution_versions),
+                version_count(task.audit_versions),
             );
         }
         rows.push_str("</ul></details>");
@@ -130,7 +192,7 @@ fn render(
     let control = language_menu.map_or_else(String::new, |(current, choices)| {
         let has_current = choices.iter().any(|choice| choice == current);
         let mut control = format!(
-            r#"<div class="language-field"><label for="language">Linguagem</label><select id="language"><option value="" disabled{}>Selecionar</option>"#,
+            r#"<div class="language-field"><label for="language">Language</label><select id="language"><option value="" disabled{}>Select</option>"#,
             if has_current { "" } else { " selected" },
         );
         for choice in choices {
@@ -141,8 +203,27 @@ fn render(
         control.push_str(r#"</select><small id="language-error" role="alert"></small></div>"#);
         control
     });
-    let middle = middle.replace("<!-- LANGUAGE -->", &control);
+    let audit_status = if interactive {
+        r#"<span class="audit-status" role="status" title="RKO records tester executions and their source snapshots">Audit: On</span>"#
+    } else {
+        ""
+    };
+    let middle = middle
+        .replace("<!-- LANGUAGE -->", &control)
+        .replace("<!-- AUDIT STATUS -->", audit_status);
     format!("{MARKER}\n{head}{}{middle}{rows}{tail}", escape(repository))
+}
+
+fn action_row(name: &str, content: &str) -> String {
+    format!(r#"<div class="task-action-row {name}">{content}</div>"#)
+}
+
+fn version_count(count: u64) -> String {
+    if count == 0 {
+        "---".to_owned()
+    } else {
+        count.to_string()
+    }
 }
 
 fn write_page(output: &Path, html: &[u8]) -> io::Result<()> {
@@ -183,7 +264,7 @@ fn write_page(output: &Path, html: &[u8]) -> io::Result<()> {
     Err(io::Error::new(
         io::ErrorKind::AlreadyExists,
         format!(
-            "{} já existe e não é uma página do RKO. Escolha outro arquivo com --output.",
+            "{} already exists and is not an RKO page. Choose another file with --output.",
             output.display()
         ),
     ))

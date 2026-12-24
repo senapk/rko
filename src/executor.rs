@@ -177,7 +177,7 @@ fn execute(
     if cancelled.is_some_and(|flag| flag.load(Ordering::Relaxed)) {
         return Err(io::Error::new(
             io::ErrorKind::Interrupted,
-            "Execução interrompida.",
+            "Run interrupted.",
         ));
     }
     let mut child = builder.spawn().map_err(|error| {
@@ -239,7 +239,7 @@ fn execute(
     if interrupted {
         return Err(io::Error::new(
             io::ErrorKind::Interrupted,
-            "Execução interrompida.",
+            "Run interrupted.",
         ));
     }
     stdin_writer

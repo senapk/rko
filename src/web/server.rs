@@ -47,6 +47,19 @@ struct TaskRequest {
 }
 
 #[derive(Deserialize)]
+struct TimelineRequest {
+    reference: String,
+}
+
+#[derive(Deserialize)]
+struct TimelinePreviewRequest {
+    reference: String,
+    index: usize,
+    width: u16,
+    mode: String,
+}
+
+#[derive(Deserialize)]
 struct AssessmentRequest {
     reference: String,
     rate: u8,
@@ -120,7 +133,7 @@ async fn respond(
     else {
         return error(
             StatusCode::FORBIDDEN,
-            "Acesso permitido apenas pelo endereço local.",
+            "Access is allowed only from the local address.",
         );
     };
 
@@ -128,13 +141,16 @@ async fn respond(
         return match tokio::task::spawn_blocking(move || {
             let mut state = state
                 .lock()
-                .map_err(|_| io::Error::other("Catálogo indisponível."))?;
+                .map_err(|_| io::Error::other("Task catalog unavailable."))?;
             state.render_catalog()
         })
         .await
         {
             Ok(Ok(html)) => response(StatusCode::OK, "text/html; charset=utf-8", html),
-            _ => error(StatusCode::INTERNAL_SERVER_ERROR, "Catálogo indisponível."),
+            _ => error(
+                StatusCode::INTERNAL_SERVER_ERROR,
+                "Task catalog unavailable.",
+            ),
         };
     }
 
@@ -154,6 +170,10 @@ async fn respond(
             | "/api/language"
             | "/api/assessment/open"
             | "/api/assessment/save"
+            | "/api/update"
+            | "/api/delete"
+            | "/api/timeline/list"
+            | "/api/timeline/preview"
             | "/api/tester/task"
             | "/api/tester/files"
             | "/api/tester/draft"
@@ -162,10 +182,10 @@ async fn respond(
             | "/api/tester/input"
             | "/api/tester/stop"
     ) {
-        return error(StatusCode::NOT_FOUND, "Página não encontrada.");
+        return error(StatusCode::NOT_FOUND, "Page not found.");
     }
     if request.method() != Method::POST {
-        return error(StatusCode::METHOD_NOT_ALLOWED, "Método não permitido.");
+        return error(StatusCode::METHOD_NOT_ALLOWED, "Method not allowed.");
     }
     let origin = format!("http://{host}");
     if request
@@ -176,7 +196,7 @@ async fn respond(
     {
         return error(
             StatusCode::FORBIDDEN,
-            "Abra a página no servidor local do RKO.",
+            "Open this page from the local RKO server.",
         );
     }
     if request
@@ -185,10 +205,7 @@ async fn respond(
         .and_then(|value| value.to_str().ok())
         != Some("application/json")
     {
-        return error(
-            StatusCode::UNSUPPORTED_MEDIA_TYPE,
-            "Envie os dados em JSON.",
-        );
+        return error(StatusCode::UNSUPPORTED_MEDIA_TYPE, "Send data as JSON.");
     }
     let body = match tokio::time::timeout(
         Duration::from_secs(5),
@@ -200,15 +217,15 @@ async fn respond(
         Ok(Err(_)) => {
             return error(
                 StatusCode::PAYLOAD_TOO_LARGE,
-                "Dados ausentes ou longos demais.",
+                "Missing or oversized request body.",
             );
         }
-        Err(_) => return error(StatusCode::REQUEST_TIMEOUT, "Tempo de envio esgotado."),
+        Err(_) => return error(StatusCode::REQUEST_TIMEOUT, "Request timed out."),
     };
     match tokio::task::spawn_blocking(move || {
         let mut state = state
             .lock()
-            .map_err(|_| io::Error::other("Catálogo indisponível."))?;
+            .map_err(|_| io::Error::other("Task catalog unavailable."))?;
         state.apply(&path, &body)
     })
     .await
@@ -217,7 +234,7 @@ async fn respond(
         Ok(Err(err)) => error(StatusCode::BAD_REQUEST, &err.to_string()),
         Err(_) => error(
             StatusCode::INTERNAL_SERVER_ERROR,
-            "Não foi possível concluir a ação.",
+            "Could not complete the action.",
         ),
     }
 }
@@ -240,6 +257,75 @@ impl CatalogServer {
     }
 
     fn apply(&mut self, path: &str, body: &[u8]) -> io::Result<Value> {
+        if path == "/api/update" || path == "/api/delete" {
+            let input: TaskRequest = serde_json::from_slice(body).map_err(io::Error::other)?;
+            if self
+                .job
+                .as_ref()
+                .is_some_and(|job| job.active() && job.reference == input.reference)
+            {
+                return Err(io::Error::other(
+                    "Stop the current run before changing this task.",
+                ));
+            }
+            let service = TaskService::new(WorkspaceService::new(self.repository.clone()));
+            if path == "/api/update" {
+                service
+                    .update_download(&input.reference)
+                    .map_err(io::Error::other)?;
+            } else {
+                service
+                    .delete_download(&input.reference)
+                    .map_err(io::Error::other)?;
+            }
+            self.workspace = WorkspaceService::new(self.repository.clone())
+                .load(false)
+                .map_err(io::Error::other)?;
+            return Ok(json!({"updated": path == "/api/update"}));
+        }
+        if path == "/api/timeline/list" {
+            let input: TimelineRequest = serde_json::from_slice(body).map_err(io::Error::other)?;
+            let history = self
+                .repository
+                .paths
+                .task_history_folder("history", &input.reference)
+                .ok_or_else(|| io::Error::other("Invalid task reference."))?;
+            if !history.is_dir() {
+                return Err(io::Error::other(
+                    "The selected task has no recorded versions yet.",
+                ));
+            }
+            let files = history.join("files");
+            let folder = if files.is_dir() { files } else { history };
+            let timeline = tko::application::audit::timeline(&[folder])?;
+            return Ok(json!({"versions": timeline.labels()}));
+        }
+        if path == "/api/timeline/preview" {
+            let input: TimelinePreviewRequest =
+                serde_json::from_slice(body).map_err(io::Error::other)?;
+            let history = self
+                .repository
+                .paths
+                .task_history_folder("history", &input.reference)
+                .ok_or_else(|| io::Error::other("Invalid task reference."))?;
+            if !history.is_dir() {
+                return Err(io::Error::other(
+                    "The selected task has no recorded versions yet.",
+                ));
+            }
+            let files = history.join("files");
+            let folder = if files.is_dir() { files } else { history };
+            let timeline = tko::application::audit::timeline(&[folder])?;
+            let mode = match input.mode.as_str() {
+                "diff" => tko::application::audit::PreviewMode::Diff,
+                "full" => tko::application::audit::PreviewMode::Full,
+                _ => return Err(io::Error::other("Invalid timeline mode.")),
+            };
+            let width = input.width.clamp(40, 240);
+            let preview = String::from_utf8(timeline.preview(input.index, width, mode)?)
+                .map_err(io::Error::other)?;
+            return Ok(json!({"preview": preview}));
+        }
         if path == "/api/language" {
             #[derive(Deserialize)]
             struct LanguageRequest {
@@ -247,7 +333,7 @@ impl CatalogServer {
             }
             if self.job.as_ref().is_some_and(Job::active) {
                 return Err(io::Error::other(
-                    "Encerre a execução atual antes de trocar a linguagem.",
+                    "Stop the current run before changing the language.",
                 ));
             }
             let input: LanguageRequest = serde_json::from_slice(body).map_err(io::Error::other)?;
@@ -297,7 +383,7 @@ impl CatalogServer {
         if path == "/api/download" {
             if !task.external {
                 return Err(io::Error::other(
-                    "A atividade já pertence ao repositório local.",
+                    "The task already belongs to the local repository.",
                 ));
             }
             let service = TaskService::new(WorkspaceService::new(self.repository.clone()));
@@ -305,7 +391,7 @@ impl CatalogServer {
                 .download(&input.reference, false)
                 .map_err(io::Error::other)?;
             self.task_mut(&input.reference)?.available_locally = true;
-            Ok(json!({"download": "Baixada"}))
+            Ok(json!({"download": "Downloaded"}))
         } else {
             let draft = Assessment::load(&self.repository, &input.reference, task)?;
             Ok(json!({
@@ -337,9 +423,7 @@ impl CatalogServer {
             }
             "/api/tester/start" => {
                 if self.job.as_ref().is_some_and(Job::active) {
-                    return Err(io::Error::other(
-                        "Já existe uma execução em andamento neste servidor.",
-                    ));
+                    return Err(io::Error::other("A run is already active on this server."));
                 }
                 let request: RunRequest = serde_json::from_slice(body).map_err(io::Error::other)?;
                 let task = self
@@ -363,7 +447,7 @@ impl CatalogServer {
                     .job
                     .as_mut()
                     .filter(|job| job.id == request.id)
-                    .ok_or_else(|| io::Error::other("Execução indisponível."))?;
+                    .ok_or_else(|| io::Error::other("Runner unavailable."))?;
                 if path.ends_with("/stop") {
                     job.stop();
                     Ok(Value::Null)
@@ -371,7 +455,7 @@ impl CatalogServer {
                     job.write(
                         request
                             .input
-                            .ok_or_else(|| io::Error::other("Entrada ausente."))?,
+                            .ok_or_else(|| io::Error::other("Input is missing."))?,
                     )?;
                     Ok(Value::Null)
                 } else {
@@ -399,7 +483,7 @@ impl CatalogServer {
             .flat_map(|catalog| &mut catalog.quests)
             .flat_map(|quest| &mut quest.tasks)
             .find(|task| format!("{}@{}", task.source, task.key) == reference)
-            .ok_or_else(|| io::Error::other("Atividade não encontrada."))
+            .ok_or_else(|| io::Error::other("Task not found."))
     }
 }
 

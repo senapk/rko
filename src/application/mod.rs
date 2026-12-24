@@ -9,5 +9,6 @@ pub mod run;
 pub mod session;
 pub mod source;
 pub mod task;
+pub mod test_cases;
 pub mod toml;
 pub mod workspace;

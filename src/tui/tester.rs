@@ -226,12 +226,12 @@ impl Tester {
         let mut command =
             tko::application::editor::task_files(editor, &self.folder, Some(&self.solution))?;
         let program = command.get_program().to_string_lossy().into_owned();
-        let status = command.status().map_err(|error| {
-            io::Error::other(format!("Não foi possível abrir {program}: {error}"))
-        })?;
+        let status = command
+            .status()
+            .map_err(|error| io::Error::other(format!("Could not open {program}: {error}")))?;
         if !status.success() {
             return Err(io::Error::other(format!(
-                "O editor {program} terminou com {status}."
+                "The editor {program} exited with {status}."
             )));
         }
         Ok(())
@@ -251,7 +251,7 @@ impl Tester {
                 .file_name()
                 .unwrap_or(self.solution.as_os_str());
             println!(
-                "\n{border}\n Execução livre │ {} │ {}\n{border}",
+                "\n{border}\n Free run │ {} │ {}\n{border}",
                 self.reference,
                 solution.to_string_lossy()
             );
@@ -259,7 +259,7 @@ impl Tester {
             if let Err(error) = self.run_free_once(repository) {
                 eprintln!("{error}");
             }
-            println!("\n{border}\n Enter recompilar e executar │ Esc voltar ao Tester");
+            println!("\n{border}\n Enter rebuild and run │ Esc return to Tester");
             io::stdout().flush()?;
 
             terminal::enable_raw_mode()?;
@@ -291,11 +291,11 @@ impl Tester {
         }
         let executable = solver
             .executable()
-            .ok_or_else(|| io::Error::other("Solução indisponível."))?;
+            .ok_or_else(|| io::Error::other("Solution unavailable."))?;
         let (program, args) = executable
             .command
             .split_first()
-            .ok_or_else(|| io::Error::other("Comando de execução vazio."))?;
+            .ok_or_else(|| io::Error::other("Empty run command."))?;
 
         let mut process = std::process::Command::new(program)
             .args(args)
@@ -321,9 +321,9 @@ impl Tester {
         #[cfg(unix)]
         drop(interrupt_guard);
         if interrupted {
-            println!("Execução interrompida.");
+            println!("Run interrupted.");
         } else if !status.success() {
-            println!("A solução terminou com {status}.");
+            println!("Solution exited with {status}.");
         }
         tko::application::audit::record_execution(
             repository,
@@ -475,7 +475,7 @@ impl Tester {
                 Err(TryRecvError::Empty) => break,
                 Err(TryRecvError::Disconnected) => {
                     self.worker = None;
-                    self.error = Some("A execução foi interrompida.".into());
+                    self.error = Some("Run was interrupted.".into());
                 }
             }
         }
@@ -525,14 +525,14 @@ impl Tester {
             spans.push(Span::raw(format!("  · {untested}")));
         }
         let limit = if self.timeout == 0 {
-            "sem limite".to_owned()
+            "No limit".to_owned()
         } else {
             format!("{}s", self.timeout)
         };
-        spans.push(Span::raw(format!("  Limite {limit}")));
+        spans.push(Span::raw(format!("  Timeout {limit}")));
         if let Some(index) = self.locked {
             spans.push(Span::styled(
-                format!("  Fixado {:02}", index + 1),
+                format!("  Locked {:02}", index + 1),
                 Style::default().fg(Color::Yellow),
             ));
         }
@@ -610,11 +610,11 @@ impl Tester {
                 .collect()
         } else {
             vec![Line::raw(if self.is_running() {
-                "Executando testes…"
+                "Running tests…"
             } else if self.cases.is_empty() {
-                "Nenhum caso de teste cadastrado. Pressione Enter ou e para executar livremente."
+                "No test cases registered. Press Enter or e to run freely."
             } else {
-                "Caso ainda não executado."
+                "Case has not run yet."
             })]
         };
         let paragraph = Paragraph::new(ratatui::text::Text::from(
@@ -640,9 +640,9 @@ impl Tester {
         frame.render_widget(paragraph.scroll((self.scroll, 0)), inner);
         super::render_scrollbar(frame, body, total, usize::from(self.scroll));
         let footer = if self.is_running() {
-            "Executando…  ←/→ casos  ↑/↓ rolar"
+            "Running…  ←/→ cases  ↑/↓ scroll"
         } else {
-            "Enter testar  e executar livre  l limite  f fixar  d diff  v arquivos  Esc voltar"
+            "Enter test  e free run  l timeout  f pin  d diff  v files  Esc back"
         };
         let position = self
             .cases
@@ -650,7 +650,7 @@ impl Tester {
             .zip(self.result_at(self.selected))
             .and_then(|(input, case)| presentation::first_case_difference(input, case));
         let footer = match position {
-            Some((row, column)) => format!("Linha {row}, coluna {column}  │  {footer}"),
+            Some((row, column)) => format!("Line {row}, column {column}  │  {footer}"),
             None => footer.to_owned(),
         };
         frame.render_widget(Line::raw(footer), footer_area);

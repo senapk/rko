@@ -31,6 +31,8 @@ pub struct CatalogTask {
     pub feedback: bool,
     pub assessment_solo: bool,
     pub minutes: u64,
+    pub execution_versions: u64,
+    pub audit_versions: u64,
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -196,6 +198,8 @@ fn parse_catalog_task(
         feedback: false,
         assessment_solo: false,
         minutes: 0,
+        execution_versions: 0,
+        audit_versions: 0,
     })
 }
 
@@ -302,7 +306,7 @@ impl TreeFormat {
     }
 
     pub fn task(&self, task: &CatalogTask, key_pad: usize, quest_pad: usize) -> StyledText {
-        self.render_task(task, key_pad, quest_pad, false)
+        self.render_task(task, key_pad, quest_pad, false, false)
     }
 
     pub fn task_for_tree(
@@ -310,8 +314,9 @@ impl TreeFormat {
         task: &CatalogTask,
         key_pad: usize,
         quest_pad: usize,
+        show_statistics: bool,
     ) -> StyledText {
-        self.render_task(task, key_pad, quest_pad, true)
+        self.render_task(task, key_pad, quest_pad, true, show_statistics)
     }
 
     fn render_task(
@@ -320,15 +325,35 @@ impl TreeFormat {
         key_pad: usize,
         quest_pad: usize,
         full_mode: bool,
+        show_statistics: bool,
     ) -> StyledText {
         let mut line = StyledText::default();
         line.push(style("y"), format!("{:>3}", xp_text(task.xp)));
         line.push(style(""), "   ");
-        if self.show_time {
+        if self.show_time && (!full_mode || show_statistics) {
             line.push(
-                style(if task.minutes > 0 { "g" } else { "" }),
+                style(if full_mode {
+                    "b"
+                } else if task.minutes > 0 {
+                    "g"
+                } else {
+                    ""
+                }),
                 time(task.minutes),
             );
+            if full_mode && show_statistics {
+                let executions = if task.execution_versions == 0 {
+                    "---".to_owned()
+                } else {
+                    format!("{:03}", task.execution_versions)
+                };
+                let audits = if task.audit_versions == 0 {
+                    "---".to_owned()
+                } else {
+                    format!("{:03}", task.audit_versions)
+                };
+                line.push(style("b"), format!("E{executions} A{audits} "));
+            }
         }
         if task.percent < 1.0 {
             line.push(style(""), "---- ");

@@ -1,6 +1,7 @@
 //! Casos de uso de fontes para CLI e futuras interfaces.
 use std::path::{Path, PathBuf};
 
+use super::audit;
 use crate::file_io::read_utf8;
 use crate::{
     case::Case,
@@ -234,6 +235,11 @@ impl<C: GitClient> SourceService<C> {
                 let reference = format!("{}@{}", task.source, task.key);
                 // History is optional. A missing record leaves the initial progress unchanged.
                 if let Some(mut events) = histories.remove(&reference) {
+                    let (execution_versions, audit_versions) =
+                        audit::file_version_counts(&self.repository, &reference, &events)
+                            .unwrap_or_default();
+                    task.execution_versions = execution_versions;
+                    task.audit_versions = audit_versions;
                     events.sort_by_key(|event| {
                         chrono::DateTime::parse_from_rfc3339(&event.timestamp).ok()
                     });

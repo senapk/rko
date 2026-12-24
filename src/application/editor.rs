@@ -3,10 +3,10 @@ use std::{fs, io, path::Path, process::Command};
 
 pub fn task_files(editor: &str, folder: &Path, solution: Option<&Path>) -> io::Result<Command> {
     let command =
-        shlex::split(editor).ok_or_else(|| io::Error::other("Comando do editor inválido."))?;
+        shlex::split(editor).ok_or_else(|| io::Error::other("Invalid editor command."))?;
     let (program, args) = command
         .split_first()
-        .ok_or_else(|| io::Error::other("Nenhum editor configurado."))?;
+        .ok_or_else(|| io::Error::other("No editor is configured."))?;
     let mut files = Vec::new();
     if let Some(solution) = solution {
         files.push(solution.to_owned());
@@ -36,9 +36,7 @@ pub fn task_files(editor: &str, folder: &Path, solution: Option<&Path>) -> io::R
         files.push(readme);
     }
     if files.is_empty() {
-        return Err(io::Error::other(
-            "A atividade não tem arquivos locais para abrir.",
-        ));
+        return Err(io::Error::other("The task has no local files to open."));
     }
     files.sort();
     files.dedup();

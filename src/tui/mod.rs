@@ -1,10 +1,12 @@
 //! Adaptador interativo de terminal. Removível sem alterar os serviços.
+use ansi_to_tui::IntoText;
 mod activity_log;
 mod assessment;
 mod highlight;
 mod markdown;
 mod palette;
 mod panel;
+pub(crate) mod picker;
 pub(crate) mod tester;
 mod tree;
 
@@ -208,6 +210,47 @@ fn with_normal_terminal(
     Ok(result)
 }
 
+fn open_timeline(
+    terminal: &mut Terminal<CrosstermBackend<io::Stdout>>,
+    repository: &Repository,
+    reference: Option<&str>,
+) -> io::Result<()> {
+    let reference = reference.ok_or_else(|| {
+        io::Error::new(
+            io::ErrorKind::InvalidInput,
+            "Select a task to view its versions.",
+        )
+    })?;
+    let folder = repository
+        .paths
+        .task_history_folder("history", reference)
+        .ok_or_else(|| io::Error::new(io::ErrorKind::InvalidInput, "Invalid task."))?
+        .join("files");
+    if !folder.is_dir() {
+        return Err(io::Error::new(
+            io::ErrorKind::NotFound,
+            "The selected task has no recorded versions yet.",
+        ));
+    }
+    with_normal_terminal(terminal, || {
+        let timeline = tko::application::audit::timeline(&[folder])?;
+        picker::pick(
+            "Versions",
+            &timeline.labels(),
+            "",
+            Some(&mut |index, width, mode| {
+                let mode = match mode {
+                    picker::PreviewMode::Diff => tko::application::audit::PreviewMode::Diff,
+                    picker::PreviewMode::Full => tko::application::audit::PreviewMode::Full,
+                };
+                let text = timeline.preview(index, width, mode)?;
+                text.into_text().map_err(io::Error::other)
+            }),
+        )?;
+        Ok(())
+    })?
+}
+
 fn read_repository_document(path: &std::path::Path) -> io::Result<toml::Table> {
     toml::from_str(&std::fs::read_to_string(path)?).map_err(io::Error::other)
 }
@@ -230,6 +273,7 @@ fn save_open_state(
             )
         })?;
     let fields = toml::Table::try_from(state).map_err(io::Error::other)?;
+    stored.remove("show_history_counts");
     stored.extend(fields);
     stored.insert(
         "left_panel_percent".to_owned(),
@@ -265,12 +309,18 @@ pub fn play(
     };
     let mut notice = String::new();
     let mut commands: Option<palette::Palette> = None;
+    let mut pending_delete: Option<String> = None;
     let config_path = repository.paths.config_file();
     let mut current_language = tko::application::language::current(&repository)?;
     let mut document = read_repository_document(&config_path)?;
     let mut left_panel_percent = DEFAULT_PANEL_PERCENT;
     let mut panel = panel::Panel::default();
-    if let Some(state) = document.remove("state") {
+    if let Some(mut state) = document.remove("state") {
+        if let Some(stored) = state.as_table_mut()
+            && stored.contains_key("show_statistics")
+        {
+            stored.remove("show_history_counts");
+        }
         panel.restore_view(&state);
         if let Some(percent) = state
             .get("left_panel_percent")
@@ -393,12 +443,12 @@ pub fn play(
             frame.render_widget(
                 Paragraph::new(match tree.search_text() {
                     _ if !selected_text.is_empty() => "Ctrl+C copy selection  Esc clear".to_owned(),
-                    Some(query) => format!("/ {}  ↑/↓ choose  Enter focus  Esc cancel", query),
+                    Some(query) => format!("/ {}  ↑/↓ move  Enter finish  Esc cancel", query),
                     None if !notice.is_empty() => notice.clone(),
                     None => format!(
-                        "P Paleta  / Buscar  Tab Alternar foco  L Idioma ({})",
+                        "Ctrl+P Palette  / Search  Tab Focus  S Stats  D Debug  P Preview  G Graph  T Timeline  L Language ({})",
                         if current_language.is_empty() {
-                            "não definido"
+                            "not set"
                         } else {
                             &current_language
                         }
@@ -409,7 +459,7 @@ pub fn play(
             if !assessment_button.is_empty() {
                 frame.render_widget(
                     Line::styled(
-                        " Autoavaliar [a]",
+                        " Feedback [F]",
                         Style::default().fg(Color::White).bg(Color::DarkGray),
                     ),
                     assessment_button,
@@ -534,7 +584,7 @@ pub fn play(
                     tree = Tree::new(&workspace);
                     tree.restore(state);
                     panel.reload(&repository);
-                    notice = "Autoavaliação registrada.".into();
+                    notice = "Feedback saved.".into();
                     form = None;
                 }
             }
@@ -544,7 +594,10 @@ pub fn play(
         if let Some(active) = commands.as_mut() {
             match active.handle(&input) {
                 palette::Outcome::Continue => {}
-                palette::Outcome::Cancel => commands = None,
+                palette::Outcome::Cancel => {
+                    commands = None;
+                    pending_delete = None;
+                }
                 palette::Outcome::Run(action) => match action {
                     palette::Action::Open(tab) => panel.open(tab, &repository),
                     palette::Action::ActivateTask => activate_from_palette = true,
@@ -553,6 +606,100 @@ pub fn play(
                             tko::application::language::options(&preferences.languages_path()),
                             &current_language,
                         ));
+                    }
+                    palette::Action::Timeline => {
+                        commands = None;
+                        if let Err(error) = open_timeline(&mut terminal, &repository, reference) {
+                            notice = error.to_string();
+                        }
+                    }
+                    palette::Action::ToggleStatistics => {
+                        let visible = tree.toggle_statistics();
+                        notice = if visible {
+                            "Statistics shown.".into()
+                        } else {
+                            "Statistics hidden.".into()
+                        };
+                    }
+                    palette::Action::UpdateTask => {
+                        commands = None;
+                        if let Some(reference) = reference {
+                            let service = tko::application::task::TaskService::new(
+                                tko::application::workspace::WorkspaceService::new(
+                                    repository.clone(),
+                                ),
+                            );
+                            match service.update_download(reference) {
+                                Ok(_) => {
+                                    let state = tree.saved_state();
+                                    match tko::application::workspace::WorkspaceService::new(
+                                        repository.clone(),
+                                    )
+                                    .load(false)
+                                    {
+                                        Ok(updated) => {
+                                            workspace = updated;
+                                            tree = Tree::new(&workspace);
+                                            tree.restore(state);
+                                            panel.reload(&repository);
+                                            notice =
+                                                "Task materials updated. Student code was kept."
+                                                    .into();
+                                        }
+                                        Err(error) => notice = error.to_string(),
+                                    }
+                                }
+                                Err(error) => notice = error.to_string(),
+                            }
+                        }
+                    }
+                    palette::Action::DeleteTask => {
+                        if let Some(reference) = reference {
+                            pending_delete = Some(reference.to_owned());
+                            let (title, task_key) = workspace
+                                .task(reference)
+                                .map(|task| (task.title.clone(), task.key.clone()))
+                                .unwrap_or_else(|_| (reference.to_owned(), reference.to_owned()));
+                            commands =
+                                Some(palette::Palette::for_delete_confirmation(&title, &task_key));
+                        } else {
+                            commands = None;
+                        }
+                    }
+                    palette::Action::ConfirmDelete => {
+                        commands = None;
+                        if let Some(reference) = pending_delete.take() {
+                            let service = tko::application::task::TaskService::new(
+                                tko::application::workspace::WorkspaceService::new(
+                                    repository.clone(),
+                                ),
+                            );
+                            match service.delete_download(&reference) {
+                                Ok(_) => {
+                                    let state = tree.saved_state();
+                                    match tko::application::workspace::WorkspaceService::new(
+                                        repository.clone(),
+                                    )
+                                    .load(false)
+                                    {
+                                        Ok(updated) => {
+                                            workspace = updated;
+                                            tree = Tree::new(&workspace);
+                                            tree.restore(state);
+                                            panel.reload(&repository);
+                                            notice = "Task folder deleted. Audit history was kept."
+                                                .into();
+                                        }
+                                        Err(error) => notice = error.to_string(),
+                                    }
+                                }
+                                Err(error) => notice = error.to_string(),
+                            }
+                        }
+                    }
+                    palette::Action::CancelDelete => {
+                        pending_delete = None;
+                        commands = None;
                     }
                     palette::Action::SetLanguage(index) => {
                         if let Some(language) = active.language(index).map(str::to_owned) {
@@ -569,7 +716,7 @@ pub fn play(
                                     current_language = language;
                                     panel.reload(&repository);
                                     notice = format!(
-                                        "Idioma: {}",
+                                        "Language: {}",
                                         tko::application::language::label(&current_language)
                                     );
                                 }
@@ -590,8 +737,9 @@ pub fn play(
         }
         if tree.search_text().is_none()
             && matches!(&input, Event::Key(key) if key.kind == KeyEventKind::Press
-                && key.code == KeyCode::Char('L')
-                && !key.modifiers.intersects(KeyModifiers::CONTROL | KeyModifiers::ALT))
+            && key.code == KeyCode::Char('L')
+            && key.modifiers.contains(KeyModifiers::SHIFT)
+            && !key.modifiers.intersects(KeyModifiers::CONTROL | KeyModifiers::ALT))
         {
             selection = None;
             commands = Some(palette::Palette::for_languages(
@@ -610,9 +758,12 @@ pub fn play(
         notice.clear();
         let open_assessment = match &input {
             Event::Key(key) => {
-                key.code == KeyCode::Char('a')
+                key.code == KeyCode::Char('F')
                     && key.kind == KeyEventKind::Press
-                    && key.modifiers.is_empty()
+                    && key.modifiers.contains(KeyModifiers::SHIFT)
+                    && !key
+                        .modifiers
+                        .intersects(KeyModifiers::CONTROL | KeyModifiers::ALT)
                     && tree.search_text().is_none()
             }
             Event::Mouse(mouse) => {
@@ -655,7 +806,7 @@ pub fn play(
                 match activation {
                     Ok(tester::Activation::Created(path)) => {
                         notice = format!(
-                            "Rascunho criado em {}. Pressione Enter para abrir o Tester.",
+                            "Draft created at {}. Press Enter to open the Tester.",
                             path.display()
                         );
                     }
@@ -675,7 +826,7 @@ pub fn play(
                             panel.reload(&repository);
                         }
                         Err(error) => {
-                            notice = format!("{notice} Erro ao atualizar a árvore: {error}")
+                            notice = format!("{notice} Failed to update the tree: {error}")
                         }
                     }
                 }
@@ -803,12 +954,59 @@ pub fn play(
                         panel.cycle(reverse, &repository);
                         continue;
                     }
-                    KeyCode::Char('g' | 'l' | 'p' | 'x') if key.modifiers.is_empty() => {
-                        match key.code {
-                            KeyCode::Char('g') => panel.open(panel::Tab::Graph, &repository),
-                            KeyCode::Char('l') => panel.open(panel::Tab::Log, &repository),
-                            KeyCode::Char('p') => panel.open(panel::Tab::Preview, &repository),
-                            _ => panel.close(&repository),
+                    KeyCode::Char('x') if key.modifiers.is_empty() => {
+                        panel.close(&repository);
+                        continue;
+                    }
+                    KeyCode::Char('S')
+                        if key.modifiers.contains(KeyModifiers::SHIFT)
+                            && !key
+                                .modifiers
+                                .intersects(KeyModifiers::CONTROL | KeyModifiers::ALT) =>
+                    {
+                        let visible = tree.toggle_statistics();
+                        notice = if visible {
+                            "Statistics shown.".into()
+                        } else {
+                            "Statistics hidden.".into()
+                        };
+                        continue;
+                    }
+                    KeyCode::Char('D')
+                        if key.modifiers.contains(KeyModifiers::SHIFT)
+                            && !key
+                                .modifiers
+                                .intersects(KeyModifiers::CONTROL | KeyModifiers::ALT) =>
+                    {
+                        panel.open(panel::Tab::Log, &repository);
+                        continue;
+                    }
+                    KeyCode::Char('P')
+                        if key.modifiers.contains(KeyModifiers::SHIFT)
+                            && !key
+                                .modifiers
+                                .intersects(KeyModifiers::CONTROL | KeyModifiers::ALT) =>
+                    {
+                        panel.open(panel::Tab::Preview, &repository);
+                        continue;
+                    }
+                    KeyCode::Char('G')
+                        if key.modifiers.contains(KeyModifiers::SHIFT)
+                            && !key
+                                .modifiers
+                                .intersects(KeyModifiers::CONTROL | KeyModifiers::ALT) =>
+                    {
+                        panel.open(panel::Tab::Graph, &repository);
+                        continue;
+                    }
+                    KeyCode::Char('T')
+                        if key.modifiers.contains(KeyModifiers::SHIFT)
+                            && !key
+                                .modifiers
+                                .intersects(KeyModifiers::CONTROL | KeyModifiers::ALT) =>
+                    {
+                        if let Err(error) = open_timeline(&mut terminal, &repository, reference) {
+                            notice = error.to_string();
                         }
                         continue;
                     }

@@ -212,10 +212,11 @@ fn catalog_and_tester_pages_and_http_validation() {
     assert_eq!(status, 200);
     assert!(catalog.contains("Reflection &amp; Practice"));
     assert!(catalog.contains(REFLECTION));
-    assert!(catalog.contains("data-assessment>Pend"));
+    assert!(catalog.contains("data-state=\"pending-short\""));
+    assert!(catalog.contains(">Feedback</button>"));
     let (status, tester) = server.get("/tester");
     assert_eq!(status, 200);
-    assert!(tester.contains("Execução livre"));
+    assert!(tester.contains("Free run"));
     assert_eq!(server.get("/missing").0, 404);
     let api = "/api/assessment/open";
     let host = server.address.to_string();
@@ -306,7 +307,8 @@ fn assessment_and_language_survive_server_restart() {
     }
     let catalog = server.get("/").1;
     assert!(catalog.contains("data-progress>70%"));
-    assert!(catalog.contains("data-assessment>Farm"));
+    assert!(catalog.contains("data-state=\"study\""));
+    assert!(catalog.contains(">Farm</button>"));
     assert!(catalog.contains("value=\"js\" selected"));
 }
 
@@ -375,7 +377,7 @@ fn free_execution_accepts_input_and_can_be_stopped() {
         json!({"id": id, "input": "interactive\n"}),
     );
     let result = server.wait_for_status(json!({"id": id}), |status| status["done"] == true);
-    assert_eq!(result["status"], "Concluída", "{result}");
+    assert_eq!(result["status"], "Completed", "{result}");
     let output = result["terminal"].as_str().unwrap();
     assert!(output.contains("received: interactive"), "{output:?}");
 
@@ -385,7 +387,7 @@ fn free_execution_accepts_input_and_can_be_stopped() {
     assert_eq!(state["terminal_ready"], true, "{state}");
     server.post_ok("/api/tester/stop", json!({"id": id}));
     let stopped = server.wait_for_status(json!({"id": id}), |status| status["done"] == true);
-    assert_eq!(stopped["status"], "Interrompida", "{stopped}");
+    assert_eq!(stopped["status"], "Interrupted", "{stopped}");
     let repository = Repository::open(&fixture.0).unwrap();
     let events = repository.load_history_events(SOLUTION).unwrap();
     assert_eq!(events.len(), 2);

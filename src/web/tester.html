@@ -1,8 +1,8 @@
 <!doctype html>
-<html lang="pt-BR">
+<html lang="en">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>RKO · Execução</title>
+<title>RKO · Runner</title>
 <style>
 :root{color-scheme:light;--ink:#172a24;--muted:#4b6257;--accent:#196047;--line:#d3ded6;--paper:#fff}
 *{box-sizing:border-box}
@@ -34,46 +34,46 @@ pre{background:#18251f;color:#e7efe8;padding:1rem;border-radius:.5rem;min-height
 #failure:empty,[hidden]{display:none!important}
 </style>
 <main>
-  <header><a href="/">← Atividades</a><h1 id="title">Execução</h1><p id="solution"></p></header>
+  <header><a href="/">← Tasks</a><h1 id="title">Runner</h1><p id="solution"></p></header>
   <p id="failure" role="alert"></p>
-  <nav id="tester-navigation" aria-label="Controles do Tester" hidden>
-    <div class="tester-tabs" id="tester-tabs" role="tablist" aria-label="Modo de execução">
-      <button id="tests-tab" type="button" role="tab" aria-controls="tests">Testes</button>
-      <button id="free-tab" type="button" role="tab" aria-controls="free">Execução livre</button>
+  <nav id="tester-navigation" aria-label="Tester controls" hidden>
+    <div class="tester-tabs" id="tester-tabs" role="tablist" aria-label="Run mode">
+      <button id="tests-tab" type="button" role="tab" aria-controls="tests">Tests</button>
+      <button id="free-tab" type="button" role="tab" aria-controls="free">Free run</button>
     </div>
-    <button id="open-files" type="button">Ver arquivos</button>
+    <button id="open-files" type="button">View files</button>
     <span id="editor-status" role="status"></span>
   </nav>
-  <button id="draft" hidden type="button">Criar rascunho</button>
+  <button id="draft" hidden type="button">Create draft</button>
   <div id="runner" hidden>
     <p role="status" id="status"></p>
     <section id="tests" role="tabpanel" aria-labelledby="tests-tab">
       <div class="controls">
-        <button id="test" class="primary" type="button">Testar</button>
-        <button id="stop-tests" type="button" disabled>Parar</button>
-        <label>Limite <select id="timeout"><option value="1">1 s</option><option value="2">2 s</option><option value="4">4 s</option><option value="0">Sem limite</option></select></label>
-        <label>Diff <select id="diff"><option value="down">Vertical</option><option value="side">Lado a lado</option></select></label>
-        <button id="pin" type="button" aria-pressed="false">Fixar caso</button>
+        <button id="test" class="primary" type="button">Run tests</button>
+        <button id="stop-tests" type="button" disabled>Stop</button>
+        <label>Timeout <select id="timeout"><option value="1">1 s</option><option value="2">2 s</option><option value="4">4 s</option><option value="0">No limit</option></select></label>
+        <label>Diff <select id="diff"><option value="down">Stacked</option><option value="side">Side by side</option></select></label>
+        <button id="pin" type="button" aria-pressed="false">Lock case</button>
       </div>
       <p id="summary"></p>
-      <div class="cases" id="cases" aria-label="Casos de teste"></div>
+      <div class="cases" id="cases" aria-label="Test cases"></div>
       <div class="diff-heading">
-        <h2 id="result-title">Resultado do caso</h2>
+        <h2 id="result-title">Case result</h2>
         <p id="difference" hidden></p>
       </div>
       <pre id="result" tabindex="0" aria-labelledby="result-title"></pre>
     </section>
     <section id="free" role="tabpanel" aria-labelledby="free-tab" hidden>
       <div class="controls">
-        <button id="execute" class="primary" type="button">Executar</button>
-        <button id="stop-free" type="button" disabled>Parar</button>
+        <button id="execute" class="primary" type="button">Run</button>
+        <button id="stop-free" type="button" disabled>Stop</button>
       </div>
-      <pre id="terminal" tabindex="0" aria-label="Terminal interativo" aria-describedby="terminal-help"></pre>
-      <small id="terminal-help">Cole ou digite a entrada abaixo. Use <strong>Fim da entrada</strong> se a solução precisar ler até EOF.</small>
+      <pre id="terminal" tabindex="0" aria-label="Interactive terminal" aria-describedby="terminal-help"></pre>
+      <small id="terminal-help">Paste or type input below. Use <strong>End of input</strong> if the solution needs to read until EOF.</small>
       <form id="send" class="terminal-input">
-        <textarea id="command" rows="2" aria-label="Entrada da solução" placeholder="Digite ou cole a entrada da solução" disabled></textarea>
-        <button type="submit" disabled>Enviar</button>
-        <button id="send-eof" type="button" disabled>Fim da entrada</button>
+        <textarea id="command" rows="2" aria-label="Program input" placeholder="Type or paste program input" disabled></textarea>
+        <button type="submit" disabled>Send</button>
+        <button id="send-eof" type="button" disabled>End of input</button>
         <button id="interrupt" type="button" disabled>Ctrl+C</button>
       </form>
     </section>
@@ -130,7 +130,7 @@ function makeCases() {
   container.replaceChildren(...task.cases.map((name, index) => {
     const button = document.createElement('button');
     button.type = 'button';
-    button.title = name || 'Caso ' + (index + 1);
+    button.title = name || 'Case ' + (index + 1);
     button.addEventListener('click', () => {
       if (selected !== index) {
         selected = index;
@@ -159,13 +159,13 @@ async function load(route = 'task') {
   try {
     task = await api(route, {reference});
     byId('title').textContent = task.title || reference;
-    byId('solution').textContent = reference + (task.solution ? ' · ' + task.solution : ' · Sem rascunho');
+    byId('solution').textContent = reference + (task.solution ? ' · ' + task.solution : ' · No draft');
     byId('runner').hidden = !task.solution;
     byId('draft').hidden = Boolean(task.solution);
     byId('tester-navigation').hidden = false;
     byId('tester-tabs').hidden = !task.solution;
     byId('draft').disabled = !task.language;
-    if (!task.language) failure(new Error('Configure o idioma da tarefa no repositório.'));
+    if (!task.language) failure(new Error('Set the task language in the repository.'));
     const timeout = byId('timeout');
     if (![...timeout.options].some(option => Number(option.value) === task.timeout)) {
       timeout.add(new Option(task.timeout + ' s', task.timeout));
@@ -197,8 +197,8 @@ async function start(next) {
     byId('terminal').textContent = '';
     byId('status').textContent = 'Executando…';
     if (next === 'free') {
-      byId('execute').textContent = 'Executar novamente';
-      byId('terminal').textContent = 'Iniciando o terminal…';
+      byId('execute').textContent = 'Run again';
+      byId('terminal').textContent = 'Starting terminal…';
     }
     poll();
   } catch (error) { failure(error); }
@@ -219,12 +219,12 @@ function renderDiff(lines, difference) {
   const heading = byId('result-title');
   const caseName = task?.cases[selected];
   heading.textContent = caseName
-    ? `Caso ${selected + 1} · ${caseName}`
-    : `Caso ${selected + 1}`;
+    ? `Case ${selected + 1} · ${caseName}`
+    : `Case ${selected + 1}`;
   const location = byId('difference');
   location.hidden = !difference;
   location.textContent = difference
-    ? `Primeira diferença: linha ${difference.line}, coluna ${difference.column}`
+    ? `First difference: line ${difference.line}, column ${difference.column}`
     : '';
 
   // Polling may return an unchanged diff. Keep its DOM and text selection intact.
@@ -232,7 +232,7 @@ function renderDiff(lines, difference) {
   if (key === renderedDiff) return;
   renderedDiff = key;
   if (!lines) {
-    target.textContent = busy ? 'Aguardando o resultado deste caso…' : 'Caso ainda não executado.';
+    target.textContent = busy ? 'Waiting for this case…' : 'Case has not run yet.';
     return;
   }
 
@@ -276,7 +276,7 @@ async function poll() {
     if (current.mode === 'tests') {
       results = result.cases;
       paintCases();
-      byId('summary').textContent = result.passed + '/' + result.total + ' aprovados';
+      byId('summary').textContent = result.passed + '/' + result.total + ' passed';
       if (currentCase === selected && side === (byId('diff').value === 'side') && width === diffWidth()) {
         renderDiff(result.output, result.difference);
       }
@@ -287,8 +287,8 @@ async function poll() {
       // Plain terminal transcript. Keep prompts and newlines, discard display control sequences.
       const text = result.terminal.replace(/\x1b\[[0-?]*[ -/]*[@-~]/g, '').replace(/\r\n/g, '\n').replace(/\r/g,'\n');
       const displayed = text || (result.error ? result.error :
-        (result.done ? 'A solução terminou sem imprimir saída.' :
-          (terminalReady ? '' : 'Iniciando o terminal…')));
+        (result.done ? 'The program finished without printing output.' :
+          (terminalReady ? '' : 'Starting terminal…')));
       if (terminal.textContent !== displayed) {
         const pinned = terminal.scrollTop + terminal.clientHeight >= terminal.scrollHeight - 24;
         terminal.textContent = displayed;
@@ -326,7 +326,7 @@ byId('open-files').onclick = async () => {
   failure();
   try {
     await api('files', {reference});
-    feedback.textContent = 'Arquivos enviados ao editor.';
+    feedback.textContent = 'Files sent to the editor.';
   } catch (error) {
     failure(error);
   } finally {

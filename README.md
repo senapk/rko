@@ -51,10 +51,14 @@ Execute `rko play` ou `rko open` dentro de um repositório TKO.
 
 | Atalho | Ação |
 | --- | --- |
-| `g`, `l`, `p` | Abrir ou selecionar Graph, Log ou Preview |
+| `G` | Abrir Graph |
+| `L` | Abrir Log |
+| `P` | Abrir Preview |
+| `S` | Mostrar ou ocultar as estatísticas |
+| `T` | Abrir o timeline da atividade selecionada |
 | `x` | Fechar a aba visível |
-| `P` / `Ctrl+P` | Abrir a paleta de comandos |
-| `L` | Trocar a linguagem de programação do repositório |
+| `Ctrl+P` | Abrir a paleta de comandos |
+| `l` | Trocar a linguagem de programação do repositório |
 | `[` / `]` | Recolher ou expandir todas as quests |
 | `Tab` / `Shift+Tab` | Percorrer o foco nos dois sentidos |
 | `↑` / `↓` | Navegar na árvore ou rolar a aba em foco |
@@ -85,6 +89,14 @@ rko repo audit capture labs@motoca src/py/draft.py
 ```
 
 Execução e captura manual acrescentam seus eventos ao mesmo `events.jsonl`, com tipos distintos. Os conteúdos ficam em `files/` no histórico da atividade e versões consecutivas idênticas são reaproveitadas.
+
+Para extrair todas as versões de um arquivo JSONL, use `rko tool unpack`. Sem `--output`, o comando cria uma pasta temporária e imprime o caminho. Com a opção, ele cria a pasta indicada.
+
+```bash
+rko tool unpack .tko/history/labs/motoca/files/src/py/draft.py.jsonl --output versoes-motoca
+```
+
+Use `rko tool timeline` para navegar pelas versões no terminal. No `rko open`, selecione uma atividade e pressione `T` ou escolha **View: Timeline** na paleta; o timeline mostra somente os arquivos daquela atividade. Digite para filtrar, use as setas para avançar entre versões e PgUp ou PgDn para rolar o preview. A versão anterior aparece à esquerda e a nova à direita. `1` seleciona o modo Diff, com 10 linhas de contexto; `2` seleciona Completo, com o arquivo inteiro. Passe um arquivo JSONL ou uma pasta para limitar a busca. A ação **View: Statistics** e o atalho `S` alternam a exibição conjunta do tempo em azul e dos contadores `V000 A000` na tasktree.
 
 ## Catálogo no navegador
 

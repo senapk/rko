@@ -62,13 +62,13 @@ fn task_files(
     preferences: &PreferencesStore,
 ) -> io::Result<TaskFiles> {
     if task.evaluation == EvalMode::None {
-        return Err(io::Error::other("Esta atividade é de leitura."));
+        return Err(io::Error::other("This is a read-only task."));
     }
     let folder = TaskService::new(WorkspaceService::new(repository.clone()))
         .resolve_folder(task)
         .map_err(io::Error::other)?;
     if !folder.join("README.md").is_file() {
-        return Err(io::Error::other("Baixe a atividade antes de executar."));
+        return Err(io::Error::other("Download the task before running it."));
     }
     let language = tko::application::language::current(repository)?;
     let settings = LanguagesSettings::load_with_fallback(
@@ -111,7 +111,7 @@ pub fn open_files(
         .stdout(Stdio::null())
         .stderr(Stdio::null())
         .spawn()
-        .map_err(|error| io::Error::other(format!("Não foi possível abrir {program}: {error}")))?;
+        .map_err(|error| io::Error::other(format!("Could not open {program}: {error}")))?;
     std::thread::spawn(move || {
         let _ = child.wait();
     });
@@ -202,7 +202,7 @@ impl Job {
         let files = task_files(repository, task, preferences)?;
         let solution = files
             .solution
-            .ok_or_else(|| io::Error::other("Crie um rascunho antes de executar."))?;
+            .ok_or_else(|| io::Error::other("Create a draft before running."))?;
         let cases = if request.free {
             Vec::new()
         } else {
@@ -210,12 +210,12 @@ impl Job {
         };
         if !request.free && cases.is_empty() {
             return Err(io::Error::other(
-                "A atividade não tem casos. Use Execução livre.",
+                "This task has no test cases. Use Free run.",
             ));
         }
         let indices: Vec<_> = match request.case {
             Some(index) if !request.free && index < cases.len() => vec![index],
-            Some(_) => return Err(io::Error::other("Caso de teste inválido.")),
+            Some(_) => return Err(io::Error::other("Invalid test case.")),
             None => (0..cases.len()).collect(),
         };
         let total = indices.len();
@@ -223,7 +223,7 @@ impl Job {
         let full_suite = !request.free && request.case.is_none();
         let timeout = request.timeout.unwrap_or(preferences.load()?.timeout);
         if timeout > 3600 {
-            return Err(io::Error::other("Limite de execução inválido."));
+            return Err(io::Error::other("Invalid timeout."));
         }
         let cancel = Arc::new(AtomicBool::new(false));
         let progress = Arc::new(Mutex::new(Progress::default()));
@@ -271,19 +271,19 @@ impl Job {
             };
             if let Ok(mut progress) = worker_progress.lock() {
                 let cancelled = worker_cancel.load(Ordering::Relaxed);
-                progress.status = Some(if cancelled { "Interrompida" }
-                    else if result.is_err() { "Falhou" } else { "Concluída" }.into());
+                progress.status = Some(if cancelled { "Interrupted" }
+                    else if result.is_err() { "Failed" } else { "Completed" }.into());
                 if request.free && !cancelled && result.is_ok() {
                     progress.status = Some(match progress.exit_code {
-                        Some(0) => "Concluída".into(),
-                        Some(code) => format!("Terminou com código {code}"),
-                        None => "Processo encerrado por sinal".into(),
+                        Some(0) => "Completed".into(),
+                        Some(code) => format!("Exited with code {code}"),
+                        None => "Process ended by signal".into(),
                     });
                 }
                 match result {
                     Ok(Some(percent)) if !cancelled => {
                         // The full-suite progress is returned separately from individual cases.
-                        progress.status = Some(format!("Concluída · {percent}%"));
+                        progress.status = Some(format!("Completed · {percent}%"));
                     }
                     Err(error) if !cancelled => progress.error = Some(error.to_string()),
                     _ => {}
@@ -315,12 +315,12 @@ impl Job {
 
     pub fn write(&self, input: String) -> io::Result<()> {
         if input.len() > 4096 {
-            return Err(io::Error::other("Entrada longa demais."));
+            return Err(io::Error::other("Input is too long."));
         }
         self.input
             .as_ref()
             .filter(|_| self.active())
-            .ok_or_else(|| io::Error::other("O terminal não está ativo."))?
+            .ok_or_else(|| io::Error::other("The terminal is not active."))?
             .try_send(input.into_bytes())
             .map_err(io::Error::other)
     }
@@ -329,7 +329,7 @@ impl Job {
         let progress = self
             .progress
             .lock()
-            .map_err(|_| io::Error::other("Execução indisponível."))?;
+            .map_err(|_| io::Error::other("Runner unavailable."))?;
         let done = progress.status.is_some();
         let cases: Vec<_> = progress
             .results
@@ -411,11 +411,11 @@ fn free_run(
     }
     let executable = solver
         .executable()
-        .ok_or_else(|| io::Error::other("Solução indisponível."))?;
+        .ok_or_else(|| io::Error::other("Solution unavailable."))?;
     let (program, args) = executable
         .command
         .split_first()
-        .ok_or_else(|| io::Error::other("Comando vazio."))?;
+        .ok_or_else(|| io::Error::other("Command is empty."))?;
 
     let mut master = -1;
     let mut slave = -1;
@@ -532,11 +532,11 @@ fn free_run(
     }
     let executable = solver
         .executable()
-        .ok_or_else(|| io::Error::other("Solução indisponível."))?;
+        .ok_or_else(|| io::Error::other("Solution unavailable."))?;
     let (program, args) = executable
         .command
         .split_first()
-        .ok_or_else(|| io::Error::other("Comando vazio."))?;
+        .ok_or_else(|| io::Error::other("Command is empty."))?;
     let mut command = portable_pty::CommandBuilder::new(program);
     command.args(args);
     command.cwd(&executable.folder);
@@ -660,7 +660,7 @@ fn free_run(
     _: &AtomicBool,
 ) -> io::Result<Option<i32>> {
     Err(io::Error::other(
-        "A execução livre no navegador requer um pseudoterminal compatível.",
+        "Free run in the browser requires a compatible pseudoterminal.",
     ))
 }
 

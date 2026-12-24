@@ -23,15 +23,15 @@ pub struct Assessment {
 impl Assessment {
     pub fn load(repository: &Repository, reference: &str, task: &CatalogTask) -> io::Result<Self> {
         if task.evaluation == EvalMode::None {
-            return Err(io::Error::other("Esta tarefa não tem autoavaliação."));
+            return Err(io::Error::other(
+                "This task does not have a self-assessment.",
+            ));
         }
         let folder = TaskService::new(WorkspaceService::new(repository.clone()))
             .resolve_folder(task)
             .map_err(io::Error::other)?;
         if !folder.is_dir() {
-            return Err(io::Error::other(
-                "A tarefa precisa estar disponível localmente.",
-            ));
+            return Err(io::Error::other("The task must be available locally."));
         }
         let path = folder.join("src/feedback.toml");
         let feedback: toml::Table = match fs::read_to_string(&path) {
@@ -44,7 +44,7 @@ impl Assessment {
             if let Some(value) = feedback.get(field) {
                 *answer = value
                     .as_str()
-                    .ok_or_else(|| io::Error::other(format!("Campo inválido: {field}")))?
+                    .ok_or_else(|| io::Error::other(format!("Invalid field: {field}")))?
                     .to_owned();
             }
         }
@@ -108,9 +108,7 @@ impl Assessment {
                 .enumerate()
                 .any(|(i, answer)| self.enabled(i) && answer.trim().is_empty())
         {
-            return Err(io::Error::other(
-                "Preencha todos os campos de feedback disponíveis.",
-            ));
+            return Err(io::Error::other("Fill in all available feedback fields."));
         }
         let mut feedback = toml::Table::new();
         for (index, field) in FIELDS.into_iter().enumerate() {
@@ -152,7 +150,7 @@ impl Assessment {
             };
             if let Err(rollback) = rollback {
                 return Err(io::Error::other(format!(
-                    "{error}. Falha ao restaurar feedback: {rollback}"
+                    "{error}. Failed to restore feedback: {rollback}"
                 )));
             }
             return Err(error);

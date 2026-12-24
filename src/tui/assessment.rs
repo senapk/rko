@@ -13,13 +13,13 @@ const STUDY_LEVELS: [u32; 20] = [
 ];
 
 const LABELS: [&str; 7] = [
-    "Percentual concluído",
-    "Tempo de estudo e código",
-    "Modo de avaliação",
-    "O que fez ou falta fazer?",
-    "Como e com quem fez?",
-    "Ferramentas usadas, incluindo IA",
-    "O que aprendeu ou precisa estudar?",
+    "Completion percentage",
+    "Study and coding time",
+    "Feedback mode",
+    "What did you do or what remains?",
+    "How and with whom did you work?",
+    "Tools used, including AI",
+    "What did you learn or need to study?",
 ];
 
 fn study_index(minutes: u32) -> usize {
@@ -97,7 +97,7 @@ impl Form {
             height,
         );
         let block = Block::default()
-            .title(" Autoavaliação ")
+            .title(" Feedback ")
             .borders(Borders::ALL)
             .border_type(BorderType::Rounded)
             .border_style(Style::default().fg(Color::LightBlue))
@@ -166,17 +166,17 @@ impl Form {
                 2 => Line::from(vec![
                     Span::styled(
                         if self.draft.boss {
-                            " ○ Estudo "
+                            " ○ Study "
                         } else {
-                            " ● Estudo "
+                            " ● Study "
                         },
                         style,
                     ),
                     Span::styled(
                         if self.draft.boss {
-                            " ● Avaliação "
+                            " ● Evaluation "
                         } else {
-                            " ○ Avaliação "
+                            " ○ Evaluation "
                         },
                         style,
                     ),
@@ -203,20 +203,20 @@ impl Form {
 
         let footer_y = inner.bottom() - footer_height;
         let declaration = if self.draft.boss {
-            "Avaliação: sem pesquisa, ajuda externa ou IA."
+            "Evaluation: no research, external help, or AI."
         } else {
-            "Estudo: pesquisa, ajuda externa e IA são permitidas."
+            "Study: research, external help, and AI are allowed."
         };
         let actions = Line::from(vec![
-            Span::styled(" Salvar ", self.control_style(7)),
+            Span::styled(" Save ", self.control_style(7)),
             Span::raw("  "),
-            Span::styled(" Cancelar ", self.control_style(8)),
+            Span::styled(" Cancel ", self.control_style(8)),
         ])
         .right_aligned();
         frame.render_widget(
             Paragraph::new(vec![
                 Line::styled(declaration, Style::default().fg(Color::Yellow)),
-                Line::raw("Tab campo  ←/→ ajustar  Esc cancelar"),
+                Line::raw("Tab field  ←/→ adjust  Esc cancel"),
                 Line::styled(self.error.as_str(), Style::default().fg(Color::LightRed)),
                 actions,
             ]),

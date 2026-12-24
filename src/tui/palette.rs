@@ -16,18 +16,26 @@ pub(super) enum Action {
     Expand(bool),
     LanguageMenu,
     SetLanguage(usize),
+    Timeline,
+    ToggleStatistics,
+    UpdateTask,
+    DeleteTask,
+    ConfirmDelete,
+    CancelDelete,
 }
 
 type Command = (&'static str, Option<&'static str>, Action);
 
-const ACTIONS: [Command; 6] = [
-    ("Abrir Preview", Some("p"), Action::Open(Tab::Preview)),
-    ("Abrir Graph", Some("g"), Action::Open(Tab::Graph)),
-    ("Abrir Log", Some("l"), Action::Open(Tab::Log)),
-    ("Expandir todas as quests", Some("]"), Action::Expand(true)),
-    ("Recolher todas as quests", Some("["), Action::Expand(false)),
+const ACTIONS: [Command; 8] = [
+    ("View: Graph Tab", Some("G"), Action::Open(Tab::Graph)),
+    ("View: Preview Tab", Some("P"), Action::Open(Tab::Preview)),
+    ("View: Debug Tab", Some("D"), Action::Open(Tab::Log)),
+    ("View: Statistics", Some("S"), Action::ToggleStatistics),
+    ("View: Timeline", Some("T"), Action::Timeline),
+    ("Expand all quests", Some("]"), Action::Expand(true)),
+    ("Collapse all quests", Some("["), Action::Expand(false)),
     (
-        "Trocar linguagem de programação",
+        "Change programming language",
         Some("L"),
         Action::LanguageMenu,
     ),
@@ -39,7 +47,10 @@ pub(super) struct Palette {
     selected: usize,
     hits: Vec<(Rect, Action)>,
     task_action: Option<&'static str>,
+    task_actions: Vec<(&'static str, Action)>,
     languages: Option<Vec<(String, String)>>,
+    confirmation_title: Option<String>,
+    confirmation_key: Option<String>,
 }
 
 pub(super) enum Outcome {
@@ -50,24 +61,43 @@ pub(super) enum Outcome {
 
 pub(super) fn shortcut(event: &Event) -> bool {
     matches!(event, Event::Key(key) if key.kind == KeyEventKind::Press
-        && (key.code == KeyCode::Char('P') && !key.modifiers.contains(KeyModifiers::CONTROL)
-            || matches!(key.code, KeyCode::Char('p' | 'P'))
-                && key.modifiers.contains(KeyModifiers::CONTROL)))
+        && matches!(key.code, KeyCode::Char('p' | 'P'))
+        && key.modifiers.contains(KeyModifiers::CONTROL))
 }
 
 impl Palette {
     pub fn for_task(task: Option<&tko::catalog::CatalogTask>) -> Self {
         let task_action = task.map(|task| {
-            if task.external && !task.downloaded {
-                "Baixar ou abrir tarefa selecionada"
+            if task.external && !task.available_locally {
+                "Download or open selected task"
             } else if task.evaluation == tko::catalog::EvalMode::None {
-                "Abrir leitura da tarefa"
+                "Open task reading"
             } else {
-                "Criar rascunho ou executar testes da tarefa"
+                "Create draft or run task tests"
             }
         });
+        let task_actions = task
+            .filter(|task| task.external && task.available_locally)
+            .map_or_else(Vec::new, |_| {
+                vec![
+                    (
+                        "Download updated task materials (keep code)",
+                        Action::UpdateTask,
+                    ),
+                    ("Delete downloaded task", Action::DeleteTask),
+                ]
+            });
         Self {
             task_action,
+            task_actions,
+            ..Self::default()
+        }
+    }
+
+    pub fn for_delete_confirmation(task_title: &str, task_key: &str) -> Self {
+        Self {
+            confirmation_title: Some(format!("Delete {task_title}?")),
+            confirmation_key: Some(task_key.to_owned()),
             ..Self::default()
         }
     }
@@ -111,10 +141,26 @@ impl Palette {
                 .enumerate()
                 .map(|(index, (_, label))| (label.as_str(), None, Action::SetLanguage(index)))
                 .collect()
+        } else if let Some(key) = &self.confirmation_key {
+            let mut confirm = Vec::new();
+            if self.query == *key {
+                confirm.push((
+                    "Confirm: delete task folder and keep audit history",
+                    None,
+                    Action::ConfirmDelete,
+                ));
+            }
+            confirm.push(("Cancel", None, Action::CancelDelete));
+            return confirm;
         } else {
             self.task_action
                 .into_iter()
                 .map(|label| (label, Some("Enter"), Action::ActivateTask))
+                .chain(
+                    self.task_actions
+                        .iter()
+                        .map(|(label, action)| (*label, None, *action)),
+                )
                 .chain(ACTIONS)
                 .collect()
         };
@@ -138,13 +184,18 @@ impl Palette {
             width,
             height,
         );
-        let block = Block::default()
-            .borders(Borders::ALL)
-            .title(if self.languages.is_some() {
-                " Linguagem de programação "
-            } else {
-                " Paleta de comandos "
-            });
+        let block = Block::default().borders(Borders::ALL).title(
+            self.confirmation_title.as_deref().map_or_else(
+                || {
+                    if self.languages.is_some() {
+                        " Programming language "
+                    } else {
+                        " Command palette "
+                    }
+                },
+                |title| title,
+            ),
+        );
         let inner = block.inner(area);
         frame.render_widget(Clear, area);
         frame.render_widget(block, area);
@@ -152,7 +203,10 @@ impl Palette {
             return;
         }
         frame.render_widget(
-            Line::raw(format!("Buscar: {}▏", self.query)),
+            Line::raw(self.confirmation_key.as_ref().map_or_else(
+                || format!("Search: {}▏", self.query),
+                |key| format!("Type {key} to confirm: {}▏", self.query),
+            )),
             Rect { height: 1, ..inner },
         );
         let visible = usize::from(inner.height.saturating_sub(2));
@@ -172,16 +226,16 @@ impl Palette {
             } else {
                 Style::default()
             };
-            let row = format!(" {:<5}  {label}", shortcut.unwrap_or(""));
+            let row = format!(" {:<8}  {label}", shortcut.unwrap_or(""));
             frame.render_widget(Paragraph::new(row).style(style), area);
             hits.push((area, action));
         }
         self.hits = hits;
         if inner.height > 1 {
             let hint = if visible > 0 && self.hits.is_empty() {
-                "Nenhuma ação encontrada"
+                "No matching actions"
             } else {
-                "Enter executa • Esc fecha"
+                "Enter run • Esc close"
             };
             frame.render_widget(
                 Line::raw(hint),

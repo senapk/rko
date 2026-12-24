@@ -34,7 +34,7 @@ fn tab_label(tab: Tab) -> &'static str {
     match tab {
         Tab::Preview => "Preview",
         Tab::Graph => "Graph",
-        Tab::Log => "Log",
+        Tab::Log => "Debug",
     }
 }
 
@@ -111,6 +111,11 @@ impl Views {
     fn focus_tree(&mut self) {
         self.focus = None;
     }
+
+    fn hide(&mut self) {
+        self.visible = None;
+        self.focus = None;
+    }
 }
 
 pub(super) struct Panel {
@@ -184,7 +189,11 @@ impl Panel {
     }
     pub fn open(&mut self, tab: Tab, repository: &Repository) {
         let previous = self.views.visible;
-        self.views.open(tab);
+        if previous == Some(tab) {
+            self.views.hide();
+        } else {
+            self.views.open(tab);
+        }
         if previous != self.views.visible {
             self.change_view(previous, repository);
         }
@@ -305,9 +314,9 @@ impl Panel {
 
     fn graph_modes(&self) -> [&'static str; 2] {
         if self.quest {
-            ["Diário", "Matriz"]
+            ["Daily", "Matrix"]
         } else {
-            ["Execuções", "Tempo"]
+            ["Runs", "Time"]
         }
     }
 
@@ -454,7 +463,7 @@ impl Panel {
             let mut header = tko::styled_text::StyledText::default();
             header.push(
                 tko::styled_text::TextStyle::parse("c"),
-                format!("Máximo diário: {}  ", format_time(maximum)),
+                format!("Daily maximum: {}  ", format_time(maximum)),
             );
             header.push(
                 tko::styled_text::TextStyle::parse("m"),
@@ -497,17 +506,17 @@ impl Panel {
         };
         let mut legend = StyledText::default();
         legend.push(TextStyle::parse("m"), "Linhas  ");
-        legend.push(TextStyle::parse("g"), "Progresso  ");
+        legend.push(TextStyle::parse("g"), "Progress  ");
         if !self.graph_mode() {
-            legend.push(TextStyle::parse("b"), "Tempo ativo  ");
+            legend.push(TextStyle::parse("b"), "Active time  ");
         }
-        legend.push(TextStyle::parse("r"), "█ Execução");
+        legend.push(TextStyle::parse("r"), "█ Run");
         legend.push(
             TextStyle::default(),
             if self.graph_mode() {
-                "  X: minutos ativos"
+                "  X: active minutes"
             } else {
-                "  X: execuções"
+                "  X: runs"
             },
         );
         let mut lines = vec![

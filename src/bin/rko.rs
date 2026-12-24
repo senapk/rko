@@ -3,6 +3,7 @@
 mod markdown_cli;
 mod toml_cli;
 
+use ansi_to_tui::IntoText;
 use clap::error::ErrorKind as ClapErrorKind;
 use clap::{Parser, Subcommand, ValueEnum};
 use serde::{Deserialize, Serialize};
@@ -32,7 +33,7 @@ use tko::{
     preferences, presentation,
     remote::SourceResolver,
     repository::{Repository, Source, SourceType},
-    selector::{FzfSelector, Selector, filter},
+    selector::filter,
     styled_text::{RenderMode, StyledText},
 };
 
@@ -258,6 +259,27 @@ enum Command {
         #[command(subcommand)]
         command: BuildCommand,
     },
+    Tests {
+        #[command(subcommand)]
+        command: TestsCommand,
+    },
+    Tool {
+        #[command(subcommand)]
+        command: ToolCommand,
+    },
+}
+
+#[derive(Debug, Subcommand)]
+enum ToolCommand {
+    /// Extract all versions from an audit JSONL file.
+    Unpack {
+        source: PathBuf,
+        /// Create this directory for the extracted files.
+        #[arg(short, long)]
+        output: Option<PathBuf>,
+    },
+    /// Browse consecutive file versions and their diffs.
+    Timeline { targets: Vec<PathBuf> },
 }
 
 #[derive(Debug, Subcommand)]
@@ -286,6 +308,45 @@ enum BuildCommand {
         /// Load local README titles into the index.
         #[arg(long, conflicts_with = "save")]
         load: bool,
+    },
+}
+
+#[derive(Debug, Subcommand)]
+enum TestsCommand {
+    /// List test cases without executing a solver.
+    List {
+        #[arg(required = true)]
+        targets: Vec<PathBuf>,
+    },
+    /// Convert test cases to another supported format.
+    Convert {
+        #[arg(required = true)]
+        origins: Vec<PathBuf>,
+        #[arg(long, short)]
+        output: Option<PathBuf>,
+        #[arg(long, default_value = "@.in @.sol")]
+        read_pattern: String,
+        #[arg(long, default_value = "@.in @.sol")]
+        write_pattern: String,
+        #[arg(long, short)]
+        unlabel: bool,
+        #[arg(long, short)]
+        number: bool,
+        #[arg(long, short)]
+        sort: bool,
+    },
+    /// Run a solver for TOML cases and optionally update expected outputs.
+    UpdateOutputs {
+        test_file: PathBuf,
+        #[arg(long = "lang", visible_alias = "language", short = 'l')]
+        language: String,
+        #[arg(long)]
+        solver: PathBuf,
+        #[arg(long)]
+        write: bool,
+        /// Maximum runtime for each test, in seconds. Zero disables the timeout.
+        #[arg(long)]
+        timeout: Option<u64>,
     },
 }
 
@@ -423,7 +484,7 @@ enum SourceCommand {
         label: String,
         query: Option<String>,
         #[arg(long)]
-        fzf: bool,
+        interactive: bool,
     },
     Download {
         label: String,
@@ -639,9 +700,11 @@ fn run() -> Result<()> {
             SourceCommand::Remove { label } => Ok(source_remove(&label)?),
             SourceCommand::Elements { label, refresh } => Ok(source_elements(&label, refresh)?),
             SourceCommand::Cases { label, refresh } => source_cases(&label, refresh),
-            SourceCommand::Select { label, query, fzf } => {
-                Ok(source_select(&label, query.as_deref(), fzf)?)
-            }
+            SourceCommand::Select {
+                label,
+                query,
+                interactive,
+            } => Ok(source_select(&label, query.as_deref(), interactive)?),
             SourceCommand::Download {
                 label,
                 element,
@@ -684,7 +747,7 @@ fn run() -> Result<()> {
                 if json {
                     output(&serde_json::json!({ "reference": reference, "files": files }))
                 } else {
-                    println!("{reference} · {} arquivo(s) versionado(s)", files.len());
+                    println!("{reference} · {} versioned file(s)", files.len());
                     Ok(())
                 }
             }
@@ -711,6 +774,52 @@ fn run() -> Result<()> {
             } => task_down(&pattern, destination.as_deref(), refresh),
             TaskCommand::Check { targets } => task_check(&targets, json),
         },
+        Command::Tool {
+            command:
+                ToolCommand::Unpack {
+                    source,
+                    output: destination,
+                },
+        } => {
+            let (directory, files) =
+                tko::application::audit::unpack(&source, destination.as_deref())?;
+            if json {
+                output(&serde_json::json!({ "directory": directory, "files": files }))
+            } else {
+                println!("{}", directory.display());
+                Ok(())
+            }
+        }
+        Command::Tool {
+            command: ToolCommand::Timeline { mut targets },
+        } => {
+            if targets.is_empty() {
+                let repository = current_repository()?;
+                targets.extend([
+                    repository.paths.history_folder(),
+                    repository.paths.audit_folder(),
+                ]);
+            }
+            let timeline = tko::application::audit::timeline(&targets)?;
+            tui::picker::pick(
+                "Versions",
+                &timeline.labels(),
+                "",
+                Some(&mut |index, width, mode| {
+                    let mode = match mode {
+                        tui::picker::PreviewMode::Diff => {
+                            tko::application::audit::PreviewMode::Diff
+                        }
+                        tui::picker::PreviewMode::Full => {
+                            tko::application::audit::PreviewMode::Full
+                        }
+                    };
+                    let text = timeline.preview(index, width, mode)?;
+                    text.into_text().map_err(io::Error::other)
+                }),
+            )?;
+            Ok(())
+        }
         Command::History { command } => match command {
             HistoryCommand::Migrate { reference, dry_run } => {
                 history_migrate(&reference, dry_run, json)
@@ -756,7 +865,128 @@ fn run() -> Result<()> {
                 load,
             } => build_index_command(&index, &sources, yes, !no_align, save, load, json),
         },
+        Command::Tests { command } => match command {
+            TestsCommand::List { targets } => tests_list_command(&targets, json),
+            TestsCommand::Convert {
+                origins,
+                output: target,
+                read_pattern,
+                write_pattern,
+                unlabel,
+                number,
+                sort,
+            } => tests_convert_command(
+                &origins,
+                target.as_deref(),
+                &tko::application::test_cases::ConvertOptions {
+                    read_pattern,
+                    write_pattern,
+                    sort_by_input_length: sort,
+                    unlabel,
+                    number,
+                },
+                json,
+            ),
+            TestsCommand::UpdateOutputs {
+                test_file,
+                language,
+                solver,
+                write,
+                timeout,
+            } => tests_update_outputs_command(&test_file, &solver, &language, timeout, write, json),
+        },
     }
+}
+
+fn tests_list_command(targets: &[PathBuf], json: bool) -> Result<()> {
+    let mut result = Vec::new();
+    for target in targets {
+        let cases = tko::application::test_cases::list(target)?;
+        if json {
+            result.push(serde_json::json!({
+                "target": target,
+                "cases": cases.iter().map(|item| serde_json::json!({
+                    "index": item.index,
+                    "name": item.case.name,
+                    "source": item.case.source,
+                    "input": item.case.input,
+                    "expected": item.case.expected,
+                })).collect::<Vec<_>>(),
+            }));
+        } else {
+            println!("{}: {} test(s)", target.display(), cases.len());
+            for item in cases {
+                let label = if item.case.name.is_empty() {
+                    item.index.to_string()
+                } else {
+                    item.case.name
+                };
+                println!("  {label} ({})", item.case.source.display());
+            }
+        }
+    }
+    if json {
+        output(&result)?;
+    }
+    Ok(())
+}
+
+fn tests_convert_command(
+    origins: &[PathBuf],
+    target: Option<&Path>,
+    options: &tko::application::test_cases::ConvertOptions,
+    json: bool,
+) -> Result<()> {
+    let content = tko::application::test_cases::convert(origins, target, options)?;
+    if let Some(content) = content {
+        if json {
+            output(&serde_json::json!({"content": content}))?;
+        } else {
+            print!("{content}");
+        }
+    } else if json {
+        output(&serde_json::json!({"output": target, "written": true}))?;
+    } else if let Some(target) = target {
+        println!("Converted tests to {}", target.display());
+    }
+    Ok(())
+}
+
+fn tests_update_outputs_command(
+    test_file: &Path,
+    solver: &Path,
+    language: &str,
+    timeout: Option<u64>,
+    write: bool,
+    json: bool,
+) -> Result<()> {
+    let preferences = preferences_store().load().unwrap_or_default();
+    let timeout = timeout.unwrap_or(preferences.timeout);
+    let settings = LanguagesSettings::load(&preferences_store().languages_path());
+    let report = tko::application::test_cases::update_outputs(
+        test_file, solver, language, timeout, write, settings,
+    )?;
+    if json {
+        output(&report)?;
+    } else if report.changes.is_empty() {
+        println!("All outputs already match.");
+    } else {
+        for change in &report.changes {
+            println!("Changed: {}", change.label);
+            println!("  old: {:?}", change.old);
+            println!("  new: {:?}", change.new);
+        }
+        if report.written {
+            println!(
+                "Updated {} output(s) in {}.",
+                report.changes.len(),
+                test_file.display()
+            );
+        } else {
+            println!("Preview only. Rerun with --write to save these outputs.");
+        }
+    }
+    Ok(())
 }
 
 fn build_index_command(
@@ -1475,7 +1705,7 @@ fn source_run_element(
 fn source_select(
     label: &str,
     query: Option<&str>,
-    use_fzf: bool,
+    interactive: bool,
 ) -> std::result::Result<(), TkoError> {
     let repo = current_repository()?;
     let config = repo.load_config()?;
@@ -1484,8 +1714,9 @@ fn source_select(
     })?;
     let resolver = SourceResolver::new(repo.paths.root_dir.clone());
     let elements = resolver.list_elements(source, false)?;
-    let selected = if use_fzf {
-        FzfSelector.select(&elements)?
+    let selected = if interactive {
+        tui::picker::pick("Tasks", &elements, query.unwrap_or(""), None)?
+            .map(|index| elements[index].clone())
     } else {
         filter(&elements, query.unwrap_or("")).into_iter().next()
     };

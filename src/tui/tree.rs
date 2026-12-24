@@ -13,6 +13,7 @@ struct Quest {
 struct Task {
     title: String,
     display: StyledText,
+    display_without_statistics: StyledText,
     reference: String,
 }
 
@@ -29,15 +30,28 @@ pub(super) struct Tree {
     cursor: usize,
     search: Option<String>,
     backup: Option<(usize, Vec<bool>)>,
+    show_statistics: bool,
 }
 
 #[derive(serde::Deserialize, serde::Serialize)]
 #[serde(default)]
-#[derive(Default)]
 pub(super) struct TreeState {
     expanded: Vec<String>,
     selected: String,
     selected_index: usize,
+    #[serde(alias = "show_history_counts")]
+    show_statistics: bool,
+}
+
+impl Default for TreeState {
+    fn default() -> Self {
+        Self {
+            expanded: Vec::new(),
+            selected: String::new(),
+            selected_index: 0,
+            show_statistics: true,
+        }
+    }
 }
 
 impl Tree {
@@ -71,7 +85,9 @@ impl Tree {
                         .iter()
                         .map(|task| Task {
                             title: format!("{} — {}", task.key, task.title),
-                            display: format.task_for_tree(task, key_pad, quest_pad),
+                            display: format.task_for_tree(task, key_pad, quest_pad, true),
+                            display_without_statistics: format
+                                .task_for_tree(task, key_pad, quest_pad, false),
                             reference: format!("{}@{}", task.source, task.key),
                         })
                         .collect(),
@@ -84,6 +100,7 @@ impl Tree {
             cursor: 0,
             search: None,
             backup: None,
+            show_statistics: true,
         }
     }
 
@@ -95,6 +112,7 @@ impl Tree {
     }
 
     pub fn restore(&mut self, state: TreeState) {
+        self.show_statistics = state.show_statistics;
         for quest in &mut self.quests {
             quest.expanded = state.expanded.contains(&quest.reference)
                 || quest
@@ -127,6 +145,7 @@ impl Tree {
                     self.reference_at(position).to_owned()
                 }),
             selected_index: self.cursor,
+            show_statistics: self.show_statistics,
         }
     }
 
@@ -230,8 +249,17 @@ impl Tree {
             .map(|(q, t)| {
                 let quest = &self.quests[q];
                 Row {
-                    display: t
-                        .map_or_else(|| quest.display.clone(), |t| quest.tasks[t].display.clone()),
+                    display: t.map_or_else(
+                        || quest.display.clone(),
+                        |t| {
+                            let task = &quest.tasks[t];
+                            if self.show_statistics {
+                                task.display.clone()
+                            } else {
+                                task.display_without_statistics.clone()
+                            }
+                        },
+                    ),
                     reference: t.map(|t| quest.tasks[t].reference.clone()),
                     task_references: if t.is_none() {
                         quest
@@ -323,6 +351,11 @@ impl Tree {
                     .position(|&position| position == target)
             })
             .unwrap_or_default();
+    }
+
+    pub fn toggle_statistics(&mut self) -> bool {
+        self.show_statistics = !self.show_statistics;
+        self.show_statistics
     }
 
     pub fn toggle(&mut self) {

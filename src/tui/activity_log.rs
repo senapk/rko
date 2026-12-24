@@ -5,12 +5,12 @@ use serde_json::Value;
 use tko::{history::HistoryEvent, repository::Repository};
 
 pub(super) fn inspect(repository: &Repository, reference: &str) -> String {
-    let mut output = format!("Histórico de {reference}\nMais recentes primeiro\n");
+    let mut output = format!("History for {reference}\nNewest first\n");
     let mut events = Vec::new();
     match repository.load_history_events(reference) {
         Ok(records) => events.extend(records),
         Err(error) => {
-            let _ = writeln!(output, "Erro no histórico da tarefa: {error}");
+            let _ = writeln!(output, "Task history error: {error}");
         }
     }
     match repository.load_legacy_log_events() {
@@ -20,7 +20,7 @@ pub(super) fn inspect(repository: &Repository, reference: &str) -> String {
                 .filter(|event| event.reference == reference),
         ),
         Err(error) => {
-            let _ = writeln!(output, "Erro nos logs diários: {error}");
+            let _ = writeln!(output, "Daily log error: {error}");
         }
     }
     events.sort_by_cached_key(|event| {
@@ -40,7 +40,7 @@ pub(super) fn inspect(repository: &Repository, reference: &str) -> String {
         render_event(&mut output, event);
     }
     if count == 0 {
-        output.push_str("\nNenhum evento disponível.");
+        output.push_str("\nNo events available.");
     }
     output
 }
@@ -53,9 +53,9 @@ fn render_event(output: &mut String, event: &HistoryEvent) {
         .filter(|_| event.kind() == "legacy_log")
         .unwrap_or_else(|| event.kind());
     let origin = if event.kind() == "legacy_log" {
-        "log diário TKO"
+        "TKO daily log"
     } else {
-        "histórico da tarefa"
+        "task history"
     };
     let _ = writeln!(output, "\n{}  {}  [{}]", event.timestamp, kind, origin);
     if event.kind() == "legacy_log"

@@ -579,8 +579,22 @@ fn audit_capture_shares_history_with_execution_and_only_stores_changes() {
         .map(|line| serde_json::from_str(line).unwrap())
         .collect();
     assert_eq!(versions.len(), 2);
-    assert_eq!(versions[0]["content"], "print(1)\n");
-    assert_eq!(versions[1]["content"], "print(2)\n");
+    assert_eq!(versions[0]["mode"], "full");
+    assert!(versions[0]["content"].as_str().unwrap().starts_with("H4sI"));
+    assert_eq!(versions[1]["mode"], "diff");
+    assert!(
+        versions[1]["ops"]
+            .as_array()
+            .is_some_and(|ops| !ops.is_empty())
+    );
+    let unpacked = root.join("unpacked");
+    let (_, files) = tko::application::audit::unpack(
+        &events.with_file_name("files/src/py/draft.py.jsonl"),
+        Some(&unpacked),
+    )
+    .unwrap();
+    assert_eq!(fs::read(&files[0]).unwrap(), b"print(1)\n");
+    assert_eq!(fs::read(&files[1]).unwrap(), b"print(2)\n");
     assert_eq!(fs::read_to_string(&events).unwrap().lines().count(), 3);
     let history = repo.load_history_events(reference).unwrap();
     assert_eq!(
