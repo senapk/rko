@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.1.8 — 2026-12-24
+
+- Count execution and audit versions from per-file JSONL snapshots, including legacy snapshots matched to their history events.
+- Add task timeline support to the web catalog and expose execution/audit statistics beside each task.
+- Record file snapshots for executions and audits in the unified history model, and add coverage for version counting and history edge cases.
+- Add test case selection and locking commands, with matching workflows in the web Tester.
+
 ## 0.1.7 — 2026-12-21
 
 - Fix macOS pseudoterminal compilation for free execution in the browser.
