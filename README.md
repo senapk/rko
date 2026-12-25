@@ -98,6 +98,18 @@ rko tool unpack .tko/history/labs/motoca/files/src/py/draft.py.jsonl --output ve
 
 Use `rko tool timeline` para navegar pelas versões no terminal. No `rko tui`, selecione uma atividade e pressione `T` ou escolha **View: Timeline** na paleta; o timeline mostra somente os arquivos daquela atividade. Digite para filtrar, use as setas para avançar entre versões e PgUp ou PgDn para rolar o preview. A versão anterior aparece à esquerda e a nova à direita. `1` seleciona o modo Diff, com 10 linhas de contexto; `2` seleciona Completo, com o arquivo inteiro. Passe um arquivo JSONL ou uma pasta para limitar a busca. A ação **View: Statistics** e o atalho `S` alternam a exibição conjunta do tempo em azul e dos contadores `V000 A000` na tasktree.
 
+## Git para alunos
+
+`rko git sync` conduz a sincronização do repositório: mostra as alterações, pergunta se deve salvá-las em um commit, recebe atualizações do curso, combina mudanças quando necessário e envia os commits. Se houver conflito, lista os arquivos e explica como continuar.
+
+`rko git reset-to-remote <pastas...>` restaura uma ou mais cópias a partir do remoto. Essa ação apaga alterações locais e arquivos não rastreados. `--threads` define quantas pastas são processadas ao mesmo tempo.
+
+O mapa de estados do fluxo e os critérios usados para retomar merges estão em [git-sync-state-machine.md](docs/migration/git-sync-state-machine.md).
+
+## HTML de atividades
+
+O RKO gera o HTML da atividade a partir do Markdown. Blocos de código com a linguagem `mermaid`, incluindo diagramas de classes, são renderizados como SVG dentro do HTML, sem runtime externo no navegador.
+
 ## Catálogo no navegador
 
 `rko web [pasta]` inicia um servidor em `http://127.0.0.1:8765/`. Abra esse endereço no navegador para buscar tarefas, expandir quests e consultar progresso, autoavaliação e tempo. Use `--port` para escolher outra porta e `Ctrl+C` para encerrar o servidor.

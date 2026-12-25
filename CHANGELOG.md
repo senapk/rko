@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.1.10 — 2026-12-25
+
+- Add guided `rko git sync` and `rko git reset-to-remote` workflows, including merge-state checks, conflict guidance, and a documented repository state map.
+- Render Mermaid diagrams in activity Markdown as inline SVG, including class diagrams, without a browser runtime. Fall back to readable code when a diagram cannot be rendered.
+- Expand Git synchronization and Markdown rendering coverage.
+
 ## 0.1.9 — 2026-12-25
 
 - Add Markdown-to-HTML rendering for activity descriptions, including code tabs, inline and display math, syntax highlighting, and embedded local assets. Generate and refresh the cached HTML when downloading or viewing an activity in the Web interface.

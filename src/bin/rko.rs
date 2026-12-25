@@ -4,6 +4,7 @@ mod markdown_cli;
 mod toml_cli;
 
 use ansi_to_tui::IntoText;
+use chrono::Utc;
 use clap::error::ErrorKind as ClapErrorKind;
 use clap::{Parser, Subcommand, ValueEnum};
 use serde::{Deserialize, Serialize};
@@ -197,6 +198,11 @@ enum Command {
     Source {
         #[command(subcommand)]
         command: SourceCommand,
+    },
+    /// Synchronize student repositories with their course remote.
+    Git {
+        #[command(subcommand)]
+        command: GitCommand,
     },
     /// List repository sources and manage continuous audit settings.
     Repo {
@@ -536,6 +542,21 @@ enum SourceCommand {
     },
 }
 
+#[derive(Debug, Subcommand)]
+enum GitCommand {
+    /// Save changes, receive course updates, and send saved work.
+    Sync,
+    /// Delete local changes and untracked files, then restore remote versions.
+    ResetToRemote {
+        /// Repository folders to reset.
+        #[arg(required = true)]
+        paths: Vec<PathBuf>,
+        /// Number of repositories to reset at once.
+        #[arg(long, short = 't', default_value_t = 10)]
+        threads: usize,
+    },
+}
+
 fn parse_file(file: &Path, source: &Path) -> Result<Vec<JsonCase>> {
     // read_to_string preserva CRLF; Decoder ainda não faz parte deste contrato.
     let text = fs::read_to_string(file)?;
@@ -784,6 +805,58 @@ fn run() -> Result<()> {
                 }
                 None => source_run(&label, &solution, timeout, refresh, json),
             },
+        },
+        Command::Git { command } => match command {
+            GitCommand::Sync => {
+                if json {
+                    return Err(io::Error::other(
+                        "git sync is an interactive command and does not support --json",
+                    )
+                    .into());
+                }
+                let root = env::current_dir()?;
+                let log_path = git_sync_log_path();
+                let stdin = io::stdin();
+                let stdout = io::stdout();
+                let mut session = tko::application::git::SyncSession::new(
+                    &root,
+                    stdin.lock(),
+                    stdout.lock(),
+                    &log_path,
+                )?;
+                let _outcome = session.run()?;
+                Ok(())
+            }
+            GitCommand::ResetToRemote { paths, threads } => {
+                if threads == 0 {
+                    return Err(io::Error::other("--threads must be greater than zero").into());
+                }
+                let results = tko::application::git::reset_many(&paths, threads);
+                let failed = results.iter().any(|result| !result.success);
+                if json {
+                    output(&serde_json::json!({
+                        "results": results.iter().map(|result| serde_json::json!({
+                            "path": result.path,
+                            "success": result.success,
+                            "message": result.message,
+                        })).collect::<Vec<_>>(),
+                    }))?;
+                } else {
+                    println!(
+                        "Resetting {} repository folder(s) with {threads} worker(s).",
+                        results.len()
+                    );
+                    for result in &results {
+                        let label = if result.success { "OK" } else { "ERROR" };
+                        println!("{}: [{label}] {}", result.path.display(), result.message);
+                    }
+                }
+                if failed {
+                    Err(Box::new(CliExit(1)))
+                } else {
+                    Ok(())
+                }
+            }
         },
         Command::Repo { command } => match command {
             RepoCommand::List {
@@ -1137,6 +1210,16 @@ fn preferences_store() -> preferences::PreferencesStore {
         .or_else(|| std::env::var_os("HOME").map(|home| PathBuf::from(home).join(".config")))
         .unwrap_or_else(|| PathBuf::from("."));
     preferences::PreferencesStore::new(base.join("tko"))
+}
+
+fn git_sync_log_path() -> PathBuf {
+    preferences_store()
+        .path()
+        .parent()
+        .unwrap_or(Path::new("."))
+        .join("git-sync")
+        .join("logs")
+        .join(format!("{}.log", Utc::now().format("%Y-%m-%d_%H-%M-%S_%f")))
 }
 
 fn effective_run_options(

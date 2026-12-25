@@ -1,6 +1,6 @@
 # Checklist de paridade e funcionalidades pendentes do RKO
 
-Atualizado em 2026-12-24. Este documento acompanha o estado atual do código Rust e lista o trabalho que falta para aproximar os fluxos do TKO Python. Itens marcados como intencionais não são backlog.
+Atualizado em 2026-12-25. Este documento acompanha o estado atual do código Rust e lista o trabalho que falta para aproximar os fluxos do TKO Python. Itens marcados como intencionais não são backlog.
 
 Legenda: `[x]` concluído · `[-]` em andamento/parcial · `[ ]` pendente · `[外]` fora do escopo atual.
 
@@ -116,12 +116,13 @@ Legenda: `[x]` concluído · `[-]` em andamento/parcial · `[ ]` pendente · `[�
 
 ## 10. Git de sincronização dos alunos
 
-- [ ] Abstrair operações Git de aluno.
-- [ ] Implementar `git sync` com commit/pull/merge/push.
-- [ ] Implementar resolução `ours/theirs`.
-- [ ] Manter logs locais fora do commit.
-- [ ] Implementar `git reset-to-remote`.
-- [ ] Cobrir conflitos e recuperação após interrupção.
+- Grafo de estados: [git-sync-state-machine.md](git-sync-state-machine.md).
+- [x] Implementar fluxo guiado `git sync` com validação, commit opcional, fetch, fast-forward/merge, push e retomada de merge pendente.
+- [x] Orientar resolução manual `ours/theirs` quando houver conflitos.
+- [x] Manter logs de sincronização em configuração global, fora do repositório do aluno.
+- [x] Implementar `git reset-to-remote` para várias pastas com limite de workers.
+- [x] Documentar o grafo de estados de sincronização e verificar arquivos ainda conflitantes ao retomar.
+- [ ] Ampliar a cobertura automatizada para conflitos, recuperação e falhas de rede.
 
 ## 11. Execução e CLI
 
@@ -156,5 +157,5 @@ Legenda: `[x]` concluído · `[-]` em andamento/parcial · `[ ]` pendente · `[�
 3. Implementar `task build` e fechar os contratos de `build index`.
 4. Implementar perfis vinculados.
 5. Portar `collect` e relatórios docentes.
-6. Implementar Git de sincronização dos alunos.
-7. Completar as ferramentas CLI restantes, a remoção do instalador e a validação em repositórios reais.
+6. Completar a cobertura de conflitos e recuperação do Git, validar em repositórios reais.
+7. Completar as ferramentas CLI restantes e a remoção gerenciada do instalador.

@@ -115,6 +115,9 @@ pub fn stylesheet() -> &'static str {
 .tko-markdown table{border-collapse:collapse;max-width:100%}
 .tko-markdown th,.tko-markdown td{border:1px solid #c8cdd3;padding:.4rem .65rem;text-align:left}
 .tko-markdown pre{overflow:auto;padding:.8rem;border-radius:.35rem}
+.tko-mermaid{max-width:100%;overflow-x:auto;margin:1rem 0}
+.tko-mermaid svg{display:block;max-width:100%;height:auto;margin:0 auto}
+.tko-mermaid-fallback>p{color:#8a3b12;font-size:.9rem}
 .tko-tabs{display:flex;flex-wrap:wrap;gap:0;border-bottom:1px solid #c8cdd3;margin:1rem 0}
 .tko-tabs input{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
 .tko-tabs label{order:0;cursor:pointer;padding:.45rem .8rem;border:1px solid transparent;border-bottom:0;color:#424b55}
@@ -154,7 +157,22 @@ fn append_markdown(
                     }
                     index += 1;
                 }
-                output.push_str(&highlight_code(&code, language));
+                if language.is_some_and(|language| language.eq_ignore_ascii_case("mermaid")) {
+                    match mermaid_svg::render(&code) {
+                        Ok(svg) => {
+                            output.push_str("<div class=\"tko-mermaid\">\n");
+                            output.push_str(&svg);
+                            output.push_str("\n</div>\n");
+                        }
+                        Err(_) => {
+                            output.push_str("<div class=\"tko-mermaid-fallback\" role=\"note\"><p>Diagram could not be rendered; showing its source.</p>");
+                            output.push_str(&highlight_code(&code, language));
+                            output.push_str("</div>\n");
+                        }
+                    }
+                } else {
+                    output.push_str(&highlight_code(&code, language));
+                }
             }
             Event::InlineMath(math) => {
                 output.push_str("<span class=\"arithmatex\">\\(");
@@ -528,6 +546,40 @@ mod tests {
     fn leaves_tab_like_text_inside_fenced_code_untouched() {
         let html = render_fragment("```text\n=== \"Python\"\n```\n");
         assert!(!html.contains("tko-tabs"));
+    }
+
+    #[test]
+    fn renders_mermaid_class_diagrams_as_inline_svg() {
+        let html = render_fragment(
+            "```mermaid\n%%{init: {'theme': 'base', 'fontFamily': 'monospace'}}%%\nclassDiagram\n    direction LR\n    class Person {\n        -val name : String\n        +getName() String\n    }\n    class Mode {\n        <<enumeration>>\n        SOLO\n        FARM\n    }\n    Person o-- Mode : selects\n```\n",
+        );
+        assert!(html.contains("class=\"tko-mermaid\""), "{html}");
+        assert!(html.contains("<svg"), "{html}");
+        assert!(html.contains("Person"), "{html}");
+        assert!(html.contains("SOLO"), "{html}");
+        assert!(!html.contains("tko-code-block"), "{html}");
+    }
+
+    #[test]
+    fn invalid_mermaid_keeps_its_source_visible() {
+        let html = render_fragment("```mermaid\nthis is not a diagram\n```\n");
+        assert!(html.contains("Diagram could not be rendered"), "{html}");
+        assert!(html.contains("this is not a diagram"), "{html}");
+        assert!(html.contains("class=\"tko-code-block\""), "{html}");
+    }
+
+    #[test]
+    fn renders_multiple_mermaid_diagrams_in_one_document() {
+        let html = render_fragment(
+            "```mermaid\nflowchart TD\n  A[First] --> B[Second]\n```\n\n```mermaid\nclassDiagram\n  Animal <|-- Cat\n```\n",
+        );
+        assert_eq!(html.matches("class=\"tko-mermaid\"").count(), 2, "{html}");
+        assert_eq!(html.matches("<svg").count(), 2, "{html}");
+        let mut ids = std::collections::HashSet::new();
+        for attribute in html.split(" id=\"").skip(1) {
+            let id = attribute.split('"').next().unwrap_or_default();
+            assert!(ids.insert(id.to_owned()), "duplicate SVG id {id}: {html}");
+        }
     }
 
     #[test]

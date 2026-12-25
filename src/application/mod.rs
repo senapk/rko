@@ -2,6 +2,7 @@ pub mod activity_view;
 pub mod assessment;
 pub mod audit;
 pub mod editor;
+pub mod git;
 pub mod index;
 pub mod index_download;
 pub mod language;

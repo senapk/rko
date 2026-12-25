@@ -84,6 +84,22 @@ mod tests {
     }
 
     #[test]
+    fn generated_activity_html_contains_rendered_mermaid_svg() {
+        let task = tempfile::tempdir().unwrap();
+        fs::write(
+            task.path().join("README.md"),
+            "# Activity\n\n```mermaid\nclassDiagram\n  Animal <|-- Cat\n```\n",
+        )
+        .unwrap();
+
+        let html = fs::read_to_string(generate_html(task.path()).unwrap()).unwrap();
+
+        assert!(html.contains("class=\"tko-mermaid\""));
+        assert!(html.contains("<svg"));
+        assert!(html.contains("Animal"));
+    }
+
+    #[test]
     fn ensure_generates_missing_html_for_an_existing_task() {
         let task = tempfile::tempdir().unwrap();
         fs::write(task.path().join("README.md"), "# Before\n").unwrap();
