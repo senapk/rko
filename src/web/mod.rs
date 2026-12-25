@@ -25,13 +25,17 @@ const LEGACY_PAGE_PREFIX: &str = concat!(
 );
 
 pub fn export(workspace: &Workspace, repository: &str, output: &Path) -> io::Result<()> {
-    write_page(output, render(workspace, repository, None).as_bytes())
+    write_page(
+        output,
+        render(workspace, repository, None, false).as_bytes(),
+    )
 }
 
 fn render(
     workspace: &Workspace,
     repository: &str,
     language_menu: Option<(&str, &[String])>,
+    audit_enabled: bool,
 ) -> String {
     let interactive = language_menu.is_some();
     let mut rows = String::new();
@@ -113,7 +117,12 @@ fn render(
                 };
                 let _ = write!(
                     view_action,
-                    r#"<button type="button" data-action="view" title="Activity view is not available yet" disabled>View</button>"#
+                    r#"<button type="button" data-action="view" title="Open rendered activity"{}>View</button>"#,
+                    if task.available_locally {
+                        ""
+                    } else {
+                        " disabled"
+                    }
                 );
                 let _ = write!(
                     delete_action,
@@ -203,8 +212,8 @@ fn render(
         control.push_str(r#"</select><small id="language-error" role="alert"></small></div>"#);
         control
     });
-    let audit_status = if interactive {
-        r#"<span class="audit-status" role="status" title="RKO records tester executions and their source snapshots">Audit: On</span>"#
+    let audit_status = if interactive && audit_enabled {
+        r#"<span class="audit-status" role="status" title="Continuous file audit is enabled">Audit: On</span>"#
     } else {
         ""
     };

@@ -1,3 +1,4 @@
+pub mod activity_view;
 pub mod assessment;
 pub mod audit;
 pub mod editor;

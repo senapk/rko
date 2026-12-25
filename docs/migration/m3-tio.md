@@ -20,10 +20,10 @@ Concluído em 2026-11-17. Referência e contrato em tests/compat/tio-contract.md
 Da raiz do projeto:
 
 ```sh
-cargo run --locked --offline --bin tko -- parse-tio tests/compat/fixtures/tio/basic.tio
-cargo run --locked --offline --bin tko -- parse-tio tests/compat/fixtures/tio/grade-large.tio --source exemplo.tio
+cargo run --locked --offline --bin tko -- debug parse-tio tests/compat/fixtures/tio/basic.tio
+cargo run --locked --offline --bin tko -- debug parse-tio tests/compat/fixtures/tio/grade-large.tio --source exemplo.tio
 
-cargo run --locked --offline --bin tko -- compat-tio tests/compat/fixtures/tio/manifest.json > /tmp/tio-rust.json
+cargo run --locked --offline --bin tko -- debug compat-tio tests/compat/fixtures/tio/manifest.json > /tmp/tio-rust.json
 reference/tko-python/.venv/bin/python tools/tio_compat.py compare tests/compat/tio.expected.json /tmp/tio-rust.json
 
 cargo fmt --check
@@ -37,7 +37,7 @@ reference/tko-python/.venv/bin/python tools/probe_tio_compat.py
 
 --offline pressupõe os pacotes em cache. O binário resultante é target/debug/tko e roda sem Python. A captura do oráculo e as sondas usam o Python local; o comparador JSON isolado usa apenas a biblioteca padrão.
 
-parse-tio recebe um arquivo e retorna uma lista JSON de casos. --source substitui somente a origem lógica. compat-tio recebe o manifesto e retorna o envelope de cenários. Erros de uso, arquivo ou manifesto retornam 1 e diagnóstico em stderr, sem JSON parcial em stdout. Texto inválido para TIO pode ser válido como entrada da ferramenta e retornar uma lista vazia.
+`debug parse-tio` recebe um arquivo e retorna uma lista JSON de casos. `--source` substitui somente a origem lógica. `debug compat-tio` recebe o manifesto e retorna o envelope de cenários. Erros de uso, arquivo ou manifesto retornam 1 e diagnóstico em stderr, sem JSON parcial em stdout. Texto inválido para TIO pode ser válido como entrada da ferramenta e retornar uma lista vazia.
 
 A CLI usa os dados de todos os documentos do manifesto, sem ler tio.expected.json. O oráculo só é lido pela validação, evitando comparação com uma saída previamente copiada.
 

@@ -221,19 +221,8 @@ fn open_timeline(
             "Select a task to view its versions.",
         )
     })?;
-    let folder = repository
-        .paths
-        .task_history_folder("history", reference)
-        .ok_or_else(|| io::Error::new(io::ErrorKind::InvalidInput, "Invalid task."))?
-        .join("files");
-    if !folder.is_dir() {
-        return Err(io::Error::new(
-            io::ErrorKind::NotFound,
-            "The selected task has no recorded versions yet.",
-        ));
-    }
     with_normal_terminal(terminal, || {
-        let timeline = tko::application::audit::timeline(&[folder])?;
+        let timeline = tko::application::audit::task_timeline(repository, reference)?;
         picker::pick(
             "Versions",
             &timeline.labels(),
@@ -294,6 +283,7 @@ pub fn play(
     if !std::io::IsTerminal::is_terminal(&stdout()) {
         return Err(io::Error::other("play requires an interactive terminal"));
     }
+    let _audit_monitor = tko::application::audit::AuditMonitor::start(&repository, workspace)?;
     enable_raw_mode()?;
     let _guard = TerminalGuard;
     execute!(stdout(), EnterAlternateScreen, EnableMouseCapture)?;

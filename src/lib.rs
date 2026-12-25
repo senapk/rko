@@ -11,6 +11,7 @@ pub mod file_io;
 pub mod history;
 pub mod index;
 pub mod loader;
+pub mod markdown_html;
 pub mod parser;
 pub mod preferences;
 pub mod presentation;

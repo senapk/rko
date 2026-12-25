@@ -251,7 +251,7 @@ Guia de execução: [roadmap.md](roadmap.md). Marco atual: **M5 — execução d
 ## Checkpoint 2026-11-17 — M5 iniciado: executor de subprocessos
 
 - Implementado `src/executor.rs` com execução direta e via shell, stdin UTF-8, captura separada de stdout/stderr, diretório de trabalho, ambiente sem cores e timeout com encerramento do processo. A mesma fronteira já possui `run_case`, com estados `Success`, `WrongOutput` e `ExecutionError`.
-- CLI temporária ampliada com `run-command TIMEOUT_MS COMANDO [ARGUMENTOS...]`.
+- CLI temporária ampliada com `debug run-command TIMEOUT_MS COMANDO [ARGUMENTOS...]`.
 - Testes em `tests/executor.rs` cobrem saída normal, código de erro, diretório de trabalho, timeout, comando inexistente e avaliação de caso.
 - Contrato: `tests/compat/executor-contract.md`; evidência: `evidence/m5-executor-tests.txt`.
 - Validação: `cargo test --locked --offline`, `cargo clippy --locked --offline --all-targets -- -D warnings` e `cargo fmt --check` aprovados.
@@ -393,7 +393,7 @@ Nas próximas execuções, usar a referência local gravável; manter o clone or
 
 - Estado: M4 em andamento; CIO puro e combinação Markdown validados. TIO, VPL/cases e TOML permanecem em regressão.
 - Corpus: 10 cenários CIO e 6 Markdown equivalentes ao Python. Texto fora de cercas, continuidade sem `$end`, `#TEST_CASE`, cercas de linguagem e ordem TIO → CIO → TOML cobertos.
-- Código: `src/parser/cio.rs`, `src/application/markdown.rs`, `src/markdown_cli.rs`, e os comandos `compat-cio`, `compat-markdown` e `parse-markdown`.
+- Código: `src/parser/cio.rs`, `src/application/markdown.rs`, `src/markdown_cli.rs`, e os comandos de diagnóstico `debug compat-cio`, `debug compat-markdown` e `debug parse-markdown`.
 - Validação: três testes Rust novos nesta entrega, 13 testes Python de compatibilidade, Clippy, formatação e Pyright estrito aprovados. A suíte Rust de regressão continua aprovando 31 TIO, 34 VPL e 46 TOML.
 - Contrato: `tests/compat/cio-markdown-contract.md`; evidências em `evidence/m4-cio-*.txt`.
 - Limites: diretórios, leitura UTF-8 integrada, descoberta e despacho completo ainda não fecham M4.
@@ -543,7 +543,7 @@ Nas próximas execuções, usar a referência local gravável; manter o clone or
 
 ## Checkpoint 2026-11-17 — comando de migração de histórico
 
-- Adicionado `tko history migrate SOURCE@TASK`.
+- Adicionado `tko debug history migrate SOURCE@TASK`.
 - `--dry-run` informa o que seria convertido sem criar o JSONL.
 - `--json` produz um relatório com referência, status e caminhos dos arquivos.
 - A migração real cria `events.jsonl` e preserva `run.json`.
@@ -553,7 +553,7 @@ Nas próximas execuções, usar a referência local gravável; manter o clone or
 
 ## Checkpoint 2026-11-18 — migração de `track.jsonl` na CLI
 
-- `tko history migrate SOURCE@TASK` agora reconhece tanto `run.json` quanto o histórico legado `.tko/track/.../track.jsonl`.
+- `tko debug history migrate SOURCE@TASK` agora reconhece tanto `run.json` quanto o histórico legado `.tko/track/.../track.jsonl`.
 - Eventos de `track.jsonl` são convertidos para eventos JSONL com timestamp RFC 3339 UTC, tipo `track`, referência e campos legados preservados.
 - O arquivo de origem permanece intacto; a operação continua idempotente quando `events.jsonl` já existe.
 - O relatório textual/JSON identifica corretamente a origem migrada.
@@ -563,7 +563,7 @@ Nas próximas execuções, usar a referência local gravável; manter o clone or
 
 ## Checkpoint 2026-11-18 — migração de `history.csv` e logs KV
 
-- Adicionado `tko history migrate-legacy [--dry-run]` para migrar os formatos históricos globais do Python.
+- Adicionado `tko debug history migrate-legacy [--dry-run]` para migrar os formatos históricos globais do Python.
 - `history.csv` é lido em UTF-8, aceita campos entre aspas e converte cada linha para um evento `legacy_history` associado à referência da quarta coluna.
 - Logs diários `.tko/log/*.log` são convertidos para eventos `legacy_log`; pares KV desconhecidos são preservados, inclusive valores contendo `:`.
 - Timestamps legados `YYYY-MM-DD HH:MM:SS` são normalizados para RFC 3339 UTC com milissegundos.
@@ -738,7 +738,7 @@ Nas próximas execuções, usar a referência local gravável; manter o clone or
 - A decisão entre ANSI e texto plano foi encapsulada no presenter (`render_run_report`); o binário não monta runs manualmente.
 - JSON permanece restrito à serialização da CLI, aos formatos de persistência e aos contratos externos.
 - A suíte completa e Clippy foram aprovados após a consolidação.
-- Próximo passo: revisar os demais comandos textuais (`source`, `task` e `history`) e aplicar o mesmo padrão sem introduzir JSON como transporte interno.
+- Próximo passo: revisar os demais comandos textuais (`source`, `task` e `debug history`) e aplicar o mesmo padrão sem introduzir JSON como transporte interno.
 
 ## Checkpoint 2026-11-18 — presenter de fontes
 
@@ -756,12 +756,12 @@ Nas próximas execuções, usar a referência local gravável; manter o clone or
 - A lógica de repositório continua retornando apenas resultado/erro; a CLI apenas escolhe a renderização.
 - Testes verificam ANSI e texto plano sem alterar as mensagens compatíveis existentes.
 - Testes da CLI, presenter e Clippy aprovados.
-- Próximo passo: migrar as mensagens de `task show/check` e `history migrate`, mantendo seus relatórios estruturados separados da saída textual.
+- Próximo passo: migrar as mensagens de `task show/check` e `debug history migrate`, mantendo seus relatórios estruturados separados da saída textual.
 
 ## Checkpoint 2026-11-18 — presenters de tarefas e histórico
 
 - `task show` e `task check` agora delegam suas linhas textuais ao presenter.
-- `history migrate` e `history migrate-legacy` também usam linhas estruturadas para a saída não-JSON.
+- `debug history migrate` e `debug history migrate-legacy` também usam linhas estruturadas para a saída não-JSON.
 - Os formatos planos anteriores foram preservados (`task:`, `history migrated:`, `legacy history migrated`, etc.).
 - Os relatórios JSON continuam sendo serializados diretamente dos tipos de relatório, sem passar pelo presenter.
 - Testes verificam os contratos textuais, a CLI e os modos ANSI/plain; Clippy aprovado.

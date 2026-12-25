@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.1.9 — 2026-12-25
+
+- Add Markdown-to-HTML rendering for activity descriptions, including code tabs, inline and display math, syntax highlighting, and embedded local assets. Generate and refresh the cached HTML when downloading or viewing an activity in the Web interface.
+- Add continuous file auditing for TUI and Web sessions, configured with `rko repo audit on|off|status` and an optional polling interval. Keep one-shot capture under `rko debug audit capture`.
+- Store per-file checkpoints and JSONL snapshots with per-file locks, recovery of incomplete journal tails, and shared version ordering for the TUI and Web timelines.
+- Show Git clone/update progress and allow cancelling an update to continue with the existing cache.
+- Clarify the public CLI commands and move parsing and compatibility utilities under `rko debug`.
+- Expand Markdown, audit, remote-cache, CLI, and Web coverage, including Windows file-operation support.
+
 ## 0.1.8 — 2026-12-24
 
 - Count execution and audit versions from per-file JSONL snapshots, including legacy snapshots matched to their history events.

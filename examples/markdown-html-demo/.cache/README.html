@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="generator" content="rko-markdown-html-v1">
+<title>Markdown HTML demo</title>
+<style>
+.tko-markdown{font-family:system-ui,sans-serif;line-height:1.6}
+.tko-markdown img{max-width:100%;height:auto}
+.tko-markdown table{border-collapse:collapse;max-width:100%}
+.tko-markdown th,.tko-markdown td{border:1px solid #c8cdd3;padding:.4rem .65rem;text-align:left}
+.tko-markdown pre{overflow:auto;padding:.8rem;border-radius:.35rem}
+.tko-tabs{display:flex;flex-wrap:wrap;gap:0;border-bottom:1px solid #c8cdd3;margin:1rem 0}
+.tko-tabs input{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+.tko-tabs label{order:0;cursor:pointer;padding:.45rem .8rem;border:1px solid transparent;border-bottom:0;color:#424b55}
+.tko-tabs input:checked+label{background:#eef1f4;border-color:#c8cdd3;border-radius:.35rem .35rem 0 0;color:#111;font-weight:600}
+.tko-tabs input:focus-visible+label{outline:2px solid #3978c5;outline-offset:2px}
+.tko-tabs .tko-tab-panel{display:none;order:1;width:100%;box-sizing:border-box;padding:.8rem 0}
+.tko-tabs input:checked+label+.tko-tab-panel{display:block}
+</style>
+<script>window.MathJax={tex:{inlineMath:[["\\(","\\)"]],displayMath:[["\\[","\\]"]],processEscapes:true,processEnvironments:true},options:{ignoreHtmlClass:".*",processHtmlClass:"arithmatex"}};</script>
+<script defer src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-chtml.js"></script>
+</head>
+<body>
+<main class="tko-markdown">
+<h1>Markdown HTML demo</h1>
+<p>This sentence contains an inline formula: <span class="arithmatex">\(a^2 + b^2 = c^2\)</span>.</p>
+<p>This formula should be displayed on its own line:</p>
+<p><span class="arithmatex">\[
+\int_0^1 x^2\,dx = \frac{1}{3}
+\]</span></p>
+<div class="tko-tabs" role="tablist" aria-label="Content options">
+<input type="radio" name="tko-tabs-1" id="tko-tab-1-0" checked>
+<label for="tko-tab-1-0" role="tab">Python</label>
+<div class="tko-tab-panel" role="tabpanel">
+<p>The formula inside this tab is <span class="arithmatex">\(T(n) = n^2\)</span>.</p>
+<div class="tko-code-block" data-language="python"><pre style="background-color:#ffffff;">
+<span style="font-weight:bold;color:#a71d5d;">def </span><span style="font-weight:bold;color:#323232;">square</span><span style="color:#323232;">(n: </span><span style="color:#0086b3;">int</span><span style="color:#323232;">) -&gt; </span><span style="color:#0086b3;">int</span><span style="color:#323232;">:
+</span><span style="color:#323232;">    </span><span style="font-weight:bold;color:#a71d5d;">return </span><span style="color:#323232;">n </span><span style="font-weight:bold;color:#a71d5d;">* </span><span style="color:#323232;">n
+</span></pre>
+</div>
+
+</div>
+<input type="radio" name="tko-tabs-1" id="tko-tab-1-1">
+<label for="tko-tab-1-1" role="tab">C++</label>
+<div class="tko-tab-panel" role="tabpanel">
+<p>This tab has its own inline formula: <span class="arithmatex">\(T(n) = n^2\)</span>.</p>
+<div class="tko-code-block" data-language="cpp"><pre style="background-color:#ffffff;">
+<span style="font-weight:bold;color:#a71d5d;">int </span><span style="font-weight:bold;color:#795da3;">square</span><span style="color:#323232;">(</span><span style="font-weight:bold;color:#a71d5d;">int </span><span style="color:#323232;">n) {
+</span><span style="color:#323232;">    </span><span style="font-weight:bold;color:#a71d5d;">return</span><span style="color:#323232;"> n </span><span style="font-weight:bold;color:#a71d5d;">*</span><span style="color:#323232;"> n;
+</span><span style="color:#323232;">}
+</span></pre>
+</div>
+
+</div>
+</div>
+
+</main>
+</body>
+</html>

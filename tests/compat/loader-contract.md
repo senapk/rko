@@ -12,4 +12,4 @@ O carregamento usa leitura UTF-8 estrita, sem `Decoder`, normalização Unicode 
 - diretórios que contêm `.in` ou `.sol` também são fontes;
 - descoberta elimina casos com entrada vazia ou entrada repetida, preservando a primeira ocorrência.
 
-O despacho de arquivo é exposto pela CLI temporária `parse-source`; `discover` aplica a deduplicação. A CLI pública ainda será migrada em marco posterior.
+O despacho de arquivo é exposto pela CLI temporária `debug parse-source`; `debug discover` aplica a deduplicação. A CLI pública ainda será migrada em marco posterior.

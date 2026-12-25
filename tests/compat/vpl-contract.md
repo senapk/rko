@@ -37,15 +37,15 @@ src/parser/vpl.rs contém leitura e exportação puras. O regex Rust não suport
 
 Conversão decimal foi extraída do TIO para src/parser/integer.rs e compartilhada. O erro de conversão distingue literal inválido e excesso de dígitos; TIO transforma ambos em grade ausente, enquanto VPL propaga erro estruturado. Case não recebeu estado de execução nem regras de apresentação.
 
-A fronteira CLI adapta erros VPL para ValueError no protocolo de comparação. A CLI temporária retorna código 1 e mensagem em stderr quando parse-vpl falha, sem JSON parcial. compat-vpl representa o erro de cada cenário no JSON e continua o corpus.
+A fronteira CLI adapta erros VPL para ValueError no protocolo de comparação. A CLI temporária retorna código 1 e mensagem em stderr quando `debug parse-vpl` falha, sem JSON parcial. `debug compat-vpl` representa o erro de cada cenário no JSON e continua o corpus.
 
 ## Comandos
 
 ```sh
 reference/tko-python/.venv/bin/python tools/vpl_compat.py /tmp/vpl-python.json
-cargo run --locked --offline --bin rko -- compat-vpl tests/compat/fixtures/vpl/manifest.json > /tmp/vpl-rust.json
+cargo run --locked --offline --bin rko -- debug compat-vpl tests/compat/fixtures/vpl/manifest.json > /tmp/vpl-rust.json
 reference/tko-python/.venv/bin/python tools/tio_compat.py compare /tmp/vpl-python.json /tmp/vpl-rust.json
-cargo run --locked --offline --bin rko -- parse-vpl tests/compat/fixtures/vpl/basic.cases
+cargo run --locked --offline --bin rko -- debug parse-vpl tests/compat/fixtures/vpl/basic.cases
 
 cargo test --locked --offline
 cargo fmt --check

@@ -1,9 +1,11 @@
 //! Cache e resolução de fontes remotas sem acoplar o domínio ao `git`.
 use std::{
-    fs, io,
+    fs,
+    io::{self, IsTerminal},
     path::{Path, PathBuf},
-    process::Command,
-    time::{Duration, SystemTime},
+    process::{Command, ExitStatus, Stdio},
+    sync::atomic::{AtomicU64, Ordering},
+    time::{Duration, Instant, SystemTime},
 };
 
 use crate::repository::Source;
@@ -15,7 +17,19 @@ pub trait GitClient {
         branch: Option<&str>,
         destination: &Path,
     ) -> io::Result<()>;
+
+    fn clone_repository_with_cancel(
+        &self,
+        url: &str,
+        branch: Option<&str>,
+        destination: &Path,
+        _allow_cancel: bool,
+    ) -> io::Result<()> {
+        self.clone_repository(url, branch, destination)
+    }
 }
+
+static NEXT_STAGING_DIR: AtomicU64 = AtomicU64::new(0);
 
 #[derive(Debug, Clone, Copy, Default)]
 pub struct SystemGit;
@@ -27,19 +41,87 @@ impl GitClient for SystemGit {
         branch: Option<&str>,
         destination: &Path,
     ) -> io::Result<()> {
+        self.clone_repository_with_cancel(url, branch, destination, false)
+    }
+
+    fn clone_repository_with_cancel(
+        &self,
+        url: &str,
+        branch: Option<&str>,
+        destination: &Path,
+        allow_cancel: bool,
+    ) -> io::Result<()> {
+        eprintln!("Refreshing remote Git cache from {url}…");
         let mut command = Command::new("git");
-        command.args(["clone", "--depth", "1"]);
+        command.args([
+            "-c",
+            "http.connectTimeout=15",
+            "-c",
+            "http.lowSpeedLimit=1024",
+            "-c",
+            "http.lowSpeedTime=30",
+            "clone",
+            "--depth",
+            "1",
+            "--progress",
+        ]);
         if let Some(branch) = branch {
             command.args(["--branch", branch]);
         }
-        let output = command.arg(url).arg(destination).output()?;
-        if output.status.success() {
-            Ok(())
-        } else {
-            Err(io::Error::other(
-                String::from_utf8_lossy(&output.stderr).trim().to_owned(),
-            ))
+        command.arg(url).arg(destination);
+        run_git_clone(command, allow_cancel)
+    }
+}
+
+fn run_git_clone(mut command: Command, allow_cancel: bool) -> io::Result<()> {
+    // Inherit Git's stderr so network and checkout progress remains visible
+    // while `rko tui` is loading remote catalogs.
+    let interactive_cancel = allow_cancel && io::stdin().is_terminal();
+    if !interactive_cancel {
+        return status_result(command.status()?);
+    }
+
+    eprintln!("Press Esc to cancel the update and use the existing cache.");
+    crossterm::terminal::enable_raw_mode()?;
+    let _raw_mode = RawModeGuard;
+    command.stdin(Stdio::null());
+    let mut child = command.spawn()?;
+    let started = Instant::now();
+    loop {
+        if let Some(status) = child.try_wait()? {
+            return status_result(status);
         }
+        if crossterm::event::poll(Duration::from_millis(100))?
+            && let crossterm::event::Event::Key(key) = crossterm::event::read()?
+            && key.kind == crossterm::event::KeyEventKind::Press
+            && key.code == crossterm::event::KeyCode::Esc
+        {
+            child.kill()?;
+            let _ = child.wait();
+            return Err(io::Error::new(
+                io::ErrorKind::Interrupted,
+                format!(
+                    "Git update cancelled after {}s",
+                    started.elapsed().as_secs()
+                ),
+            ));
+        }
+    }
+}
+
+struct RawModeGuard;
+
+impl Drop for RawModeGuard {
+    fn drop(&mut self) {
+        let _ = crossterm::terminal::disable_raw_mode();
+    }
+}
+
+fn status_result(status: ExitStatus) -> io::Result<()> {
+    if status.success() {
+        Ok(())
+    } else {
+        Err(io::Error::other(format!("git clone exited with {status}")))
     }
 }
 
@@ -92,15 +174,43 @@ impl<C: GitClient> GitCache<C> {
         if valid && !refresh && fresh {
             return Ok(Some(destination));
         }
-        if destination.exists() {
-            fs::remove_dir_all(&destination)?;
-        }
         fs::create_dir_all(&self.root)?;
-        if let Err(error) = self.client.clone_repository(url, branch, &destination) {
-            let _ = fs::remove_dir_all(&destination);
+        let staging = self.root.join(format!(
+            ".rko-clone-{}-{}",
+            std::process::id(),
+            NEXT_STAGING_DIR.fetch_add(1, Ordering::Relaxed)
+        ));
+        if let Err(error) = self
+            .client
+            .clone_repository_with_cancel(url, branch, &staging, valid)
+        {
+            let _ = fs::remove_dir_all(&staging);
+            if valid {
+                eprintln!(
+                    "rko: remote update failed; using the cached repository at {}: {error}",
+                    destination.display()
+                );
+                return Ok(Some(destination));
+            }
             return Err(error);
         }
-        fs::write(destination.join(".tko-fetch"), b"ok")?;
+        fs::write(staging.join(".tko-fetch"), b"ok")?;
+        if destination.exists() {
+            let backup = self.root.join(format!(
+                ".rko-cache-backup-{}-{}",
+                std::process::id(),
+                NEXT_STAGING_DIR.fetch_add(1, Ordering::Relaxed)
+            ));
+            fs::rename(&destination, &backup)?;
+            if let Err(error) = fs::rename(&staging, &destination) {
+                let _ = fs::rename(&backup, &destination);
+                let _ = fs::remove_dir_all(&staging);
+                return Err(error);
+            }
+            fs::remove_dir_all(backup)?;
+        } else {
+            fs::rename(&staging, &destination)?;
+        }
         Ok(Some(destination))
     }
 }

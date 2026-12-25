@@ -75,6 +75,7 @@ pub fn serve(
     port: u16,
     preferences: PreferencesStore,
 ) -> io::Result<()> {
+    let _audit_monitor = tko::application::audit::AuditMonitor::start(&repository, &workspace)?;
     let current_language = language::current(&repository)?;
     let state = Arc::new(Mutex::new(CatalogServer {
         workspace,
@@ -170,6 +171,7 @@ async fn respond(
             | "/api/language"
             | "/api/assessment/open"
             | "/api/assessment/save"
+            | "/api/view"
             | "/api/update"
             | "/api/delete"
             | "/api/timeline/list"
@@ -253,10 +255,29 @@ impl CatalogServer {
             &self.workspace,
             &self.name,
             Some((&self.current_language, &options)),
+            self.repository
+                .load_config()
+                .map_err(io::Error::other)?
+                .profile
+                .audit
+                .enabled,
         ))
     }
 
     fn apply(&mut self, path: &str, body: &[u8]) -> io::Result<Value> {
+        if path == "/api/view" {
+            let input: TaskRequest = serde_json::from_slice(body).map_err(io::Error::other)?;
+            let task = self
+                .workspace
+                .task(&input.reference)
+                .map_err(io::Error::other)?;
+            let service = TaskService::new(WorkspaceService::new(self.repository.clone()));
+            let folder = service.resolve_folder(task).map_err(io::Error::other)?;
+            let html = tko::application::activity_view::ensure_html(&folder)?;
+            return Ok(json!({
+                "html": std::fs::read_to_string(html)?,
+            }));
+        }
         if path == "/api/update" || path == "/api/delete" {
             let input: TaskRequest = serde_json::from_slice(body).map_err(io::Error::other)?;
             if self
@@ -285,37 +306,15 @@ impl CatalogServer {
         }
         if path == "/api/timeline/list" {
             let input: TimelineRequest = serde_json::from_slice(body).map_err(io::Error::other)?;
-            let history = self
-                .repository
-                .paths
-                .task_history_folder("history", &input.reference)
-                .ok_or_else(|| io::Error::other("Invalid task reference."))?;
-            if !history.is_dir() {
-                return Err(io::Error::other(
-                    "The selected task has no recorded versions yet.",
-                ));
-            }
-            let files = history.join("files");
-            let folder = if files.is_dir() { files } else { history };
-            let timeline = tko::application::audit::timeline(&[folder])?;
+            let timeline =
+                tko::application::audit::task_timeline(&self.repository, &input.reference)?;
             return Ok(json!({"versions": timeline.labels()}));
         }
         if path == "/api/timeline/preview" {
             let input: TimelinePreviewRequest =
                 serde_json::from_slice(body).map_err(io::Error::other)?;
-            let history = self
-                .repository
-                .paths
-                .task_history_folder("history", &input.reference)
-                .ok_or_else(|| io::Error::other("Invalid task reference."))?;
-            if !history.is_dir() {
-                return Err(io::Error::other(
-                    "The selected task has no recorded versions yet.",
-                ));
-            }
-            let files = history.join("files");
-            let folder = if files.is_dir() { files } else { history };
-            let timeline = tko::application::audit::timeline(&[folder])?;
+            let timeline =
+                tko::application::audit::task_timeline(&self.repository, &input.reference)?;
             let mode = match input.mode.as_str() {
                 "diff" => tko::application::audit::PreviewMode::Diff,
                 "full" => tko::application::audit::PreviewMode::Full,

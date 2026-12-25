@@ -21,7 +21,14 @@ fn help_remains_successful() {
     let root = temp_dir("help");
     let output = invoke(&["--help"], &root);
     assert_eq!(output.status.code(), Some(0));
-    assert!(String::from_utf8_lossy(&output.stdout).contains("run"));
+    let help = String::from_utf8_lossy(&output.stdout);
+    assert!(help.contains("run"));
+    assert!(!help.lines().any(|line| line.starts_with("  history ")));
+    assert!(!help.lines().any(|line| line.starts_with("  play ")));
+    assert_eq!(invoke(&["play"], &root).status.code(), Some(1));
+    let debug = invoke(&["debug", "--help"], &root);
+    assert_eq!(debug.status.code(), Some(0));
+    assert!(String::from_utf8_lossy(&debug.stdout).contains("history"));
     fs::remove_dir_all(root).unwrap();
 }
 
@@ -366,7 +373,7 @@ fn json_flag_preserves_typed_not_found_errors() {
 }
 
 #[test]
-fn init_and_open_form_repository_lifecycle() {
+fn init_and_tui_form_repository_lifecycle() {
     let root = temp_dir("lifecycle");
     let project = root.join("project");
     let init = invoke(&["init", "project"], &root);
@@ -375,9 +382,10 @@ fn init_and_open_form_repository_lifecycle() {
     fs::write(project.join("README.md"), "# Course\n").unwrap();
     let nested = project.join("src");
     fs::create_dir_all(&nested).unwrap();
-    let open = invoke(&["open", "src"], &project);
-    assert_eq!(open.status.code(), Some(1));
-    assert!(String::from_utf8_lossy(&open.stderr).contains("interactive terminal"));
+    let tui = invoke(&["tui", "src"], &project);
+    assert_eq!(tui.status.code(), Some(1));
+    assert!(String::from_utf8_lossy(&tui.stderr).contains("interactive terminal"));
+    assert_eq!(invoke(&["open"], &project).status.code(), Some(1));
     fs::remove_dir_all(root).unwrap();
 }
 
@@ -553,7 +561,7 @@ fn audit_capture_shares_history_with_execution_and_only_stores_changes() {
         let output = invoke(
             &[
                 "--json",
-                "repo",
+                "debug",
                 "audit",
                 "capture",
                 reference,
@@ -606,11 +614,33 @@ fn audit_capture_shares_history_with_execution_and_only_stores_changes() {
         serde_json::json!(["src/py/draft.py"])
     );
     let rejected = invoke(
-        &["repo", "audit", "capture", reference, "../README.md"],
+        &["debug", "audit", "capture", reference, "../README.md"],
         &root,
     );
     assert!(!rejected.status.success());
     assert_eq!(fs::read_to_string(events).unwrap().lines().count(), 3);
+    fs::remove_dir_all(root).unwrap();
+}
+
+#[test]
+fn audit_on_off_and_status_persist_repository_settings() {
+    let root = temp_dir("audit-settings");
+    Repository::init(&root).unwrap();
+
+    let enabled = invoke(&["repo", "audit", "on", "--interval", "7"], &root);
+    assert!(enabled.status.success());
+    let status = invoke(&["--json", "repo", "audit", "status"], &root);
+    assert!(status.status.success());
+    let status: serde_json::Value = serde_json::from_slice(&status.stdout).unwrap();
+    assert_eq!(status["enabled"], true);
+    assert_eq!(status["interval_seconds"], 7);
+
+    let disabled = invoke(&["repo", "audit", "off"], &root);
+    assert!(disabled.status.success());
+    let status = invoke(&["--json", "repo", "audit", "status"], &root);
+    let status: serde_json::Value = serde_json::from_slice(&status.stdout).unwrap();
+    assert_eq!(status["enabled"], false);
+    assert_eq!(status["interval_seconds"], 7);
     fs::remove_dir_all(root).unwrap();
 }
 
@@ -625,14 +655,24 @@ fn history_migrate_supports_dry_run_and_json_report() {
     let legacy = legacy_dir.join("run.json");
     fs::write(&legacy, r#"{"legacy":true}"#).unwrap();
     let dry = invoke(
-        &["--json", "history", "migrate", "labs@task", "--dry-run"],
+        &[
+            "--json",
+            "debug",
+            "history",
+            "migrate",
+            "labs@task",
+            "--dry-run",
+        ],
         &project,
     );
     assert_eq!(dry.status.code(), Some(0));
     let dry_report: serde_json::Value = serde_json::from_slice(&dry.stdout).unwrap();
     assert_eq!(dry_report["status"], "would_migrate");
     assert!(!legacy_dir.join("events.jsonl").exists());
-    let migrate = invoke(&["--json", "history", "migrate", "labs@task"], &project);
+    let migrate = invoke(
+        &["--json", "debug", "history", "migrate", "labs@task"],
+        &project,
+    );
     assert_eq!(migrate.status.code(), Some(0));
     let report: serde_json::Value = serde_json::from_slice(&migrate.stdout).unwrap();
     assert_eq!(report["status"], "migrated");
@@ -656,7 +696,10 @@ fn history_migrate_converts_legacy_track_jsonl() {
     )
     .unwrap();
 
-    let migrate = invoke(&["--json", "history", "migrate", "labs@task"], &project);
+    let migrate = invoke(
+        &["--json", "debug", "history", "migrate", "labs@task"],
+        &project,
+    );
     assert_eq!(migrate.status.code(), Some(0));
     let report: serde_json::Value = serde_json::from_slice(&migrate.stdout).unwrap();
     assert_eq!(report["status"], "migrated");
@@ -686,7 +729,7 @@ fn history_migrate_legacy_converts_csv_and_daily_logs() {
         "2026-09-14 10:01:00, EXEC, v:1, k:labs@log-task, mode:FULL\n",
     )
     .unwrap();
-    let migrate = invoke(&["--json", "history", "migrate-legacy"], &project);
+    let migrate = invoke(&["--json", "debug", "history", "migrate-legacy"], &project);
     assert_eq!(migrate.status.code(), Some(0));
     let report: serde_json::Value = serde_json::from_slice(&migrate.stdout).unwrap();
     assert_eq!(report["status"], "migrated");

@@ -22,7 +22,10 @@ impl GitClient for FakeGit {
             destination.join("README.md"),
             "## Basics\n- [ ] [Sum](labs/sum/README.md)\n",
         )?;
-        fs::write(destination.join("labs/sum/README.md"), "# Sum\n")?;
+        fs::write(
+            destination.join("labs/sum/README.md"),
+            "# Sum\n\n[Asset](asset.txt)\n",
+        )?;
         fs::write(destination.join("labs/sum/asset.txt"), "asset")
     }
 }
@@ -51,6 +54,19 @@ fn downloads_external_task_with_assets_using_injected_git() {
     assert_eq!(
         fs::read_to_string(folder.join("asset.txt")).unwrap(),
         "asset"
+    );
+    let html = fs::read_to_string(folder.join(".cache/README.html")).unwrap();
+    assert!(html.contains("<title>Sum</title>"));
+    assert!(html.contains("data:text/plain;base64,YXNzZXQ="));
+    fs::create_dir_all(folder.join("src/py")).unwrap();
+    fs::write(folder.join("src/py/draft.py"), "print('student')\n").unwrap();
+    fs::write(folder.join(".cache/README.html"), "stale").unwrap();
+    tasks.update_download("course@labs/sum").unwrap();
+    let html = fs::read_to_string(folder.join(".cache/README.html")).unwrap();
+    assert!(html.contains("rko-markdown-html-v1"));
+    assert_eq!(
+        fs::read_to_string(folder.join("src/py/draft.py")).unwrap(),
+        "print('student')\n"
     );
     assert_eq!(tasks.download("course@labs/sum", false).unwrap(), folder);
     fs::remove_dir_all(root).unwrap();

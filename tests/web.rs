@@ -214,6 +214,16 @@ fn catalog_and_tester_pages_and_http_validation() {
     assert!(catalog.contains(REFLECTION));
     assert!(catalog.contains("data-state=\"pending-short\""));
     assert!(catalog.contains(">Feedback</button>"));
+    assert!(catalog.contains("data-action=\"view\""));
+    assert!(catalog.contains("Open rendered activity"));
+    let activity = server.post_ok("/api/view", json!({"reference": REFLECTION}));
+    assert!(
+        activity["html"]
+            .as_str()
+            .unwrap()
+            .contains("<title>Activity</title>")
+    );
+    assert!(fixture.0.join("reflection/.cache/README.html").is_file());
     let (status, tester) = server.get("/tester");
     assert_eq!(status, 200);
     assert!(tester.contains("Free run"));
@@ -264,6 +274,90 @@ fn catalog_and_tester_pages_and_http_validation() {
     assert_eq!(
         server
             .post("/api/download", json!({"reference": SOLUTION}))
+            .0,
+        400
+    );
+}
+
+#[test]
+fn web_timeline_matches_shared_file_version_order_and_previews() {
+    use tko::application::audit::{PreviewMode, task_timeline};
+
+    let fixture = Fixture::new();
+    let repository = Repository::open(&fixture.0).unwrap();
+    let history = repository
+        .paths
+        .task_history_folder("history", SOLUTION)
+        .unwrap();
+    let files = history.join("files/src/py");
+    fs::create_dir_all(&files).unwrap();
+    fs::write(
+        files.join("alpha.py.jsonl"),
+        concat!(
+            "{\"ts\":1,\"content\":\"alpha v1\\n\"}\n",
+            "{\"ts\":2,\"content\":\"alpha v2\\n\"}\n",
+        ),
+    )
+    .unwrap();
+    fs::write(
+        files.join("zeta.py.jsonl"),
+        "{\"ts\":3,\"content\":\"zeta v1\\n\"}\n",
+    )
+    .unwrap();
+    // Task event history is not a file version and must never enter the timeline.
+    fs::write(
+        history.join("events.jsonl"),
+        "{\"ts\":4,\"kind\":\"execution\",\"files\":[\"src/py/draft.py\"]}\n",
+    )
+    .unwrap();
+
+    let expected_timeline = task_timeline(&repository, SOLUTION).unwrap();
+    let expected_labels = expected_timeline.labels();
+    assert_eq!(expected_labels.len(), 3);
+    assert!(expected_labels[0].contains("alpha.py.jsonl · version 1"));
+    assert!(expected_labels[1].contains("alpha.py.jsonl · version 2"));
+    assert!(expected_labels[2].contains("zeta.py.jsonl · version 1"));
+
+    let server = Server::start(&fixture);
+    let listed = server.post_ok("/api/timeline/list", json!({"reference": SOLUTION}));
+    assert_eq!(listed["versions"], json!(expected_labels));
+    for index in 0..expected_labels.len() {
+        for (mode_name, mode) in [("diff", PreviewMode::Diff), ("full", PreviewMode::Full)] {
+            let expected =
+                String::from_utf8(expected_timeline.preview(index, 100, mode).unwrap()).unwrap();
+            let actual = server.post_ok(
+                "/api/timeline/preview",
+                json!({
+                    "reference": SOLUTION,
+                    "index": index,
+                    "width": 100,
+                    "mode": mode_name,
+                }),
+            );
+            assert_eq!(
+                actual["preview"], expected,
+                "index={index}, mode={mode_name}"
+            );
+        }
+    }
+
+    // Without the per-file snapshots directory the TUI has no timeline; Web must agree.
+    let legacy_history = repository
+        .paths
+        .task_history_folder("history", "course@no-files")
+        .unwrap();
+    fs::create_dir_all(&legacy_history).unwrap();
+    fs::write(
+        legacy_history.join("unrelated.jsonl"),
+        "{\"ts\":5,\"content\":\"not a task file snapshot\\n\"}\n",
+    )
+    .unwrap();
+    assert_eq!(
+        server
+            .post(
+                "/api/timeline/list",
+                json!({"reference": "course@no-files"})
+            )
             .0,
         400
     );

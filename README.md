@@ -47,7 +47,7 @@ O workflow de release publica o instalador e os binários quando uma tag como `v
 
 ## TUI de navegação
 
-Execute `rko play` ou `rko open` dentro de um repositório TKO.
+Execute `rko tui` dentro de um repositório TKO.
 
 | Atalho | Ação |
 | --- | --- |
@@ -70,11 +70,11 @@ Ao voltar o foco para a árvore, a última aba continua visível. Fechar todas a
 ## Executar o primeiro fluxo Rust
 
 ```sh
-cargo run --locked --offline --bin rko -- parse-tio tests/compat/fixtures/tio/basic.tio
+cargo run --locked --offline --bin rko -- debug parse-tio tests/compat/fixtures/tio/basic.tio
 cargo test --locked --offline
 ```
 
-A CLI atual valida parsing TIO, importação/exportação VPL/cases, TOML com inclusões, CIO/Markdown, diretórios, descoberta, subprocessos e o primeiro fluxo de execução (`parse-source`, `discover`, `run-command` e `run`). Histórico, apresentação textual e demais comandos públicos ainda estão em migração. O binário Rust executa sem Python; a comparação com a referência utiliza as ferramentas de compatibilidade.
+A CLI atual valida parsing TIO, importação/exportação VPL/cases, TOML com inclusões, CIO/Markdown, diretórios, descoberta, subprocessos e o primeiro fluxo de execução (`debug parse-source`, `debug discover`, `debug run-command` e `run`). Os comandos `debug` servem para diagnóstico e comparação de compatibilidade. Histórico, apresentação textual e demais comandos públicos ainda estão em migração. O binário Rust executa sem Python; a comparação com a referência utiliza as ferramentas de compatibilidade.
 
 ### Ativação de tarefas na TUI
 
@@ -82,13 +82,13 @@ Na árvore, `Enter` expande ou recolhe uma quest. Em uma tarefa externa ainda au
 
 ## Auditoria de arquivos
 
-O Tester registra a solução local no histórico da atividade. Para capturar manualmente as alterações em um arquivo, passe o identificador da atividade e o caminho relativo à pasta dela.
+O Tester registra a solução local no histórico da atividade. Configure a captura contínua com `rko repo audit on|off|status`; o watcher funciona enquanto a TUI ou a Web está aberta. A captura pontual é uma ferramenta de diagnóstico:
 
 ```bash
-rko repo audit capture labs@motoca src/py/draft.py
+rko debug audit capture labs@motoca src/py/draft.py
 ```
 
-Execução e captura manual acrescentam seus eventos ao mesmo `events.jsonl`, com tipos distintos. Os conteúdos ficam em `files/` no histórico da atividade e versões consecutivas idênticas são reaproveitadas.
+Execução, watcher e captura de diagnóstico acrescentam seus eventos ao mesmo `events.jsonl`, com tipos distintos. Os conteúdos ficam em `files/` no histórico da atividade e versões consecutivas idênticas são reaproveitadas.
 
 Para extrair todas as versões de um arquivo JSONL, use `rko tool unpack`. Sem `--output`, o comando cria uma pasta temporária e imprime o caminho. Com a opção, ele cria a pasta indicada.
 
@@ -96,7 +96,7 @@ Para extrair todas as versões de um arquivo JSONL, use `rko tool unpack`. Sem `
 rko tool unpack .tko/history/labs/motoca/files/src/py/draft.py.jsonl --output versoes-motoca
 ```
 
-Use `rko tool timeline` para navegar pelas versões no terminal. No `rko open`, selecione uma atividade e pressione `T` ou escolha **View: Timeline** na paleta; o timeline mostra somente os arquivos daquela atividade. Digite para filtrar, use as setas para avançar entre versões e PgUp ou PgDn para rolar o preview. A versão anterior aparece à esquerda e a nova à direita. `1` seleciona o modo Diff, com 10 linhas de contexto; `2` seleciona Completo, com o arquivo inteiro. Passe um arquivo JSONL ou uma pasta para limitar a busca. A ação **View: Statistics** e o atalho `S` alternam a exibição conjunta do tempo em azul e dos contadores `V000 A000` na tasktree.
+Use `rko tool timeline` para navegar pelas versões no terminal. No `rko tui`, selecione uma atividade e pressione `T` ou escolha **View: Timeline** na paleta; o timeline mostra somente os arquivos daquela atividade. Digite para filtrar, use as setas para avançar entre versões e PgUp ou PgDn para rolar o preview. A versão anterior aparece à esquerda e a nova à direita. `1` seleciona o modo Diff, com 10 linhas de contexto; `2` seleciona Completo, com o arquivo inteiro. Passe um arquivo JSONL ou uma pasta para limitar a busca. A ação **View: Statistics** e o atalho `S` alternam a exibição conjunta do tempo em azul e dos contadores `V000 A000` na tasktree.
 
 ## Catálogo no navegador
 

@@ -2,15 +2,20 @@
 mod timeline;
 mod versions;
 
-pub use timeline::{PreviewMode, timeline};
+pub use timeline::{PreviewMode, Timeline, timeline};
 pub use versions::unpack;
 
 use std::{
-    collections::{BTreeMap, HashMap},
+    collections::BTreeMap,
     fs::{self, File, OpenOptions},
-    io::{self, BufRead, BufReader, Read, Write},
+    io::{self, BufRead, BufReader, Read, Seek, SeekFrom, Write},
     path::{Component, Path, PathBuf},
-    sync::{Mutex, OnceLock},
+    sync::{
+        Arc,
+        atomic::{AtomicBool, Ordering},
+    },
+    thread::{self, JoinHandle},
+    time::Duration,
 };
 
 use base64::{Engine, engine::general_purpose::STANDARD};
@@ -20,20 +25,255 @@ use flate2::{Compression, write::GzEncoder};
 use serde::{Deserialize, Serialize};
 
 use crate::history::HistoryEvent;
-use crate::repository::{Repository, lock_file};
+use crate::{application::workspace::Workspace, repository::Repository, repository::lock_file};
 
 const MAX_FILE_BYTES: u64 = 1024 * 1024;
 const FULL_SNAPSHOT_INTERVAL: usize = 10;
+const AUDIT_POLL_INTERVAL: Duration = Duration::from_secs(20);
+
+/// Poll materialized task files for each running RKO process. Per-file locks
+/// make overlapping monitors safe and allow a process to keep working if
+/// another monitor exits.
+pub struct AuditMonitor {
+    stop: Arc<AtomicBool>,
+    thread: Option<JoinHandle<()>>,
+}
+
+impl AuditMonitor {
+    pub fn start(repository: &Repository, workspace: &Workspace) -> io::Result<Option<Self>> {
+        let config = repository.load_config().map_err(io::Error::other)?;
+        if !config.profile.audit.enabled {
+            return Ok(None);
+        }
+        let interval = match config.profile.audit.interval_seconds {
+            Some(0) => {
+                return Err(io::Error::new(
+                    io::ErrorKind::InvalidData,
+                    "audit interval_seconds must be greater than zero",
+                ));
+            }
+            Some(seconds) => Duration::from_secs(seconds),
+            None => AUDIT_POLL_INTERVAL,
+        };
+        let mut tasks = Vec::new();
+        for task in workspace
+            .catalogs
+            .iter()
+            .flat_map(|catalog| &catalog.quests)
+            .flat_map(|quest| &quest.tasks)
+        {
+            let folder = if task.external {
+                if task.source.is_empty()
+                    || task.source.contains(['/', '\\'])
+                    || task.key.is_empty()
+                    || !Path::new(&task.source)
+                        .components()
+                        .all(|part| matches!(part, Component::Normal(_)))
+                    || !Path::new(&task.key)
+                        .components()
+                        .all(|part| matches!(part, Component::Normal(_)))
+                {
+                    continue;
+                }
+                repository.paths.root_dir.join(&task.source).join(&task.key)
+            } else {
+                let Some(source) = config.profile.sources.get(&task.source) else {
+                    continue;
+                };
+                if source.r#type != crate::repository::SourceType::Local {
+                    continue;
+                }
+                let index = Path::new(&source.uri);
+                let index = if index.is_absolute() {
+                    index.to_owned()
+                } else {
+                    repository.paths.root_dir.join(index)
+                };
+                index
+                    .parent()
+                    .unwrap_or(&repository.paths.root_dir)
+                    .join(&task.key)
+            };
+            tasks.push((format!("{}@{}", task.source, task.key), folder));
+        }
+
+        let repository = repository.clone();
+        let stop = Arc::new(AtomicBool::new(false));
+        let thread_stop = Arc::clone(&stop);
+        let thread = thread::Builder::new()
+            .name("rko-audit-monitor".to_owned())
+            .spawn(move || {
+                while !thread_stop.load(Ordering::Relaxed) {
+                    audit_once(&repository, &tasks, &thread_stop);
+                    let mut waited = Duration::ZERO;
+                    while waited < interval && !thread_stop.load(Ordering::Relaxed) {
+                        let step = Duration::from_millis(250).min(interval - waited);
+                        thread::sleep(step);
+                        waited += step;
+                    }
+                }
+            })?;
+        Ok(Some(Self {
+            stop,
+            thread: Some(thread),
+        }))
+    }
+}
+
+fn audit_once(repository: &Repository, tasks: &[(String, PathBuf)], stop: &AtomicBool) {
+    for (reference, task_path) in tasks {
+        if stop.load(Ordering::Relaxed) {
+            break;
+        }
+        let Ok(root) = repository.paths.root_dir.canonicalize() else {
+            continue;
+        };
+        let Ok(folder) = task_path.canonicalize() else {
+            continue;
+        };
+        if !folder.starts_with(&root) {
+            continue;
+        }
+        let mut files = Vec::new();
+        if folder.is_dir()
+            && collect_auditable_files(&folder, &folder, &mut files).is_ok()
+            && !files.is_empty()
+        {
+            let _ = capture(repository, reference, &folder, &files);
+        }
+    }
+}
+
+impl Drop for AuditMonitor {
+    fn drop(&mut self) {
+        self.stop.store(true, Ordering::Relaxed);
+        if let Some(thread) = self.thread.take() {
+            let _ = thread.join();
+        }
+    }
+}
+
+fn collect_auditable_files(
+    root: &Path,
+    folder: &Path,
+    output: &mut Vec<PathBuf>,
+) -> io::Result<()> {
+    for entry in fs::read_dir(folder)? {
+        let entry = entry?;
+        let file_type = entry.file_type()?;
+        let name = entry.file_name();
+        let Some(name_text) = name.to_str() else {
+            continue;
+        };
+        if file_type.is_dir() {
+            if name_text.starts_with('.')
+                || matches!(
+                    name_text.to_ascii_lowercase().as_str(),
+                    "target" | "node_modules" | "__pycache__"
+                )
+            {
+                continue;
+            }
+            collect_auditable_files(root, &entry.path(), output)?;
+            continue;
+        }
+        if !file_type.is_file() {
+            continue;
+        }
+        let path = entry.path();
+        let relative = path
+            .strip_prefix(root)
+            .map_err(io::Error::other)?
+            .to_owned();
+        let extension = path
+            .extension()
+            .and_then(|extension| extension.to_str())
+            .unwrap_or_default()
+            .to_ascii_lowercase();
+        if matches!(
+            extension.as_str(),
+            "exe"
+                | "bin"
+                | "out"
+                | "tmp"
+                | "log"
+                | "bak"
+                | "swp"
+                | "last"
+                | "auditlog"
+                | "lock"
+                | "tio"
+                | "vpl"
+                | "json"
+                | "jsonl"
+                | "png"
+                | "jpg"
+                | "jpeg"
+                | "gif"
+                | "bmp"
+                | "pdf"
+                | "docx"
+                | "xlsx"
+                | "pptx"
+                | "zip"
+                | "gz"
+                | "7z"
+        ) || name_text.ends_with('~')
+            || matches!(
+                name_text.to_ascii_lowercase().as_str(),
+                "readme.md" | "extra.md" | "audit-runtime.json" | "audit-runtime.lock"
+            )
+        {
+            continue;
+        }
+        let metadata = entry.metadata()?;
+        if metadata.len() > MAX_FILE_BYTES {
+            continue;
+        }
+        let bytes = fs::read(&path)?;
+        if bytes.contains(&0) || std::str::from_utf8(&bytes).is_err() {
+            continue;
+        }
+        output.push(relative);
+    }
+    Ok(())
+}
+
+/// Build the timeline from the selected task's per-file snapshot histories.
+/// Both terminal and Web views use this path so they expose the same versions.
+pub fn task_timeline(repository: &Repository, reference: &str) -> io::Result<Timeline> {
+    let history = repository
+        .paths
+        .task_history_folder("history", reference)
+        .ok_or_else(|| io::Error::new(io::ErrorKind::InvalidInput, "Invalid task reference."))?;
+    let files = history.join("files");
+    if !files.is_dir() {
+        return Err(io::Error::new(
+            io::ErrorKind::NotFound,
+            "The selected task has no recorded file versions yet.",
+        ));
+    }
+    timeline(&[files])
+}
 
 #[derive(Clone)]
 struct CachedFile {
     content: String,
     hash: String,
-    file_len: u64,
+    log_offset: u64,
+    timestamp: Option<i64>,
     diffs_since_full: usize,
 }
 
-static FILE_CACHE: OnceLock<Mutex<HashMap<PathBuf, CachedFile>>> = OnceLock::new();
+#[derive(Deserialize, Serialize)]
+struct Checkpoint {
+    schema_version: u8,
+    content: String,
+    hash: String,
+    timestamp: Option<i64>,
+    log_offset: u64,
+    diffs_since_full: usize,
+}
 
 #[derive(Deserialize)]
 struct PreviousSnapshot {
@@ -254,7 +494,7 @@ fn store_snapshots(
     }
     let (_, events) = repository.history_paths(reference)?;
     let snapshots = events.with_file_name("files");
-    let mut contents = BTreeMap::new();
+    let mut files = BTreeMap::new();
     for path in paths {
         if path.as_os_str().is_empty()
             || !path.components().all(|part| {
@@ -268,53 +508,39 @@ fn store_snapshots(
         if !file.starts_with(&task) || !file.is_file() {
             return Err(invalid(format!("Invalid file: {}", path.display())));
         }
-        let mut content = String::new();
-        File::open(&file)?
-            .take(MAX_FILE_BYTES + 1)
-            .read_to_string(&mut content)?;
-        if content.len() as u64 > MAX_FILE_BYTES || content.contains('\0') {
-            return Err(invalid(format!(
-                "Expected a text file no larger than 1 MiB: {}",
-                path.display()
-            )));
-        }
-        contents.insert(path, content);
+        // Validate every requested input before creating history or lock files.
+        let _ = read_auditable_text(&file, path)?;
+        files.insert(path, file);
     }
     fs::create_dir_all(&snapshots)?;
-    let _lock = lock_file(&snapshots.join("watcher.lock"))?;
-    let cache = FILE_CACHE.get_or_init(|| Mutex::new(HashMap::new()));
-    let mut cache = cache
-        .lock()
-        .map_err(|_| io::Error::other("Snapshot cache is unavailable."))?;
-    let mut pending = Vec::new();
-    for (path, content) in &contents {
+    let mut changed = Vec::new();
+    for (path, _) in &files {
         let mut name = path.file_name().expect("file name").to_os_string();
         name.push(".jsonl");
         let target = snapshots.join(path.with_file_name(name));
-        let hash = format!("{:x}", Blake2s256::digest(content.as_bytes()));
-        let current_len = target.metadata().map_or(0, |metadata| metadata.len());
-        let is_current = cache
-            .get(&target)
-            .is_some_and(|entry| entry.file_len == current_len);
-        if !is_current {
-            cache.insert(target.clone(), load_cached_file(&target)?);
-        }
-        if cache.get(&target).map(|entry| entry.hash.as_str()) != Some(hash.as_str()) {
-            pending.push((path, content, target, hash));
-        }
-    }
-    let mut changed = Vec::new();
-    for (path, content, target, hash) in pending {
         fs::create_dir_all(target.parent().expect("snapshot parent"))?;
-        let previous = cache.get(&target).cloned();
-        let write_full = previous.as_ref().is_none_or(|entry| {
-            entry.hash.is_empty() || entry.diffs_since_full >= FULL_SNAPSHOT_INTERVAL
-        });
+        let lock_path = target.with_extension("lock");
+        let _lock = lock_file(&lock_path)?;
+        // Read the source only after acquiring the per-file history lock. A
+        // second process may have observed an older editor state before it
+        // waited for this lock.
+        let file = task.join(path).canonicalize()?;
+        if !file.starts_with(&task) || !file.is_file() {
+            return Err(invalid(format!("Invalid file: {}", path.display())));
+        }
+        let content = read_auditable_text(&file, path)?;
+        let hash = format!("{:x}", Blake2s256::digest(content.as_bytes()));
+        let checkpoint_path = target.with_extension("json");
+        let previous = load_checkpoint(&target, &checkpoint_path)?;
+        if previous.hash == hash {
+            continue;
+        }
+        let write_full =
+            previous.hash.is_empty() || previous.diffs_since_full >= FULL_SNAPSHOT_INTERVAL;
         let (mode, full_content, ops) = if write_full {
-            ("full", Some(encode_full(content)?), None)
+            ("full", Some(encode_full(&content)?), None)
         } else {
-            let previous = previous.as_ref().expect("non-full has a previous version");
-            ("diff", None, Some(make_diff(&previous.content, content)))
+            ("diff", None, Some(make_diff(&previous.content, &content)))
         };
         let mut line = serde_json::to_vec(&Snapshot {
             ts: now.timestamp(),
@@ -327,23 +553,20 @@ fn store_snapshots(
         line.push(b'\n');
         let mut file = OpenOptions::new().create(true).append(true).open(&target)?;
         file.write_all(&line)?;
-        let file_len = file.metadata()?.len();
-        cache.insert(
-            target,
-            CachedFile {
-                content: content.clone(),
-                hash,
-                file_len,
-                diffs_since_full: if write_full {
-                    0
-                } else {
-                    previous
-                        .expect("delta has previous version")
-                        .diffs_since_full
-                        + 1
-                },
+        file.sync_data()?;
+        let log_offset = file.metadata()?.len();
+        let checkpoint = CachedFile {
+            content: content.clone(),
+            hash,
+            log_offset,
+            timestamp: Some(now.timestamp()),
+            diffs_since_full: if write_full {
+                0
+            } else {
+                previous.diffs_since_full + 1
             },
-        );
+        };
+        save_checkpoint(&checkpoint_path, &checkpoint)?;
         changed.push(
             path.to_string_lossy()
                 .replace(std::path::MAIN_SEPARATOR, "/"),
@@ -352,30 +575,83 @@ fn store_snapshots(
     Ok(changed)
 }
 
-fn load_cached_file(path: &Path) -> io::Result<CachedFile> {
-    let metadata = match path.metadata() {
-        Ok(metadata) => metadata,
-        Err(error) if error.kind() == io::ErrorKind::NotFound => {
-            return Ok(CachedFile {
-                content: String::new(),
-                hash: String::new(),
-                file_len: 0,
-                diffs_since_full: 0,
-            });
-        }
-        Err(error) => return Err(error),
-    };
+fn read_auditable_text(file: &Path, relative: &Path) -> io::Result<String> {
+    let mut content = String::new();
+    File::open(file)?
+        .take(MAX_FILE_BYTES + 1)
+        .read_to_string(&mut content)?;
+    if content.len() as u64 > MAX_FILE_BYTES || content.contains('\0') {
+        return Err(invalid(format!(
+            "Expected a text file no larger than 1 MiB: {}",
+            relative.display()
+        )));
+    }
+    Ok(content)
+}
+
+fn load_checkpoint(log_path: &Path, checkpoint_path: &Path) -> io::Result<CachedFile> {
+    let log_len = log_path.metadata().map_or_else(
+        |error| {
+            if error.kind() == io::ErrorKind::NotFound {
+                Ok(0)
+            } else {
+                Err(error)
+            }
+        },
+        |metadata| Ok(metadata.len()),
+    )?;
+
+    if let Ok(bytes) = fs::read(checkpoint_path)
+        && let Ok(checkpoint) = serde_json::from_slice::<Checkpoint>(&bytes)
+        && checkpoint.schema_version == 1
+        && checkpoint.log_offset == log_len
+        && (checkpoint.hash.is_empty() && checkpoint.content.is_empty()
+            || checkpoint.hash
+                == format!("{:x}", Blake2s256::digest(checkpoint.content.as_bytes())))
+    {
+        return Ok(CachedFile {
+            content: checkpoint.content,
+            hash: checkpoint.hash,
+            log_offset: checkpoint.log_offset,
+            timestamp: checkpoint.timestamp,
+            diffs_since_full: checkpoint.diffs_since_full,
+        });
+    }
+
+    // A stale checkpoint means a process may have appended a version and
+    // stopped before replacing its checkpoint. Discard any incomplete tail,
+    // then rebuild once from the journal while holding this file's lock.
+    if log_len > 0 {
+        truncate_incomplete_tail(log_path)?;
+    }
+    let log_len = log_path.metadata().map_or(0, |metadata| metadata.len());
+    let rebuilt = load_from_journal(log_path, log_len)?;
+    save_checkpoint(checkpoint_path, &rebuilt)?;
+    Ok(rebuilt)
+}
+
+fn load_from_journal(path: &Path, log_offset: u64) -> io::Result<CachedFile> {
+    if log_offset == 0 {
+        return Ok(CachedFile {
+            content: String::new(),
+            hash: String::new(),
+            log_offset: 0,
+            timestamp: None,
+            diffs_since_full: 0,
+        });
+    }
     let versions = versions::read_versions(path)?;
     let Some(last) = versions.last() else {
         return Ok(CachedFile {
             content: String::new(),
             hash: String::new(),
-            file_len: metadata.len(),
+            log_offset,
+            timestamp: None,
             diffs_since_full: 0,
         });
     };
     let mut diffs_since_full = 0;
-    for line in BufReader::new(File::open(path)?).lines() {
+    for (index, line) in BufReader::new(File::open(path)?).lines().enumerate() {
         let line = line?;
         if line.trim().is_empty() {
             continue;
@@ -383,7 +659,7 @@ fn load_cached_file(path: &Path) -> io::Result<CachedFile> {
         let value: serde_json::Value = serde_json::from_str(&line).map_err(|error| {
             io::Error::new(
                 io::ErrorKind::InvalidData,
-                format!("{}: {error}", path.display()),
+                format!("{}:{}: {error}", path.display(), index + 1),
             )
         })?;
         if value.get("mode").and_then(serde_json::Value::as_str) == Some("full") {
@@ -395,9 +671,91 @@ fn load_cached_file(path: &Path) -> io::Result<CachedFile> {
     Ok(CachedFile {
         content: last.content.clone(),
         hash: last_hash(path)?.unwrap_or_default(),
-        file_len: metadata.len(),
+        log_offset,
+        timestamp: Some(last.timestamp.timestamp()),
         diffs_since_full,
     })
+}
+
+fn save_checkpoint(path: &Path, state: &CachedFile) -> io::Result<()> {
+    let checkpoint = Checkpoint {
+        schema_version: 1,
+        content: state.content.clone(),
+        hash: state.hash.clone(),
+        timestamp: state.timestamp,
+        log_offset: state.log_offset,
+        diffs_since_full: state.diffs_since_full,
+    };
+    let mut temporary_name = path.file_name().unwrap_or_default().to_os_string();
+    temporary_name.push(format!(".{}.tmp", std::process::id()));
+    let temporary = path.with_file_name(temporary_name);
+    let bytes = serde_json::to_vec(&checkpoint)?;
+    let mut file = OpenOptions::new()
+        .create(true)
+        .truncate(true)
+        .write(true)
+        .open(&temporary)?;
+    file.write_all(&bytes)?;
+    file.sync_all()?;
+    replace_file(&temporary, path)?;
+    Ok(())
+}
+
+#[cfg(not(windows))]
+fn replace_file(source: &Path, target: &Path) -> io::Result<()> {
+    fs::rename(source, target)
+}
+
+#[cfg(windows)]
+fn replace_file(source: &Path, target: &Path) -> io::Result<()> {
+    use std::os::windows::ffi::OsStrExt;
+    use windows_sys::Win32::Storage::FileSystem::{
+        MOVEFILE_REPLACE_EXISTING, MOVEFILE_WRITE_THROUGH, MoveFileExW,
+    };
+
+    let source = source.encode_wide().chain(Some(0)).collect::<Vec<_>>();
+    let target = target.encode_wide().chain(Some(0)).collect::<Vec<_>>();
+    // SAFETY: both paths are NUL-terminated UTF-16 buffers that stay alive for
+    // the duration of the call. The API only replaces the checkpoint file.
+    let succeeded = unsafe {
+        MoveFileExW(
+            source.as_ptr(),
+            target.as_ptr(),
+            MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH,
+        )
+    };
+    if succeeded == 0 {
+        Err(io::Error::last_os_error())
+    } else {
+        Ok(())
+    }
+}
+
+fn truncate_incomplete_tail(path: &Path) -> io::Result<()> {
+    let mut file = OpenOptions::new().read(true).write(true).open(path)?;
+    let length = file.metadata()?.len();
+    if length == 0 {
+        return Ok(());
+    }
+    file.seek(SeekFrom::End(-1))?;
+    let mut last = [0; 1];
+    file.read_exact(&mut last)?;
+    if last[0] == b'\n' {
+        return Ok(());
+    }
+    let mut position = length;
+    let mut buffer = [0; 8192];
+    while position > 0 {
+        let take = usize::try_from(position.min(buffer.len() as u64)).unwrap_or(buffer.len());
+        position -= take as u64;
+        file.seek(SeekFrom::Start(position))?;
+        file.read_exact(&mut buffer[..take])?;
+        if let Some(index) = buffer[..take].iter().rposition(|byte| *byte == b'\n') {
+            file.set_len(position + index as u64 + 1)?;
+            return Ok(());
+        }
+    }
+    file.set_len(0)
 }
 
 fn make_diff(previous: &str, current: &str) -> Vec<DiffOperation> {
@@ -540,4 +898,214 @@ fn last_hash(path: &Path) -> io::Result<Option<String>> {
 
 fn invalid(message: impl Into<String>) -> io::Error {
     io::Error::new(io::ErrorKind::InvalidInput, message.into())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::catalog::{Catalog, CatalogQuest, CatalogTask, EvalMode};
+
+    fn task_folder(root: &Path, source: &str, task: &str) -> PathBuf {
+        let folder = root.join(source).join(task);
+        fs::create_dir_all(folder.join("src/py")).unwrap();
+        folder
+    }
+
+    fn sample_task(source: &str, key: &str) -> CatalogTask {
+        CatalogTask {
+            source: source.to_owned(),
+            key: key.to_owned(),
+            title: key.to_owned(),
+            quest: String::new(),
+            evaluation: EvalMode::Diff,
+            external: true,
+            origin_url: None,
+            downloaded: false,
+            available_locally: false,
+            xp: 0.0,
+            percent: 0.0,
+            feedback: false,
+            assessment_solo: false,
+            minutes: 0,
+            execution_versions: 0,
+            audit_versions: 0,
+        }
+    }
+
+    #[test]
+    fn audit_cycle_filters_materialized_files_and_ignores_unchanged_content() {
+        let fixture = tempfile::tempdir().unwrap();
+        let repository = Repository::init(fixture.path()).unwrap();
+        let task = task_folder(fixture.path(), "labs", "echo");
+        let source = task.join("src/py/draft.py");
+        fs::write(&source, "print('one')\n").unwrap();
+        fs::write(task.join("README.md"), "instructions\n").unwrap();
+        fs::write(task.join("diagram.png"), [0, 1, 2, 3]).unwrap();
+        let tasks = vec![("labs@echo".to_owned(), task.clone())];
+        let stop = AtomicBool::new(false);
+
+        audit_once(&repository, &tasks, &stop);
+        audit_once(&repository, &tasks, &stop);
+
+        let history = repository
+            .history_paths("labs@echo")
+            .unwrap()
+            .1
+            .with_file_name("files/src/py/draft.py.jsonl");
+        assert_eq!(fs::read_to_string(&history).unwrap().lines().count(), 1);
+        let snapshots = repository
+            .history_paths("labs@echo")
+            .unwrap()
+            .1
+            .with_file_name("files");
+        assert!(!snapshots.join("README.md.jsonl").exists());
+
+        fs::write(&source, "print('two')\n").unwrap();
+        audit_once(&repository, &tasks, &stop);
+        assert_eq!(fs::read_to_string(&history).unwrap().lines().count(), 2);
+    }
+
+    #[test]
+    fn monitor_starts_polling_and_drop_stops_it() {
+        let fixture = tempfile::tempdir().unwrap();
+        let repository = Repository::init(fixture.path()).unwrap();
+        let task = task_folder(fixture.path(), "labs", "monitor");
+        fs::write(task.join("src/py/draft.py"), "print('monitored')\n").unwrap();
+        let workspace = Workspace {
+            catalogs: vec![Catalog {
+                quests: vec![CatalogQuest {
+                    source: "labs".to_owned(),
+                    key: "intro".to_owned(),
+                    title: "Intro".to_owned(),
+                    skill: None,
+                    active: true,
+                    languages: vec!["py".to_owned()],
+                    tasks: vec![sample_task("labs", "monitor")],
+                }],
+            }],
+        };
+
+        let mut config = repository.load_config().unwrap();
+        config.profile.audit.enabled = true;
+        config.profile.audit.interval_seconds = Some(1);
+        repository.save_config(&config).unwrap();
+        let started = std::time::Instant::now();
+        let monitor = AuditMonitor::start(&repository, &workspace)
+            .unwrap()
+            .unwrap();
+        let history = repository
+            .history_paths("labs@monitor")
+            .unwrap()
+            .1
+            .with_file_name("files/src/py/draft.py.jsonl");
+        for _ in 0..100 {
+            if history.is_file() {
+                break;
+            }
+            thread::sleep(Duration::from_millis(10));
+        }
+        assert!(
+            history.is_file(),
+            "the monitor did not capture its first scan"
+        );
+        drop(monitor);
+        assert!(started.elapsed() < Duration::from_secs(2));
+    }
+
+    #[test]
+    fn monitor_does_not_start_when_audit_is_disabled() {
+        let fixture = tempfile::tempdir().unwrap();
+        let repository = Repository::init(fixture.path()).unwrap();
+        let workspace = Workspace {
+            catalogs: Vec::new(),
+        };
+
+        assert!(
+            AuditMonitor::start(&repository, &workspace)
+                .unwrap()
+                .is_none()
+        );
+    }
+
+    #[test]
+    fn stale_checkpoint_rebuilds_after_journal_append() {
+        let fixture = tempfile::tempdir().unwrap();
+        let repository = Repository::init(fixture.path()).unwrap();
+        let task = task_folder(fixture.path(), "labs", "checkpoint");
+        let solution = task.join("src/py/draft.py");
+        let reference = "labs@checkpoint";
+        fs::write(&solution, "version one\n").unwrap();
+        capture(&repository, reference, &task, &["src/py/draft.py".into()]).unwrap();
+
+        let journal = repository
+            .history_paths(reference)
+            .unwrap()
+            .1
+            .with_file_name("files/src/py/draft.py.jsonl");
+        let checkpoint = journal.with_extension("json");
+        let previous_checkpoint = fs::read(&checkpoint).unwrap();
+        let next_content = "version two\n";
+        let next_hash = format!("{:x}", Blake2s256::digest(next_content.as_bytes()));
+        let encoded = encode_full(next_content).unwrap();
+        let mut line = serde_json::to_vec(&Snapshot {
+            ts: Utc::now().timestamp(),
+            hash: &next_hash,
+            source: "audit",
+            mode: "full",
+            content: Some(&encoded),
+            ops: None,
+        })
+        .unwrap();
+        line.push(b'\n');
+        OpenOptions::new()
+            .append(true)
+            .open(&journal)
+            .unwrap()
+            .write_all(&line)
+            .unwrap();
+        fs::write(&solution, next_content).unwrap();
+
+        assert_eq!(
+            capture(&repository, reference, &task, &["src/py/draft.py".into()]).unwrap(),
+            Vec::<String>::new()
+        );
+        let state: Checkpoint = serde_json::from_slice(&fs::read(&checkpoint).unwrap()).unwrap();
+        assert_eq!(state.content, next_content);
+        assert_eq!(state.hash, next_hash);
+        assert_eq!(state.log_offset, journal.metadata().unwrap().len());
+        assert_ne!(fs::read(&checkpoint).unwrap(), previous_checkpoint);
+        assert_eq!(fs::read_to_string(journal).unwrap().lines().count(), 2);
+    }
+
+    #[test]
+    fn incomplete_journal_tail_is_removed_during_recovery() {
+        let fixture = tempfile::tempdir().unwrap();
+        let repository = Repository::init(fixture.path()).unwrap();
+        let task = task_folder(fixture.path(), "labs", "tail");
+        let solution = task.join("src/py/draft.py");
+        let reference = "labs@tail";
+        fs::write(&solution, "stable\n").unwrap();
+        capture(&repository, reference, &task, &["src/py/draft.py".into()]).unwrap();
+
+        let journal = repository
+            .history_paths(reference)
+            .unwrap()
+            .1
+            .with_file_name("files/src/py/draft.py.jsonl");
+        let mut file = OpenOptions::new().append(true).open(&journal).unwrap();
+        file.write_all(b"{incomplete").unwrap();
+        file.sync_all().unwrap();
+
+        assert!(
+            capture(&repository, reference, &task, &["src/py/draft.py".into()])
+                .unwrap()
+                .is_empty()
+        );
+        let text = fs::read_to_string(&journal).unwrap();
+        assert_eq!(text.lines().count(), 1);
+        assert!(text.ends_with('\n'));
+        let checkpoint: Checkpoint =
+            serde_json::from_slice(&fs::read(journal.with_extension("json")).unwrap()).unwrap();
+        assert_eq!(checkpoint.log_offset, journal.metadata().unwrap().len());
+    }
 }

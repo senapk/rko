@@ -1,6 +1,6 @@
 # Checklist de paridade e funcionalidades pendentes do RKO
 
-Atualizado em 2026-12-23. Este documento acompanha o estado atual do código Rust e lista o trabalho que falta para aproximar os fluxos do TKO Python. Itens marcados como intencionais não são backlog.
+Atualizado em 2026-12-24. Este documento acompanha o estado atual do código Rust e lista o trabalho que falta para aproximar os fluxos do TKO Python. Itens marcados como intencionais não são backlog.
 
 Legenda: `[x]` concluído · `[-]` em andamento/parcial · `[ ]` pendente · `[外]` fora do escopo atual.
 
@@ -33,7 +33,7 @@ Legenda: `[x]` concluído · `[-]` em andamento/parcial · `[ ]` pendente · `[�
 
 ## 3. Repositórios, fontes e cache
 
-- [x] `init`, `open` e descoberta da raiz.
+- [x] `init`, `tui` e descoberta da raiz.
 - [x] `source list/add/set/remove`.
 - [x] `source elements/cases/select`.
 - [x] `source download` e `task down`.
@@ -63,12 +63,12 @@ Legenda: `[x]` concluído · `[-]` em andamento/parcial · `[ ]` pendente · `[�
 - [x] Histórico JSONL particionado e leitura tipada.
 - [x] Migração de CSV, logs KV, `track.jsonl` e `run.json`.
 - [x] Registro de execução remota.
-- [x] Captura manual por `repo audit capture` e captura da solução em execuções do Tester.
+- [x] Captura pontual de diagnóstico por `debug audit capture` e captura da solução em execuções do Tester.
 - [x] Histórico por arquivo com full gzip/Base64, diffs JSONL e snapshots completos periódicos.
 - [x] `tool timeline` e `tool unpack` para histórico JSONL, incluindo versões legadas full/diff.
 - [x] Contagem de versões de execução e auditoria por arquivo.
-- [ ] Iniciar watcher persistente ao abrir o repositório, como no Python.
-- [ ] Aplicar configuração de auditoria do perfil vinculado, inclusive intervalo e filtros.
+- [x] Iniciar watcher persistente na TUI/Web quando a auditoria contínua está habilitada (`repo audit on|off|status`, intervalo configurável).
+- [ ] Aplicar configurações e filtros publicados no perfil vinculado.
 - [ ] Ler históricos antigos de patch `.json` do Python.
 - [ ] Cobrir falhas de retenção, conflito entre processos e recuperação após interrupção.
 
@@ -82,7 +82,8 @@ Legenda: `[x]` concluído · `[-]` em andamento/parcial · `[ ]` pendente · `[�
 - [ ] Implementar `task build` com `--check`, `--brief`, `--moodle` e `--erase`.
 - [ ] Fechar diferenças de seleção e resolução de tarefas em relação ao `task_selector` Python.
 - [ ] Comparar sincronização de índices com casos reais do `index sync`/`index pull` Python.
-- [ ] Implementar a visualização da atividade na Web, renderizando README Markdown e assets ao abrir a tarefa.
+- [x] Implementar a visualização da atividade na Web, renderizando README Markdown e assets ao abrir a tarefa.
+- [ ] Restaurar instruções extras por linguagem no fluxo de abrir arquivos: abrir o `README.md` da atividade junto aos arquivos Markdown em `src/<linguagem>/` (por exemplo, `src/py/*.md`), sem misturá-los à descrição comum da atividade. No Python antigo, `Opener.add_task_folder_to_open` faz isso via `DraftsFinderCached.load_source_files([".md"])`.
 - [ ] Cobrir edição e rebase de links relativos dos assets da atividade.
 
 ## 7. Build e ferramentas
@@ -137,7 +138,7 @@ Legenda: `[x]` concluído · `[-]` em andamento/parcial · `[ ]` pendente · `[�
 
 - [x] Servidor local com catálogo, feedback, download/delete, Tester e execução livre.
 - [x] Timeline de arquivos no navegador.
-- [ ] Abrir a atividade renderizada em HTML a partir do Markdown e assets locais.
+- [x] Abrir a atividade renderizada em HTML a partir do Markdown e assets locais.
 - [ ] Adicionar testes HTTP para visualizar atividades e os fluxos restantes do catálogo.
 
 ## 13. Diferenças intencionais
@@ -150,8 +151,8 @@ Legenda: `[x]` concluído · `[-]` em andamento/parcial · `[ ]` pendente · `[�
 
 ## Próxima sequência executável
 
-1. Implementar o watcher persistente de auditoria e sua configuração por perfil.
-2. Renderizar a atividade Markdown com assets na interface Web.
+1. Aplicar filtros e configurações publicados de auditoria ao perfil vinculado.
+2. Restaurar a abertura conjunta do README da atividade e dos READMEs/instruções em `src/<linguagem>/`, seguindo o comportamento do `Opener` Python.
 3. Implementar `task build` e fechar os contratos de `build index`.
 4. Implementar perfis vinculados.
 5. Portar `collect` e relatórios docentes.

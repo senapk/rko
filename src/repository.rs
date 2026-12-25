@@ -101,6 +101,16 @@ pub struct RepositoryProfile {
     pub authoring_source: String,
     #[serde(default = "default_sources")]
     pub sources: BTreeMap<String, Source>,
+    #[serde(default)]
+    pub audit: AuditSettings,
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct AuditSettings {
+    #[serde(default)]
+    pub enabled: bool,
+    #[serde(default)]
+    pub interval_seconds: Option<u64>,
 }
 
 fn default_authoring_source() -> String {
@@ -116,6 +126,7 @@ impl Default for RepositoryProfile {
         Self {
             authoring_source: default_authoring_source(),
             sources: default_sources(),
+            audit: AuditSettings::default(),
         }
     }
 }

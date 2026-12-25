@@ -22,7 +22,7 @@ Para um arquivo `.md`, o Python executa, nessa ordem:
 
 O resultado mantém essa ordem. Cercas `toml extra` são ignoradas pela extração TOML. O extrator não restringe TIO ao Markdown cercado; um bloco TIO no texto comum é encontrado. TOML inválido é ignorado pelo parser. Casos CIO fora de cercas não aparecem.
 
-Na implementação Rust, `parser::cio` é puro. `application::markdown` coordena TIO, CIO e TOML e injeta o leitor de inclusões. `file_io` é usado apenas quando o conteúdo TOML precisa resolver `load`. A CLI temporária expõe `compat-cio`, `compat-markdown` e `parse-markdown`; esses comandos não constituem ainda a CLI pública completa.
+Na implementação Rust, `parser::cio` é puro. `application::markdown` coordena TIO, CIO e TOML e injeta o leitor de inclusões. `file_io` é usado apenas quando o conteúdo TOML precisa resolver `load`. A CLI temporária expõe `debug compat-cio`, `debug compat-markdown` e `debug parse-markdown`; esses comandos não constituem ainda a CLI pública completa.
 
 ## Protocolo e validação
 

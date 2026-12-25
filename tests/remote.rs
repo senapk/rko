@@ -59,6 +59,23 @@ impl GitClient for FailingGit {
     }
 }
 
+#[derive(Clone, Copy)]
+struct CancelledGit;
+
+impl GitClient for CancelledGit {
+    fn clone_repository(
+        &self,
+        _url: &str,
+        _branch: Option<&str>,
+        _destination: &Path,
+    ) -> io::Result<()> {
+        Err(io::Error::new(
+            io::ErrorKind::Interrupted,
+            "cancelled by user",
+        ))
+    }
+}
+
 #[test]
 fn cache_materializes_repository_once_and_resolves_index() {
     let root = std::env::temp_dir().join(format!("tko-remote-{}", std::process::id()));
@@ -176,6 +193,59 @@ fn failed_clone_removes_partial_cache_directory() {
         !cache
             .repository_dir("https://github.com/example/course.git", None)
             .exists()
+    );
+    fs::remove_dir_all(root).unwrap();
+}
+
+#[test]
+fn failed_refresh_keeps_the_previous_cached_repository_usable() {
+    let root = std::env::temp_dir().join(format!("tko-offline-cache-{}", std::process::id()));
+    let _ = fs::remove_dir_all(&root);
+    let url = "https://github.com/example/course.git";
+    let initial = GitCache::with_client(root.join("cache"), FakeGit);
+    let cached = initial
+        .get_repository_dir(url, None, false)
+        .unwrap()
+        .unwrap();
+    fs::remove_file(cached.join(".tko-fetch")).unwrap();
+
+    let offline = GitCache::with_client(root.join("cache"), FailingGit);
+    let resolved = offline
+        .get_repository_dir(url, None, false)
+        .unwrap()
+        .unwrap();
+
+    assert_eq!(resolved, cached);
+    assert_eq!(
+        fs::read_to_string(resolved.join("README.md")).unwrap(),
+        "remote\n"
+    );
+    assert!(!resolved.join("partial.md").exists());
+    fs::remove_dir_all(root).unwrap();
+}
+
+#[test]
+fn cancelled_refresh_uses_the_previous_cached_repository() {
+    let root = std::env::temp_dir().join(format!("tko-cancel-cache-{}", std::process::id()));
+    let _ = fs::remove_dir_all(&root);
+    let url = "https://github.com/example/course.git";
+    let initial = GitCache::with_client(root.join("cache"), FakeGit);
+    let cached = initial
+        .get_repository_dir(url, None, false)
+        .unwrap()
+        .unwrap();
+    fs::remove_file(cached.join(".tko-fetch")).unwrap();
+
+    let cancelled = GitCache::with_client(root.join("cache"), CancelledGit);
+    let resolved = cancelled
+        .get_repository_dir(url, None, false)
+        .unwrap()
+        .unwrap();
+
+    assert_eq!(resolved, cached);
+    assert_eq!(
+        fs::read_to_string(resolved.join("README.md")).unwrap(),
+        "remote\n"
     );
     fs::remove_dir_all(root).unwrap();
 }

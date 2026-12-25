@@ -11,7 +11,11 @@ fn cli(arguments: &[&str]) -> Output {
 
 #[test]
 fn all_34_vpl_scenarios_match_python_including_exports_and_errors() {
-    let result = cli(&["compat-vpl", "tests/compat/fixtures/vpl/manifest.json"]);
+    let result = cli(&[
+        "debug",
+        "compat-vpl",
+        "tests/compat/fixtures/vpl/manifest.json",
+    ]);
     assert!(
         result.status.success(),
         "{}",
@@ -32,6 +36,7 @@ fn all_34_vpl_scenarios_match_python_including_exports_and_errors() {
 #[test]
 fn invalid_grade_fails_cli_without_partial_cases() {
     let result = cli(&[
+        "debug",
         "parse-vpl",
         "tests/compat/fixtures/vpl/grade-invalid-second.cases",
     ]);
@@ -42,7 +47,11 @@ fn invalid_grade_fails_cli_without_partial_cases() {
 
 #[test]
 fn single_file_exports_vpl_with_literal_quotes() {
-    let result = cli(&["parse-vpl", "tests/compat/fixtures/vpl/basic.cases"]);
+    let result = cli(&[
+        "debug",
+        "parse-vpl",
+        "tests/compat/fixtures/vpl/basic.cases",
+    ]);
     assert!(result.status.success());
     let cases: Value = serde_json::from_slice(&result.stdout).unwrap();
     assert_eq!(cases[0]["vpl"], "case=soma\ninput=1 2\noutput=\"3\n\"\n");

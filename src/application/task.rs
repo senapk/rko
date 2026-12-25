@@ -1,7 +1,7 @@
 //! Operações sobre uma tarefa identificada pela chave do catálogo.
 use crate::{
     application::{
-        audit,
+        activity_view, audit,
         run::{self, RunObserver, RunReport},
         workspace::WorkspaceService,
     },
@@ -60,6 +60,7 @@ impl<C: GitClient> TaskService<C> {
         }
         let destination = self.resolve_folder(task)?;
         if destination.join("README.md").is_file() {
+            activity_view::ensure_html(&destination)?;
             return Ok(destination);
         }
         if destination.exists() {
@@ -67,6 +68,7 @@ impl<C: GitClient> TaskService<C> {
         }
         let origin = self.remote_origin(task, false)?;
         copy_task_directory(&origin, &destination)?;
+        activity_view::generate_html(&destination)?;
         Ok(destination)
     }
 
@@ -146,6 +148,7 @@ impl<C: GitClient> TaskService<C> {
                 }
             }
         }
+        activity_view::generate_html(&destination)?;
         Ok(destination)
     }
 

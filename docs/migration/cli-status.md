@@ -10,7 +10,7 @@ Os nomes Rust são os expostos por `rko --help`. A presença do comando não gar
 | repo list | repo list | Implementado com all, downloaded e quest; validar fontes remotas e histórico real. |
 | repo source | source | Parcial. CRUD disponível em nível raiz; seleção e download são extensões Rust. |
 | repo profile / audit | — | Pendentes. |
-| repo migrate | history migrate / migrate-legacy | Parcial. Migra histórico; falta migração completa de identidades e configuração. |
+| repo migrate | debug history migrate / migrate-legacy | Parcial. Migra histórico; falta migração completa de identidades e configuração. |
 | task show / check / down | task show / check / down | Parcial. Consulta, verificação e download disponíveis; opções e semântica ainda divergem. |
 | task build | — | Pendente. |
 | build index / download | build index / download | Parcial. Fluxos básicos implementados. |

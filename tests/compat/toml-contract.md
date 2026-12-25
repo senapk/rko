@@ -64,9 +64,9 @@ Da raiz do projeto:
 
 ```sh
 reference/tko-python/.venv/bin/python tools/toml_compat.py /tmp/toml-python.json
-cargo run --locked --offline --bin rko -- compat-toml tests/compat/fixtures/toml/manifest.json > /tmp/toml-rust.json
+cargo run --locked --offline --bin rko -- debug compat-toml tests/compat/fixtures/toml/manifest.json > /tmp/toml-rust.json
 reference/tko-python/.venv/bin/python tools/tio_compat.py compare /tmp/toml-python.json /tmp/toml-rust.json
-cargo run --locked --offline --bin rko -- parse-toml tests/compat/fixtures/toml/load-relative.toml
+cargo run --locked --offline --bin rko -- debug parse-toml tests/compat/fixtures/toml/load-relative.toml
 
 cargo test --locked --offline
 cargo fmt --check
@@ -75,7 +75,7 @@ reference/tko-python/.venv/bin/python -m pytest -q -p no:cacheprovider tests/com
 pyright --project tests/compat/pyrightconfig.json
 ```
 
-parse-toml retorna um relatório JSON com casos, avisos e erro semântico; nesse comando de diagnóstico, um erro semântico consta no relatório, enquanto falhas para abrir a entrada/argumentos encerram o processo com código 1. Essa interface é temporária e não afirma equivalência de códigos de retorno com a CLI Python. compat-toml percorre o corpus e inclui os erros esperados por cenário.
+`debug parse-toml` retorna um relatório JSON com casos, avisos e erro semântico; nesse comando de diagnóstico, um erro semântico consta no relatório, enquanto falhas para abrir a entrada/argumentos encerram o processo com código 1. Essa interface é temporária e não afirma equivalência de códigos de retorno com a CLI Python. `debug compat-toml` percorre o corpus e inclui os erros esperados por cenário.
 
 ## Validação
 

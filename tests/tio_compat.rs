@@ -15,7 +15,11 @@ fn cli(arguments: &[&str]) -> Output {
 
 #[test]
 fn all_31_scenarios_match_python_oracle() {
-    let result = cli(&["compat-tio", "tests/compat/fixtures/tio/manifest.json"]);
+    let result = cli(&[
+        "debug",
+        "compat-tio",
+        "tests/compat/fixtures/tio/manifest.json",
+    ]);
     assert!(
         result.status.success(),
         "{}",
@@ -37,6 +41,7 @@ fn all_31_scenarios_match_python_oracle() {
 #[test]
 fn single_file_uses_explicit_source_and_preserves_large_integer() {
     let result = cli(&[
+        "debug",
         "parse-tio",
         "tests/compat/fixtures/tio/grade-large.tio",
         "--source",
@@ -54,7 +59,7 @@ fn single_file_uses_explicit_source_and_preserves_large_integer() {
 #[test]
 fn missing_file_and_invalid_arguments_fail_without_json() {
     for arguments in [
-        vec!["parse-tio", "not-a-real-file.tio"],
+        vec!["debug", "parse-tio", "not-a-real-file.tio"],
         vec!["unknown"],
         vec![],
     ] {
@@ -69,7 +74,14 @@ fn missing_file_and_invalid_arguments_fail_without_json() {
 fn help_is_available() {
     let result = cli(&["--help"]);
     assert!(result.status.success());
-    assert!(String::from_utf8_lossy(&result.stdout).contains("parse-tio"));
+    let help = String::from_utf8_lossy(&result.stdout);
+    assert!(help.contains("  debug"));
+    assert!(!help.contains("parse-tio"));
+    let debug = cli(&["debug", "--help"]);
+    assert!(debug.status.success());
+    let debug_help = String::from_utf8_lossy(&debug.stdout);
+    assert!(debug_help.contains("parse-tio"));
+    assert!(debug_help.contains("run-command"));
 }
 
 #[test]
@@ -83,7 +95,7 @@ fn corpus_rejects_escaping_path_and_duplicate_ids() {
     ] {
         let path = directory.join("manifest.json");
         fs::write(&path, manifest).unwrap();
-        let result = cli(&["compat-tio", path.to_str().unwrap()]);
+        let result = cli(&["debug", "compat-tio", path.to_str().unwrap()]);
         assert_eq!(result.status.code(), Some(1));
         assert!(result.stdout.is_empty());
     }

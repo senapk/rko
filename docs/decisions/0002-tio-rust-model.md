@@ -13,7 +13,7 @@ O contrato TIO preserva grade como inteiro, incluindo valores negativos, dígito
 - Preservar as expressões regulares atual e legada, com compilação única via LazyLock. O fallback continua global. Regex em Rust não significa equivalência automática; validar com oráculo e sondas diferenciais.
 - Dígitos decimais usam tabela gerada de Unicode 15.0.0 pelo Python 3.12 da referência. O Rust não precisa executar Python em runtime.
 - Conversão de percentual respeita a sintaxe decimal contratada e o limite padrão de 4.300 dígitos do Python usado como referência. Não reproduz configuração dinâmica de sys.set_int_max_str_digits; tal configuração não faz parte do contrato atual.
-- CLI temporária de validação: parse-tio e compat-tio. Dados entram e saem como UTF-8/JSON; o leitor não realiza as normalizações de Decoder, planejadas no M4.
+- CLI temporária de validação: `debug parse-tio` e `debug compat-tio`. Dados entram e saem como UTF-8/JSON; o leitor não realiza as normalizações de Decoder, planejadas no M4.
 - Não introduzir traits nem crates internos sem necessidade concreta.
 
 ## Dependências

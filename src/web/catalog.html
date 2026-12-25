@@ -466,6 +466,14 @@ catalog.addEventListener('click', async event => {
   try {
     if (button.dataset.action === 'run') {
       window.location.assign('/tester?' + new URLSearchParams({task: reference}));
+    } else if (button.dataset.action === 'view') {
+      const viewer = window.open('about:blank', '_blank');
+      if (!viewer) throw new Error('Allow the browser to open the activity view.');
+      viewer.opener = null;
+      const data = await request('/api/view', {reference});
+      viewer.document.open();
+      viewer.document.write(data.html);
+      viewer.document.close();
     } else if (button.dataset.action === 'timeline') {
       await openTimeline(reference);
     } else if (button.dataset.action === 'delete') {
@@ -484,6 +492,7 @@ catalog.addEventListener('click', async event => {
       button.textContent = 'Download ↻';
       row.querySelector('[data-action=run]').disabled =
         row.querySelector('[data-action=run]').dataset.runnable !== 'true';
+      row.querySelector('[data-action=view]').disabled = false;
       row.querySelector('[data-action=delete]').disabled = false;
       const assess = row.querySelector('[data-action=assessment]');
       assess.disabled = assess.dataset.assessable !== 'true';

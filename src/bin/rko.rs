@@ -156,52 +156,15 @@ struct TaskSummary {
 
 #[derive(Debug, Subcommand)]
 enum Command {
-    ParseTio {
-        file: PathBuf,
-        #[arg(long)]
-        source: Option<PathBuf>,
+    /// Developer diagnostics and migration compatibility tools.
+    Debug {
+        #[command(subcommand)]
+        command: DebugCommand,
     },
-    CompatTio {
-        manifest: PathBuf,
-    },
-    ParseVpl {
-        file: PathBuf,
-    },
-    CompatVpl {
-        manifest: PathBuf,
-    },
-    ParseToml {
-        file: PathBuf,
-    },
-    CompatToml {
-        manifest: PathBuf,
-    },
-    ParseMarkdown {
-        file: PathBuf,
-    },
-    ParseSource {
-        file: PathBuf,
-    },
-    Discover {
-        file: PathBuf,
-    },
-    CompatCio {
-        manifest: PathBuf,
-    },
-    CompatMarkdown {
-        manifest: PathBuf,
-    },
-    Init {
-        folder: PathBuf,
-    },
-    /// Open the repository task tree in the terminal.
-    Open {
-        folder: Option<PathBuf>,
-    },
-    /// Browse the task tree in the terminal.
-    Play {
-        folder: Option<PathBuf>,
-    },
+    /// Create a repository configuration in a directory.
+    Init { folder: PathBuf },
+    /// Open the repository task tree in the terminal (TUI).
+    Tui { folder: Option<PathBuf> },
     /// Serve the repository task tree in a local browser.
     Web {
         folder: Option<PathBuf>,
@@ -212,12 +175,7 @@ enum Command {
         #[arg(long, default_value_t = 8765)]
         port: u16,
     },
-    #[command(name = "run-command")]
-    Execute {
-        timeout: u64,
-        #[arg(required = true, trailing_var_arg = true)]
-        command_args: Vec<String>,
-    },
+    /// Execute a solution against test cases and display the results.
     Run {
         solution: PathBuf,
         target: PathBuf,
@@ -235,37 +193,97 @@ enum Command {
         #[arg(long, conflicts_with = "side")]
         down: bool,
     },
+    /// Manage configured local and remote sources.
     Source {
         #[command(subcommand)]
         command: SourceCommand,
     },
+    /// List repository sources and manage continuous audit settings.
     Repo {
         #[command(subcommand)]
         command: RepoCommand,
     },
+    /// Inspect, download, and validate an activity.
     Task {
         #[command(subcommand)]
         command: TaskCommand,
     },
-    History {
-        #[command(subcommand)]
-        command: HistoryCommand,
-    },
+    /// View and change global terminal preferences.
     Config {
         #[command(subcommand)]
         command: ConfigCommand,
     },
+    /// Download activities or synchronize an activity index.
     Build {
         #[command(subcommand)]
         command: BuildCommand,
     },
+    /// List, convert, or update expected test outputs.
     Tests {
         #[command(subcommand)]
         command: TestsCommand,
     },
+    /// Inspect audit snapshots and browse file versions.
     Tool {
         #[command(subcommand)]
         command: ToolCommand,
+    },
+}
+
+#[derive(Debug, Subcommand)]
+enum DebugCommand {
+    /// Capture task files once for audit diagnostics.
+    Audit {
+        #[command(subcommand)]
+        command: DebugAuditCommand,
+    },
+    /// Inspect or migrate legacy repository history data.
+    History {
+        #[command(subcommand)]
+        command: HistoryCommand,
+    },
+    /// Run a process with stdin, timeout, and captured JSON output.
+    #[command(name = "run-command")]
+    Execute {
+        timeout: u64,
+        #[arg(required = true, trailing_var_arg = true)]
+        command_args: Vec<String>,
+    },
+    /// Parse one TIO file and print its normalized JSON cases.
+    ParseTio {
+        file: PathBuf,
+        #[arg(long)]
+        source: Option<PathBuf>,
+    },
+    /// Run the TIO compatibility fixture corpus and print its JSON report.
+    CompatTio { manifest: PathBuf },
+    /// Parse one VPL/cases file and print its normalized JSON cases.
+    ParseVpl { file: PathBuf },
+    /// Run the VPL compatibility fixture corpus and print its JSON report.
+    CompatVpl { manifest: PathBuf },
+    /// Parse one TOML test file and print its diagnostic report.
+    ParseToml { file: PathBuf },
+    /// Run the TOML compatibility fixture corpus and print its JSON report.
+    CompatToml { manifest: PathBuf },
+    /// Extract test cases from one Markdown activity.
+    ParseMarkdown { file: PathBuf },
+    /// Resolve one test source using the standard loader.
+    ParseSource { file: PathBuf },
+    /// Discover and deduplicate test cases under one path.
+    Discover { file: PathBuf },
+    /// Run the CIO compatibility fixture corpus and print its JSON report.
+    CompatCio { manifest: PathBuf },
+    /// Run the Markdown loader compatibility fixture corpus.
+    CompatMarkdown { manifest: PathBuf },
+}
+
+#[derive(Debug, Subcommand)]
+enum DebugAuditCommand {
+    /// Capture changed text files and append an audit event.
+    Capture {
+        reference: String,
+        #[arg(required = true)]
+        files: Vec<PathBuf>,
     },
 }
 
@@ -372,16 +390,21 @@ enum RepoCommand {
 
 #[derive(Debug, Subcommand)]
 enum AuditCommand {
-    /// Capture changed text files and record an audit event.
-    Capture {
-        reference: String,
-        #[arg(required = true)]
-        files: Vec<PathBuf>,
+    /// Enable continuous snapshots of changed local task files.
+    On {
+        /// Poll interval in seconds (default 20).
+        #[arg(long, value_parser = clap::value_parser!(u64).range(1..))]
+        interval: Option<u64>,
     },
+    /// Disable continuous snapshots of local task files.
+    Off,
+    /// Show continuous audit settings.
+    Status,
 }
 
 #[derive(Debug, Subcommand)]
 enum TaskCommand {
+    /// Display an activity summary, cases, and optional graph.
     Show {
         path: Option<PathBuf>,
         #[arg(long, short, default_value_t = 100)]
@@ -401,18 +424,19 @@ enum TaskCommand {
         #[arg(long)]
         refresh: bool,
     },
-    Check {
-        targets: Vec<PathBuf>,
-    },
+    /// Validate activity files and report structural problems.
+    Check { targets: Vec<PathBuf> },
 }
 
 #[derive(Debug, Subcommand)]
 enum HistoryCommand {
+    /// Migrate one activity's legacy history into the current event format.
     Migrate {
         reference: String,
         #[arg(long)]
         dry_run: bool,
     },
+    /// Migrate legacy repository history and daily log files.
     MigrateLegacy {
         #[arg(long)]
         dry_run: bool,
@@ -421,7 +445,7 @@ enum HistoryCommand {
 
 #[derive(Debug, Subcommand)]
 enum ConfigCommand {
-    /// Show the current repository configuration.
+    /// Show the current global preferences.
     Show,
     /// Set global terminal preferences.
     Set {
@@ -453,13 +477,16 @@ enum ConfigResetTarget {
 
 #[derive(Debug, Subcommand)]
 enum SourceCommand {
+    /// List configured sources and their local or remote locations.
     List,
+    /// Add a local path or GitHub index as a source.
     Add {
         label: String,
         uri: String,
         #[arg(long)]
         authoring: bool,
     },
+    /// Change a source URI or select the authoring source.
     Set {
         label: String,
         #[arg(long)]
@@ -467,25 +494,28 @@ enum SourceCommand {
         #[arg(long)]
         authoring: bool,
     },
-    Remove {
-        label: String,
-    },
+    /// Remove a configured source.
+    Remove { label: String },
+    /// List files available from a source.
     Elements {
         label: String,
         #[arg(long)]
         refresh: bool,
     },
+    /// Parse and list test cases available from a source.
     Cases {
         label: String,
         #[arg(long)]
         refresh: bool,
     },
+    /// Search for an element interactively or by query.
     Select {
         label: String,
         query: Option<String>,
         #[arg(long)]
         interactive: bool,
     },
+    /// Download a source element to a local folder.
     Download {
         label: String,
         element: Option<String>,
@@ -493,6 +523,7 @@ enum SourceCommand {
         #[arg(long)]
         refresh: bool,
     },
+    /// Run a source element against its test cases.
     Run {
         label: String,
         solution: PathBuf,
@@ -582,35 +613,73 @@ fn run() -> Result<()> {
     let cli = Cli::try_parse()?;
     let json = cli.json;
     match cli.command {
-        Command::ParseTio { file, source } => {
-            output(&parse_file(&file, source.as_deref().unwrap_or(&file))?)
-        }
-        Command::CompatTio { manifest } => output(&corpus(&manifest, "tio")?),
-        Command::ParseVpl { file } => output(&parse_vpl_file(&file, &file)?),
-        Command::CompatVpl { manifest } => output(&corpus(&manifest, "vpl")?),
-        Command::ParseToml { file } => output(&toml_cli::parse(&file)?),
-        Command::CompatToml { manifest } => output(&toml_cli::corpus(&manifest)?),
-        Command::ParseMarkdown { file } => output(&markdown_cli::parse(&file)?),
-        Command::ParseSource { file } => {
-            let cases = loader::parse_source(&file, loader::DEFAULT_DIRECTORY_PATTERN)?
-                .into_iter()
-                .map(JsonCase::try_from)
-                .collect::<std::result::Result<Vec<_>, _>>()?;
-            output(&cases)
-        }
-        Command::Discover { file } => {
-            let cases = loader::discover(&file, loader::DEFAULT_DIRECTORY_PATTERN)?
-                .into_iter()
-                .map(|item| {
-                    let mut json = JsonCase::try_from(item.case)?;
-                    json.index = Some(item.index);
-                    Ok(json)
-                })
-                .collect::<std::result::Result<Vec<_>, serde_json::Error>>()?;
-            output(&cases)
-        }
-        Command::CompatCio { manifest } => output(&markdown_cli::cio_corpus(&manifest)?),
-        Command::CompatMarkdown { manifest } => output(&markdown_cli::markdown_corpus(&manifest)?),
+        Command::Debug { command } => match command {
+            DebugCommand::Audit { command } => match command {
+                DebugAuditCommand::Capture { reference, files } => {
+                    let repository = current_repository()?;
+                    let service = TaskService::new(WorkspaceService::new(repository.clone()));
+                    let folder = service.folder(&reference)?;
+                    let files =
+                        tko::application::audit::capture(&repository, &reference, &folder, &files)?;
+                    if json {
+                        output(&serde_json::json!({ "reference": reference, "files": files }))
+                    } else {
+                        println!("{reference} · {} file(s) captured", files.len());
+                        Ok(())
+                    }
+                }
+            },
+            DebugCommand::History { command } => match command {
+                HistoryCommand::Migrate { reference, dry_run } => {
+                    history_migrate(&reference, dry_run, json)
+                }
+                HistoryCommand::MigrateLegacy { dry_run } => history_migrate_legacy(dry_run, json),
+            },
+            DebugCommand::Execute {
+                timeout,
+                command_args,
+            } => {
+                let mut input = String::new();
+                io::stdin().read_to_string(&mut input)?;
+                output(&executor::run(
+                    &command_args,
+                    &input,
+                    None,
+                    Some(std::time::Duration::from_millis(timeout)),
+                )?)
+            }
+            DebugCommand::ParseTio { file, source } => {
+                output(&parse_file(&file, source.as_deref().unwrap_or(&file))?)
+            }
+            DebugCommand::CompatTio { manifest } => output(&corpus(&manifest, "tio")?),
+            DebugCommand::ParseVpl { file } => output(&parse_vpl_file(&file, &file)?),
+            DebugCommand::CompatVpl { manifest } => output(&corpus(&manifest, "vpl")?),
+            DebugCommand::ParseToml { file } => output(&toml_cli::parse(&file)?),
+            DebugCommand::CompatToml { manifest } => output(&toml_cli::corpus(&manifest)?),
+            DebugCommand::ParseMarkdown { file } => output(&markdown_cli::parse(&file)?),
+            DebugCommand::ParseSource { file } => {
+                let cases = loader::parse_source(&file, loader::DEFAULT_DIRECTORY_PATTERN)?
+                    .into_iter()
+                    .map(JsonCase::try_from)
+                    .collect::<std::result::Result<Vec<_>, _>>()?;
+                output(&cases)
+            }
+            DebugCommand::Discover { file } => {
+                let cases = loader::discover(&file, loader::DEFAULT_DIRECTORY_PATTERN)?
+                    .into_iter()
+                    .map(|item| {
+                        let mut json = JsonCase::try_from(item.case)?;
+                        json.index = Some(item.index);
+                        Ok(json)
+                    })
+                    .collect::<std::result::Result<Vec<_>, serde_json::Error>>()?;
+                output(&cases)
+            }
+            DebugCommand::CompatCio { manifest } => output(&markdown_cli::cio_corpus(&manifest)?),
+            DebugCommand::CompatMarkdown { manifest } => {
+                output(&markdown_cli::markdown_corpus(&manifest)?)
+            }
+        },
         Command::Init { folder } => {
             let repository = Repository::init(&folder)?;
             print_styled_lines(vec![presentation::path_result(
@@ -618,7 +687,7 @@ fn run() -> Result<()> {
             )]);
             Ok(())
         }
-        Command::Open { folder } | Command::Play { folder } => {
+        Command::Tui { folder } => {
             let repository = Repository::open(folder.as_deref().unwrap_or(Path::new(".")))
                 .ok_or_else(|| TkoError::new(ErrorKind::NotFound, NO_REPOSITORY))?;
             let workspace = WorkspaceService::new(repository.clone()).load(false)?;
@@ -648,19 +717,6 @@ fn run() -> Result<()> {
                 web::serve(workspace, repository, name, port, preferences_store())?;
             }
             Ok(())
-        }
-        Command::Execute {
-            timeout,
-            command_args,
-        } => {
-            let mut input = String::new();
-            io::stdin().read_to_string(&mut input)?;
-            output(&executor::run(
-                &command_args,
-                &input,
-                None,
-                Some(std::time::Duration::from_millis(timeout)),
-            )?)
         }
         Command::Run {
             solution,
@@ -736,21 +792,48 @@ fn run() -> Result<()> {
                 quest,
                 refresh,
             } => repo_list(all, downloaded, quest, refresh),
-            RepoCommand::Audit {
-                command: AuditCommand::Capture { reference, files },
-            } => {
-                let repository = current_repository()?;
-                let service = TaskService::new(WorkspaceService::new(repository.clone()));
-                let folder = service.folder(&reference)?;
-                let files =
-                    tko::application::audit::capture(&repository, &reference, &folder, &files)?;
-                if json {
-                    output(&serde_json::json!({ "reference": reference, "files": files }))
-                } else {
-                    println!("{reference} · {} versioned file(s)", files.len());
+            RepoCommand::Audit { command } => match command {
+                AuditCommand::On { interval } => {
+                    let repository = current_repository()?;
+                    let mut config = repository.load_config()?;
+                    config.profile.audit.enabled = true;
+                    if let Some(interval) = interval {
+                        config.profile.audit.interval_seconds = Some(interval);
+                    }
+                    repository.save_config(&config)?;
+                    println!(
+                        "Continuous audit enabled ({}s)",
+                        config.profile.audit.interval_seconds.unwrap_or(20)
+                    );
                     Ok(())
                 }
-            }
+                AuditCommand::Off => {
+                    let repository = current_repository()?;
+                    let mut config = repository.load_config()?;
+                    config.profile.audit.enabled = false;
+                    repository.save_config(&config)?;
+                    println!("Continuous audit disabled");
+                    Ok(())
+                }
+                AuditCommand::Status => {
+                    let repository = current_repository()?;
+                    let config = repository.load_config()?;
+                    let status = if config.profile.audit.enabled {
+                        "enabled"
+                    } else {
+                        "disabled"
+                    };
+                    let interval = config.profile.audit.interval_seconds.unwrap_or(20);
+                    if json {
+                        output(
+                            &serde_json::json!({ "enabled": config.profile.audit.enabled, "interval_seconds": interval }),
+                        )
+                    } else {
+                        println!("Continuous audit: {status} ({}s)", interval);
+                        Ok(())
+                    }
+                }
+            },
         },
         Command::Task { command } => match command {
             TaskCommand::Show {
@@ -820,12 +903,6 @@ fn run() -> Result<()> {
             )?;
             Ok(())
         }
-        Command::History { command } => match command {
-            HistoryCommand::Migrate { reference, dry_run } => {
-                history_migrate(&reference, dry_run, json)
-            }
-            HistoryCommand::MigrateLegacy { dry_run } => history_migrate_legacy(dry_run, json),
-        },
         Command::Config { command } => match command {
             ConfigCommand::Show => config_show(json),
             ConfigCommand::Set {
