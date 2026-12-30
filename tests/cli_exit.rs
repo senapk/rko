@@ -125,6 +125,25 @@ fn config_show_reads_repository_toml_in_plain_and_json_modes() {
 }
 
 #[test]
+fn init_creates_the_empty_default_index_so_repo_list_opens() {
+    let root = temp_dir("init-empty-index");
+    assert_eq!(invoke(&["init", "."], &root).status.code(), Some(0));
+    assert_eq!(
+        fs::read_to_string(root.join("README.md")).unwrap(),
+        "# labs\n\n"
+    );
+
+    let listed = invoke(&["--offline", "repo", "list"], &root);
+    assert_eq!(
+        listed.status.code(),
+        Some(0),
+        "{}",
+        String::from_utf8_lossy(&listed.stderr)
+    );
+    fs::remove_dir_all(root).unwrap();
+}
+
+#[test]
 fn source_add_and_set_resolve_builtin_github_aliases() {
     let root = temp_dir("source-aliases");
     assert_eq!(invoke(&["init", "."], &root).status.code(), Some(0));

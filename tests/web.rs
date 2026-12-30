@@ -145,12 +145,27 @@ impl Server {
         content_type: &str,
         body: &str,
     ) -> (u16, String) {
+        self.request_with_forwarded_headers(method, path, host, origin, content_type, body, "", "")
+    }
+
+    fn request_with_forwarded_headers(
+        &self,
+        method: &str,
+        path: &str,
+        host: &str,
+        origin: &str,
+        content_type: &str,
+        body: &str,
+        forwarded_host: &str,
+        forwarded_proto: &str,
+    ) -> (u16, String) {
         let mut stream = TcpStream::connect_timeout(&self.address, TIMEOUT).unwrap();
         stream.set_read_timeout(Some(TIMEOUT)).unwrap();
         stream.set_write_timeout(Some(TIMEOUT)).unwrap();
         write!(
             stream,
             "{method} {path} HTTP/1.1\r\nHost: {host}\r\nOrigin: {origin}\r\n\
+             X-Forwarded-Host: {forwarded_host}\r\nX-Forwarded-Proto: {forwarded_proto}\r\n\
              Content-Type: {content_type}\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}",
             body.len(),
         )
@@ -277,6 +292,44 @@ fn catalog_and_tester_pages_and_http_validation() {
             .0,
         400
     );
+}
+
+#[test]
+fn web_api_accepts_same_origin_https_requests_forwarded_by_codespaces() {
+    let fixture = Fixture::new();
+    let server = Server::start(&fixture);
+    let public_host = "rko-3000.app.github.dev";
+    let (status, body) = server.request_with_forwarded_headers(
+        "POST",
+        "/api/view",
+        &server.address.to_string(),
+        &format!("https://{public_host}"),
+        "application/json",
+        &json!({"reference": REFLECTION}).to_string(),
+        public_host,
+        "https",
+    );
+    assert_eq!(status, 200, "{body}");
+    let value: Value = serde_json::from_str(&body).unwrap();
+    assert!(
+        value["html"]
+            .as_str()
+            .unwrap()
+            .contains("<title>Activity</title>")
+    );
+
+    let (status, body) = server.request_with_forwarded_headers(
+        "POST",
+        "/api/view",
+        &server.address.to_string(),
+        "https://attacker.example",
+        "application/json",
+        &json!({"reference": REFLECTION}).to_string(),
+        public_host,
+        "https",
+    );
+    assert_eq!(status, 403, "{body}");
+    assert!(body.contains("Open this page from the local RKO server."));
 }
 
 #[test]

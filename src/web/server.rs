@@ -126,11 +126,30 @@ async fn respond(
     ip_host: &str,
     local_host: &str,
 ) -> Response<Full<Bytes>> {
+    let forwarded_host = request
+        .headers()
+        .get("x-forwarded-host")
+        .and_then(|value| value.to_str().ok())
+        .and_then(|value| value.split(',').next())
+        .map(str::trim)
+        .filter(|value| !value.is_empty());
+    let forwarded_proto = request
+        .headers()
+        .get("x-forwarded-proto")
+        .and_then(|value| value.to_str().ok())
+        .and_then(|value| value.split(',').next())
+        .map(str::trim)
+        .filter(|value| matches!(*value, "http" | "https"));
+    let proxied_origin = forwarded_host
+        .zip(forwarded_proto)
+        .map(|(host, proto)| format!("{proto}://{host}"));
     let Some(host) = request
         .headers()
         .get(HOST)
         .and_then(|value| value.to_str().ok())
-        .filter(|host| *host == ip_host || host.eq_ignore_ascii_case(local_host))
+        .filter(|host| {
+            *host == ip_host || host.eq_ignore_ascii_case(local_host) || proxied_origin.is_some()
+        })
     else {
         return error(
             StatusCode::FORBIDDEN,
@@ -189,13 +208,16 @@ async fn respond(
     if request.method() != Method::POST {
         return error(StatusCode::METHOD_NOT_ALLOWED, "Method not allowed.");
     }
-    let origin = format!("http://{host}");
-    if request
+    let origin_matches = request
         .headers()
         .get(ORIGIN)
         .and_then(|value| value.to_str().ok())
-        != Some(&origin)
-    {
+        .is_some_and(|origin| {
+            origin == format!("http://{host}")
+                || origin == format!("https://{host}")
+                || proxied_origin.as_deref() == Some(origin)
+        });
+    if !origin_matches {
         return error(
             StatusCode::FORBIDDEN,
             "Open this page from the local RKO server.",

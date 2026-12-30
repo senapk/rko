@@ -86,6 +86,21 @@ fn init_persists_default_profile_and_roundtrips_sources() {
 }
 
 #[test]
+fn init_preserves_an_existing_readme_index() {
+    let root = temp_dir();
+    let original = "# Existing course index\n\n";
+    fs::write(root.join("README.md"), original).unwrap();
+
+    Repository::init(&root).unwrap();
+
+    assert_eq!(
+        fs::read_to_string(root.join("README.md")).unwrap(),
+        original
+    );
+    fs::remove_dir_all(root).unwrap();
+}
+
+#[test]
 fn infers_github_source_type_from_uri_when_type_is_omitted() {
     let config = r#"
 version = "0.3"

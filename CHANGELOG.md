@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.1.15 — 2026-12-30
+
+- Create the default `README.md` index when initializing an empty repository, without replacing an existing index.
+- Accept same-origin HTTPS requests forwarded by Codespaces for the Web interface while continuing to reject external origins.
+
 ## 0.1.14 — 2026-12-30
 
 - Resolve the built-in `@fup`, `@ed`, and `@poo` GitHub aliases in `rko repo source add` and `rko repo source set`, matching the Python TKO behavior.

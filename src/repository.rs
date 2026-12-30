@@ -261,6 +261,16 @@ impl Repository {
         if !paths.config_file().exists() {
             Self::save_config_at(&paths.config_file(), &RepositoryConfig::default())?;
         }
+        let index = paths.root_dir.join("README.md");
+        match fs::OpenOptions::new()
+            .write(true)
+            .create_new(true)
+            .open(&index)
+        {
+            Ok(mut file) => file.write_all(b"# labs\n\n")?,
+            Err(error) if error.kind() == io::ErrorKind::AlreadyExists => {}
+            Err(error) => return Err(error),
+        }
         Ok(Self { paths })
     }
 
