@@ -63,7 +63,7 @@ fn downloads_external_task_with_assets_using_injected_git() {
     fs::write(folder.join(".cache/README.html"), "stale").unwrap();
     tasks.update_download("course@labs/sum").unwrap();
     let html = fs::read_to_string(folder.join(".cache/README.html")).unwrap();
-    assert!(html.contains("rko-markdown-html-v1"));
+    assert!(html.contains("rko-markdown-html-v2"));
     assert_eq!(
         fs::read_to_string(folder.join("src/py/draft.py")).unwrap(),
         "print('student')\n"

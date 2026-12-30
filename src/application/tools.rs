@@ -705,9 +705,8 @@ fn render_mdpp(
                         let slug = title
                             .to_lowercase()
                             .replace(' ', "-")
-                            .replace('_', "_")
                             .chars()
-                            .filter(|c| c.is_alphanumeric() || *c == '-')
+                            .filter(|c| c.is_alphanumeric() || matches!(c, '-' | '_'))
                             .collect::<String>();
                         (n, format!("[{}](#{slug})", title.replace('\\', "\\\\")))
                     })
@@ -899,6 +898,16 @@ mod tests {
         assert!(run.contains("- [One](#one)"));
         let clean = mdpp(&run, Path::new("."), true).unwrap();
         assert!(clean.contains("<!-- toc -->\n<!-- end -->"));
+    }
+
+    #[test]
+    fn mdpp_toc_and_html_share_underscore_heading_slugs() {
+        let input = "## Under_score\n<!-- toc -->\n<!-- end -->\n";
+        let expanded = mdpp(input, Path::new("."), false).unwrap();
+        let html = crate::markdown_html::render_fragment(&expanded);
+
+        assert!(expanded.contains("[Under_score](#under_score)"));
+        assert!(html.contains("<h2 id=\"under_score\">Under_score</h2>"));
     }
 
     #[test]

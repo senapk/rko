@@ -18,7 +18,7 @@ pub fn ensure_html(task_folder: &Path) -> io::Result<PathBuf> {
         let source_time = fs::metadata(&readme)?.modified()?;
         let output_time = fs::metadata(&output)?.modified()?;
         let generated_by_rko = fs::read_to_string(&output)
-            .is_ok_and(|html| html.contains("name=\"generator\" content=\"rko-markdown-html-v1\""));
+            .is_ok_and(|html| html.contains("name=\"generator\" content=\"rko-markdown-html-v2\""));
         if output_time >= source_time && generated_by_rko {
             return Ok(output);
         }
@@ -109,6 +109,25 @@ mod tests {
         // Removing the generated artifact models an older materialized task without HTML.
         fs::remove_file(&output).unwrap();
         assert!(ensure_html(task.path()).unwrap().is_file());
+    }
+
+    #[test]
+    fn ensure_rebuilds_html_with_the_previous_generator_version() {
+        let task = tempfile::tempdir().unwrap();
+        fs::write(task.path().join("README.md"), "## Course section\n").unwrap();
+        let cache = task.path().join(".cache");
+        fs::create_dir_all(&cache).unwrap();
+        let output = cache.join("README.html");
+        fs::write(
+            &output,
+            "<meta name=\"generator\" content=\"rko-markdown-html-v1\">",
+        )
+        .unwrap();
+
+        let html = fs::read_to_string(ensure_html(task.path()).unwrap()).unwrap();
+
+        assert!(html.contains("rko-markdown-html-v2"));
+        assert!(html.contains("<h2 id=\"course-section\">Course section</h2>"));
     }
 
     #[test]

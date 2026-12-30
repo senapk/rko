@@ -172,15 +172,37 @@ form [data-field]:has(textarea:disabled) label{color:var(--muted)}
 </main>
 <script>
 const search = document.querySelector('#search');
+const catalog = document.querySelector('#catalog');
+const expandedStorageKey = 'rko-web-expanded:' + location.pathname + ':' + document.querySelector('header p').textContent;
+let storedExpanded = {};
+try {
+  const parsed = JSON.parse(localStorage.getItem(expandedStorageKey) || '{}');
+  if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) storedExpanded = parsed;
+} catch {}
 const quests = [...document.querySelectorAll('.quest')].map(quest => ({
   quest,
+  reference: quest.dataset.reference,
   title: normalize(quest.querySelector('summary span').textContent),
   tasks: [...quest.querySelectorAll('li')].map(row => ({
     row,
     title: normalize(row.querySelector('div').textContent)
   })),
-  expanded: quest.open
+  expanded: typeof storedExpanded[quest.dataset.reference] === 'boolean'
+    ? storedExpanded[quest.dataset.reference]
+    : quest.open
 }));
+function saveExpandedState() {
+  const state = Object.fromEntries(quests.map(item => [item.reference, item.expanded]));
+  try { localStorage.setItem(expandedStorageKey, JSON.stringify(state)); } catch {}
+}
+for (const item of quests) {
+  item.quest.open = item.expanded;
+  item.quest.addEventListener('toggle', () => {
+    if (search.value.trim()) return;
+    item.expanded = item.quest.open;
+    saveExpandedState();
+  });
+}
 function normalize(text) {
   return text.normalize('NFD').replace(/\p{M}/gu, '').toLocaleLowerCase('en');
 }
@@ -211,13 +233,13 @@ function setAllExpanded(expanded) {
     item.expanded = expanded;
     item.quest.open = expanded;
   }
+  saveExpandedState();
 }
 document.querySelector('#collapse-all').addEventListener('click', () => setAllExpanded(false));
 document.querySelector('#expand-all').addEventListener('click', () => setAllExpanded(true));
 search.addEventListener('input', filter);
 filter();
 
-const catalog = document.querySelector('#catalog');
 const statisticsToggle = document.querySelector('#statistics-toggle');
 const statisticsStorageKey = 'rko-web-statistics:' + location.pathname + ':' + document.querySelector('header p').textContent;
 let showStatistics = true;

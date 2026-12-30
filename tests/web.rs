@@ -231,6 +231,9 @@ fn catalog_and_tester_pages_and_http_validation() {
     assert!(catalog.contains(">Feedback</button>"));
     assert!(catalog.contains("data-action=\"view\""));
     assert!(catalog.contains("Open rendered activity"));
+    assert!(catalog.contains("data-reference=\"course@basics\""));
+    assert!(catalog.contains("rko-web-expanded:"));
+    assert!(catalog.contains("localStorage.setItem(expandedStorageKey"));
     let activity = server.post_ok("/api/view", json!({"reference": REFLECTION}));
     assert!(
         activity["html"]

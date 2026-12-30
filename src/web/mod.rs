@@ -46,7 +46,9 @@ fn render(
     {
         let _ = write!(
             rows,
-            "<details open class=\"quest\"><summary><span>{}</span><small>{} tasks</small></summary><ul>",
+            "<details open class=\"quest\" data-reference=\"{}@{}\"><summary><span>{}</span><small>{} tasks</small></summary><ul>",
+            escape_attribute(&quest.source),
+            escape_attribute(&quest.key),
             escape(&quest.title),
             quest.tasks.len()
         );
@@ -283,4 +285,8 @@ fn escape(text: &str) -> String {
     text.replace('&', "&amp;")
         .replace('<', "&lt;")
         .replace('>', "&gt;")
+}
+
+fn escape_attribute(text: &str) -> String {
+    escape(text).replace('"', "&quot;").replace('\'', "&#39;")
 }

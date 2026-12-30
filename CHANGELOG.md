@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.1.16 — 2026-12-30
+
+- Generate heading IDs that match vertical and horizontal table-of-contents links, preserve underscores in slugs, and rebuild cached activity HTML from earlier renderer versions.
+- Persist expanded and collapsed quest state in the Web task tree per repository.
+
 ## 0.1.15 — 2026-12-30
 
 - Create the default `README.md` index when initializing an empty repository, without replacing an existing index.
