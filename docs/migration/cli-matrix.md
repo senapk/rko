@@ -47,8 +47,8 @@ No autoload de `run`, uma única pasta fornece casos apenas dos arquivos de test
 | Comando | Sintaxe | Efeito principal |
 |---|---|---|
 | `repo source list` | — | Lista fontes configuradas e URI/caminho local. |
-| `repo source add LABEL URI` | `--authoring` | Adiciona fonte local ou índice GitHub; a opção a seleciona como fonte de autoria. Altera a configuração do repositório. |
-| `repo source set LABEL` | `--uri URI`, `--authoring` | Atualiza URI e/ou marca a fonte de autoria. |
+| `repo source add LABEL URI` | `--authoring` | Adiciona fonte local ou índice GitHub; aceita os aliases `@fup`, `@ed` e `@poo`. A opção `--authoring` seleciona uma fonte local como fonte de autoria. Altera a configuração do repositório. |
+| `repo source set LABEL` | `--uri URI`, `--authoring` | Atualiza URI ou alias (`@fup`, `@ed`, `@poo`) e/ou marca a fonte de autoria. |
 | `repo source remove LABEL` | — | Remove fonte da configuração. |
 | `repo source elements LABEL` / `repo source cases LABEL` | `--refresh` | Lista atividades ou casos de uma fonte; pode consultar/atualizar cache remoto. |
 | `repo source select LABEL [QUERY]` | `--interactive` | Busca atividade por consulta ou abre seleção interativa. |

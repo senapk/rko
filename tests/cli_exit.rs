@@ -125,6 +125,67 @@ fn config_show_reads_repository_toml_in_plain_and_json_modes() {
 }
 
 #[test]
+fn source_add_and_set_resolve_builtin_github_aliases() {
+    let root = temp_dir("source-aliases");
+    assert_eq!(invoke(&["init", "."], &root).status.code(), Some(0));
+
+    for (label, alias, expected) in [
+        (
+            "fup",
+            "@fup",
+            "https://github.com/qxcodefup/arcade/blob/main/README.md",
+        ),
+        (
+            "ed",
+            "@ed",
+            "https://github.com/qxcodeed/arcade/blob/main/README.md",
+        ),
+        (
+            "poo",
+            "@poo",
+            "https://github.com/qxcodepoo/arcade/blob/main/README.md",
+        ),
+    ] {
+        let output = invoke(&["--offline", "repo", "source", "add", label, alias], &root);
+        assert_eq!(
+            output.status.code(),
+            Some(0),
+            "{}",
+            String::from_utf8_lossy(&output.stderr)
+        );
+        let repository = Repository::open(&root).unwrap();
+        assert_eq!(
+            repository.load_config().unwrap().profile.sources[label].uri,
+            expected
+        );
+    }
+
+    let set = invoke(
+        &["--offline", "repo", "source", "set", "fup", "--uri", "@poo"],
+        &root,
+    );
+    assert_eq!(
+        set.status.code(),
+        Some(0),
+        "{}",
+        String::from_utf8_lossy(&set.stderr)
+    );
+    let repository = Repository::open(&root).unwrap();
+    assert_eq!(
+        repository.load_config().unwrap().profile.sources["fup"].uri,
+        "https://github.com/qxcodepoo/arcade/blob/main/README.md"
+    );
+
+    let unknown = invoke(
+        &["--offline", "repo", "source", "add", "other", "@unknown"],
+        &root,
+    );
+    assert_ne!(unknown.status.code(), Some(0));
+    assert!(String::from_utf8_lossy(&unknown.stderr).contains("source alias not found: @unknown"));
+    fs::remove_dir_all(root).unwrap();
+}
+
+#[test]
 fn config_set_and_reset_use_injected_global_directory() {
     let root = temp_dir("config-global");
     let settings = root.join("settings");

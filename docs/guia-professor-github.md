@@ -117,7 +117,7 @@ Também é possível editar o índice raiz manualmente. Mantenha os links relati
 
 ## 3. Conectar um repositório de atividades remoto
 
-Use `rko repo source add` para adicionar uma fonte Git ao perfil do professor. Informe o caminho GitHub do índice, incluindo branch e arquivo. Por exemplo:
+Use `rko repo source add` para adicionar uma fonte Git ao perfil do professor. Informe o caminho GitHub do índice, incluindo branch e arquivo. Os aliases `@fup`, `@ed` e `@poo` também apontam para os índices padrão dessas disciplinas. Por exemplo:
 
 ```bash
 rko repo source add algoritmos https://github.com/DEPARTAMENTO/algoritmos/blob/main/README.md

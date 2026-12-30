@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.14 — 2026-12-30
+
+- Resolve the built-in `@fup`, `@ed`, and `@poo` GitHub aliases in `rko repo source add` and `rko repo source set`, matching the Python TKO behavior.
+
 ## 0.1.13 — 2026-12-30
 
 - Add a daily interactive release check with update, later, and skip-version choices. Accepted updates install the new version and ask the user to rerun the command.

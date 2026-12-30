@@ -665,14 +665,14 @@ enum ConfigResetTarget {
 enum SourceCommand {
     /// List configured sources and their local or remote locations.
     List,
-    /// Add a local path or GitHub index as a source.
+    /// Add a local path, GitHub index, or built-in alias (@fup, @ed, @poo) as a source.
     Add {
         label: String,
         uri: String,
         #[arg(long)]
         authoring: bool,
     },
-    /// Change a source URI or select the authoring source.
+    /// Change a source URI or alias, or select the authoring source.
     Set {
         label: String,
         #[arg(long)]
@@ -2883,10 +2883,11 @@ fn source_list() -> std::result::Result<(), TkoError> {
 
 fn source_add(label: &str, uri: &str, authoring: bool) -> std::result::Result<(), TkoError> {
     let repo = current_repository()?;
-    let source = if uri.starts_with("https://github.com/") {
-        Source::git(uri)
+    let resolved_uri = resolve_source_uri(uri)?;
+    let source = if resolved_uri.starts_with("https://github.com/") {
+        Source::git(&resolved_uri)
     } else {
-        Source::local(uri, authoring)
+        Source::local(&resolved_uri, authoring)
     };
     repo.set_source(label, source)?;
     if authoring {
@@ -2909,10 +2910,11 @@ fn source_set(
     }
     let repo = current_repository()?;
     if let Some(uri) = uri {
-        let source = if uri.starts_with("https://github.com/") {
-            Source::git(uri)
+        let resolved_uri = resolve_source_uri(uri)?;
+        let source = if resolved_uri.starts_with("https://github.com/") {
+            Source::git(&resolved_uri)
         } else {
-            Source::local(uri, authoring)
+            Source::local(&resolved_uri, authoring)
         };
         repo.set_source(label, source)?;
     }
@@ -2921,6 +2923,30 @@ fn source_set(
     }
     print_styled_lines(vec![presentation::source_updated(label)]);
     Ok(())
+}
+
+fn resolve_source_uri(uri: &str) -> std::result::Result<String, TkoError> {
+    let Some(alias) = uri.strip_prefix('@') else {
+        return Ok(uri.to_owned());
+    };
+    let target = match alias {
+        "fup" => "https://github.com/qxcodefup/arcade/blob/main/README.md",
+        "ed" => "https://github.com/qxcodeed/arcade/blob/main/README.md",
+        "poo" => "https://github.com/qxcodepoo/arcade/blob/main/README.md",
+        "" => {
+            return Err(TkoError::new(
+                ErrorKind::InvalidInput,
+                "source alias cannot be empty",
+            ));
+        }
+        _ => {
+            return Err(TkoError::new(
+                ErrorKind::NotFound,
+                format!("source alias not found: @{alias}"),
+            ));
+        }
+    };
+    Ok(target.to_owned())
 }
 
 fn source_remove(label: &str) -> std::result::Result<(), TkoError> {

@@ -36,7 +36,7 @@ Use o mesmo comando para instalar ou atualizar o `rko` no Linux e no macOS.
 curl -fsSL https://github.com/senapk/rko/releases/latest/download/install.sh | bash
 ```
 
-O instalador verifica o checksum e coloca o binário em `~/.local/bin/rko`. Use `RKO_INSTALL_DIR` para alterar o destino ou troque `bash` por `bash -s -- v0.1.13` para selecionar uma versão específica. A pasta de instalação precisa estar no `PATH` para chamar `rko` diretamente.
+O instalador verifica o checksum e coloca o binário em `~/.local/bin/rko`. Use `RKO_INSTALL_DIR` para alterar o destino ou troque `bash` por `bash -s -- v0.1.14` para selecionar uma versão específica. A pasta de instalação precisa estar no `PATH` para chamar `rko` diretamente.
 
 Em uma execução interativa, o RKO verifica a release no máximo uma vez por dia. Se houver uma versão nova, oferece a atualização antes de executar o comando. `Enter` continua sem atualizar; `s` ignora aquela versão. Use `rko --offline ...` para pular a consulta de versão e evitar atualização de caches remotos.
 
@@ -48,7 +48,7 @@ irm https://github.com/senapk/rko/releases/latest/download/install.ps1 | iex
 
 O script verifica o checksum e instala ou atualiza o executável em `%LOCALAPPDATA%\rko\bin`. Use `RKO_INSTALL_DIR` para alterar o destino. Adicione a pasta de instalação ao `PATH` para chamar `rko` diretamente.
 
-O workflow de release publica o instalador e os binários quando uma tag como `v0.1.13`, correspondente à versão do Cargo, é enviada ao GitHub. Em um checkout local, também é possível compilar e instalar com `cargo install --path . --locked --bin rko`.
+O workflow de release publica o instalador e os binários quando uma tag como `v0.1.14`, correspondente à versão do Cargo, é enviada ao GitHub. Em um checkout local, também é possível compilar e instalar com `cargo install --path . --locked --bin rko`.
 
 Para atualizar ou remover uma instalação feita pelos instaladores Bash ou PowerShell, use `rko app update` ou `rko app uninstall`. O comando de remoção pede confirmação; `rko app uninstall --yes` pula a pergunta. Os dois comandos exigem uma instalação gerenciada. Instalações feitas com Cargo devem ser atualizadas com `cargo install --path . --locked --bin rko` dentro do clone do projeto e removidas com `cargo uninstall tko`.
 
