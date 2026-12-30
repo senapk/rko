@@ -1,5 +1,4 @@
 //! Safe removal of RKO binaries installed by the project installers.
-#[cfg(windows)]
 use std::process::Command;
 use std::{
     fs, io,
@@ -42,6 +41,10 @@ pub fn managed_install(current: &Path) -> io::Result<(PathBuf, PathBuf)> {
     Err(unmanaged_error(Some(parent)))
 }
 
+pub fn is_cargo_install(current: &Path) -> bool {
+    current.parent().is_some_and(cargo_bin_folder)
+}
+
 /// Remove only the installed executable and its installer manifest.
 pub fn remove_managed(current: &Path) -> io::Result<()> {
     let (binary, manifest) = managed_install(current)?;
@@ -77,6 +80,113 @@ pub fn remove_managed(current: &Path) -> io::Result<()> {
             .spawn()?;
         Ok(())
     }
+}
+
+/// Update an installer-managed binary using the same release installer used for first installs.
+pub fn update_managed(current: &Path) -> io::Result<()> {
+    let (binary, _) = match managed_install(current) {
+        Err(_) if current.parent().is_some_and(cargo_bin_folder) => {
+            return Err(io::Error::other(
+                "This RKO was installed with Cargo. Use `cargo install --path . --locked --bin rko`.",
+            ));
+        }
+        result => result?,
+    };
+    let destination = binary
+        .parent()
+        .ok_or_else(|| io::Error::other("RKO install directory is unavailable."))?;
+
+    #[cfg(not(windows))]
+    {
+        let status = Command::new("bash")
+            .args([
+                "-c",
+                "set -o pipefail; curl -fsSL https://github.com/senapk/rko/releases/latest/download/install.sh | bash",
+            ])
+            .env("RKO_INSTALL_DIR", destination)
+            .status()?;
+        if status.success() {
+            Ok(())
+        } else {
+            Err(io::Error::other(format!(
+                "RKO installer failed with status {status}."
+            )))
+        }
+    }
+
+    #[cfg(windows)]
+    {
+        let quote = |path: &Path| format!("'{}'", path.display().to_string().replace('\'', "''"));
+        let script = format!(
+            "$ErrorActionPreference = 'Stop'; Wait-Process -Id {}; $env:RKO_INSTALL_DIR = {}; $installer = Invoke-RestMethod -Uri 'https://github.com/senapk/rko/releases/latest/download/install.ps1'; & ([scriptblock]::Create($installer))",
+            std::process::id(),
+            quote(destination),
+        );
+        let encoded = encode_powershell(&script);
+        Command::new("powershell.exe")
+            .args(["-NoProfile", "-NonInteractive", "-EncodedCommand", &encoded])
+            .spawn()?;
+        Ok(())
+    }
+}
+
+/// Find the latest stable GitHub release without downloading an asset.
+pub fn latest_release_version(repository: &str) -> Option<String> {
+    let (owner, name) = repository.split_once('/')?;
+    let valid = |part: &str| {
+        !part.is_empty()
+            && part
+                .bytes()
+                .all(|byte| byte.is_ascii_alphanumeric() || b"_.-".contains(&byte))
+    };
+    if !valid(owner) || !valid(name) {
+        return None;
+    }
+
+    let output = if cfg!(windows) { "NUL" } else { "/dev/null" };
+    let url = format!("https://github.com/{repository}/releases/latest");
+    let result = Command::new("curl")
+        .args([
+            "--silent",
+            "--show-error",
+            "--location",
+            "--connect-timeout",
+            "1",
+            "--max-time",
+            "3",
+            "--output",
+            output,
+            "--write-out",
+            "%{url_effective}",
+            &url,
+        ])
+        .stderr(std::process::Stdio::null())
+        .output()
+        .ok()?;
+    if !result.status.success() {
+        return None;
+    }
+    let effective_url = String::from_utf8(result.stdout).ok()?;
+    let version = effective_url.trim_end_matches('/').rsplit('/').next()?;
+    parse_version(version).map(|_| version.to_owned())
+}
+
+pub fn is_newer_version(current: &str, latest: &str) -> bool {
+    match (parse_version(current), parse_version(latest)) {
+        (Some(current), Some(latest)) => latest > current,
+        _ => false,
+    }
+}
+
+fn parse_version(version: &str) -> Option<(u64, u64, u64)> {
+    let version = version.strip_prefix('v').unwrap_or(version);
+    let mut parts = version.split('.');
+    let parsed = (
+        parts.next()?.parse().ok()?,
+        parts.next()?.parse().ok()?,
+        parts.next()?.parse().ok()?,
+    );
+    parts.next().is_none().then_some(parsed)
 }
 
 pub fn executable_name() -> &'static str {

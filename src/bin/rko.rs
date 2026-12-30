@@ -127,6 +127,9 @@ struct Cli {
     /// Emit operational errors as JSON.
     #[arg(long, global = true)]
     json: bool,
+    /// Do not check the RKO release or update remote source caches.
+    #[arg(short = 'O', long, global = true)]
+    offline: bool,
     #[command(subcommand)]
     command: Command,
 }
@@ -225,21 +228,15 @@ enum Command {
         #[arg(long, conflicts_with = "side")]
         down: bool,
     },
-    /// Manage configured local and remote sources.
-    Source {
-        #[command(subcommand)]
-        command: SourceCommand,
-    },
     /// Synchronize student repositories with their course remote.
     Git {
         #[command(subcommand)]
         command: GitCommand,
     },
-    /// Remove this installer-managed RKO binary.
-    Uninstall {
-        /// Remove without asking for confirmation.
-        #[arg(long, short)]
-        yes: bool,
+    /// Manage the RKO application installation.
+    App {
+        #[command(subcommand)]
+        command: AppCommand,
     },
     /// List repository sources and manage continuous audit settings.
     Repo {
@@ -541,10 +538,27 @@ enum RepoCommand {
         #[command(subcommand)]
         command: AuditCommand,
     },
+    /// Manage configured local and remote sources.
+    Source {
+        #[command(subcommand)]
+        command: SourceCommand,
+    },
     /// Link this workspace to a professor's repository profile.
     Profile {
         #[command(subcommand)]
         command: ProfileCommand,
+    },
+}
+
+#[derive(Debug, Subcommand)]
+enum AppCommand {
+    /// Install the latest release over this installer-managed binary.
+    Update,
+    /// Remove this installer-managed RKO binary.
+    Uninstall {
+        /// Remove without asking for confirmation.
+        #[arg(long, short)]
+        yes: bool,
     },
 }
 
@@ -809,8 +823,84 @@ fn print_collect_task(reference: &str, task: &serde_json::Value) {
     );
 }
 
+fn maybe_prompt_for_update(cli: &Cli) -> Result<bool> {
+    const CHECK_INTERVAL_SECONDS: i64 = 24 * 60 * 60;
+    if cli.json
+        || !io::stdin().is_terminal()
+        || !io::stdout().is_terminal()
+        || matches!(&cli.command, Command::App { .. } | Command::Debug { .. })
+    {
+        return Ok(false);
+    }
+
+    let store = preferences_store();
+    let Ok(mut preferences) = store.load() else {
+        return Ok(false);
+    };
+    let now = Utc::now().timestamp();
+    let check_due = preferences
+        .update_check_at
+        .is_none_or(|checked_at| now.saturating_sub(checked_at) >= CHECK_INTERVAL_SECONDS);
+    if check_due {
+        let repository = env::var("RKO_REPOSITORY").unwrap_or_else(|_| "senapk/rko".to_owned());
+        preferences.update_check_at = Some(now);
+        if let Some(latest) = tko::application::installation::latest_release_version(&repository) {
+            preferences.update_latest_version = Some(latest);
+        }
+        let _ = store.save(&preferences);
+    }
+
+    let Some(latest) = preferences.update_latest_version.as_deref() else {
+        return Ok(false);
+    };
+    if !tko::application::installation::is_newer_version(env!("CARGO_PKG_VERSION"), latest)
+        || preferences.update_skipped_version.as_deref() == Some(latest)
+    {
+        return Ok(false);
+    }
+
+    let executable = env::current_exe()?;
+    if tko::application::installation::managed_install(&executable).is_err() {
+        if tko::application::installation::is_cargo_install(&executable) {
+            println!(
+                "RKO {latest} is available. Update this Cargo install with `cargo install --git https://github.com/senapk/rko.git --locked --bin rko`."
+            );
+        }
+        return Ok(false);
+    }
+
+    println!(
+        "RKO {latest} is available (current version: {}).",
+        env!("CARGO_PKG_VERSION")
+    );
+    print!("Update now? [y/N/s] (Enter continues; s skips this version): ");
+    io::stdout().flush()?;
+    let mut answer = String::new();
+    io::stdin().read_line(&mut answer)?;
+    match answer.trim().to_ascii_lowercase().as_str() {
+        "y" | "yes" => {
+            tko::application::installation::update_managed(&executable)?;
+            #[cfg(windows)]
+            println!("Update scheduled. Run your command again after the installer finishes.");
+            #[cfg(not(windows))]
+            println!("Update installed. Run your command again to continue.");
+            Ok(true)
+        }
+        "s" | "skip" => {
+            preferences.update_skipped_version = Some(latest.to_owned());
+            let _ = store.save(&preferences);
+            Ok(false)
+        }
+        _ => Ok(false),
+    }
+}
+
 fn run() -> Result<()> {
     let cli = Cli::try_parse()?;
+    tko::remote::set_force_offline(cli.offline);
+    if !cli.offline && maybe_prompt_for_update(&cli)? {
+        return Ok(());
+    }
     let json = cli.json;
     match cli.command {
         Command::Debug { command } => match command {
@@ -1042,32 +1132,44 @@ fn run() -> Result<()> {
                 Ok(())
             }
         }
-        Command::Uninstall { yes } => {
-            let executable = env::current_exe()?;
-            let (binary, _) = match tko::application::installation::managed_install(&executable) {
-                Ok(installation) => installation,
-                Err(error) => {
-                    eprintln!("rko: {error}");
-                    return Err(error.into());
-                }
-            };
-            if !yes {
-                print!(
-                    "Remove the installer-managed RKO binary at {}? [y/N]: ",
-                    binary.display()
-                );
-                io::stdout().flush()?;
-                let mut answer = String::new();
-                io::stdin().read_line(&mut answer)?;
-                if !matches!(answer.trim().to_ascii_lowercase().as_str(), "y" | "yes") {
-                    println!("Removal cancelled.");
-                    return Ok(());
-                }
+        Command::App { command } => match command {
+            AppCommand::Update => {
+                let executable = env::current_exe()?;
+                tko::application::installation::update_managed(&executable)?;
+                #[cfg(windows)]
+                println!("RKO update scheduled. The installer will run after this process exits.");
+                #[cfg(not(windows))]
+                println!("RKO update completed.");
+                Ok(())
             }
-            tko::application::installation::remove_managed(&executable)?;
-            println!("RKO removed. Repository data and user configuration were kept.");
-            Ok(())
-        }
+            AppCommand::Uninstall { yes } => {
+                let executable = env::current_exe()?;
+                let (binary, _) = match tko::application::installation::managed_install(&executable)
+                {
+                    Ok(installation) => installation,
+                    Err(error) => {
+                        eprintln!("rko: {error}");
+                        return Err(error.into());
+                    }
+                };
+                if !yes {
+                    print!(
+                        "Remove the installer-managed RKO binary at {}? [y/N]: ",
+                        binary.display()
+                    );
+                    io::stdout().flush()?;
+                    let mut answer = String::new();
+                    io::stdin().read_line(&mut answer)?;
+                    if !matches!(answer.trim().to_ascii_lowercase().as_str(), "y" | "yes") {
+                        println!("Removal cancelled.");
+                        return Ok(());
+                    }
+                }
+                tko::application::installation::remove_managed(&executable)?;
+                println!("RKO removed. Repository data and user configuration were kept.");
+                Ok(())
+            }
+        },
         Command::Run {
             targets,
             timeout,
@@ -1107,50 +1209,6 @@ fn run() -> Result<()> {
                 },
             )
         }
-        Command::Source { command } => match command {
-            SourceCommand::List => Ok(source_list()?),
-            SourceCommand::Add {
-                label,
-                uri,
-                authoring,
-            } => Ok(source_add(&label, &uri, authoring)?),
-            SourceCommand::Set {
-                label,
-                uri,
-                authoring,
-            } => Ok(source_set(&label, uri.as_deref(), authoring)?),
-            SourceCommand::Remove { label } => Ok(source_remove(&label)?),
-            SourceCommand::Elements { label, refresh } => Ok(source_elements(&label, refresh)?),
-            SourceCommand::Cases { label, refresh } => source_cases(&label, refresh),
-            SourceCommand::Select {
-                label,
-                query,
-                interactive,
-            } => Ok(source_select(&label, query.as_deref(), interactive)?),
-            SourceCommand::Download {
-                label,
-                element,
-                destination,
-                refresh,
-            } => Ok(source_download(
-                &label,
-                destination.as_deref(),
-                element.as_deref(),
-                refresh,
-            )?),
-            SourceCommand::Run {
-                label,
-                solution,
-                element,
-                timeout,
-                refresh,
-            } => match element {
-                Some(element) => {
-                    source_run_element(&label, &element, &solution, timeout, refresh, json)
-                }
-                None => source_run(&label, &solution, timeout, refresh, json),
-            },
-        },
         Command::Git { command } => match command {
             GitCommand::Sync => {
                 if json {
@@ -1251,6 +1309,50 @@ fn run() -> Result<()> {
                         Ok(())
                     }
                 }
+            },
+            RepoCommand::Source { command } => match command {
+                SourceCommand::List => Ok(source_list()?),
+                SourceCommand::Add {
+                    label,
+                    uri,
+                    authoring,
+                } => Ok(source_add(&label, &uri, authoring)?),
+                SourceCommand::Set {
+                    label,
+                    uri,
+                    authoring,
+                } => Ok(source_set(&label, uri.as_deref(), authoring)?),
+                SourceCommand::Remove { label } => Ok(source_remove(&label)?),
+                SourceCommand::Elements { label, refresh } => Ok(source_elements(&label, refresh)?),
+                SourceCommand::Cases { label, refresh } => source_cases(&label, refresh),
+                SourceCommand::Select {
+                    label,
+                    query,
+                    interactive,
+                } => Ok(source_select(&label, query.as_deref(), interactive)?),
+                SourceCommand::Download {
+                    label,
+                    element,
+                    destination,
+                    refresh,
+                } => Ok(source_download(
+                    &label,
+                    destination.as_deref(),
+                    element.as_deref(),
+                    refresh,
+                )?),
+                SourceCommand::Run {
+                    label,
+                    solution,
+                    element,
+                    timeout,
+                    refresh,
+                } => match element {
+                    Some(element) => {
+                        source_run_element(&label, &element, &solution, timeout, refresh, json)
+                    }
+                    None => source_run(&label, &solution, timeout, refresh, json),
+                },
             },
             RepoCommand::Profile { command } => {
                 let repository = current_repository()?;

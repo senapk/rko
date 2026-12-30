@@ -24,7 +24,7 @@ fn help_remains_successful() {
     let help = String::from_utf8_lossy(&output.stdout);
     assert!(help.contains("run"));
     assert!(help.contains("collect"));
-    assert!(help.contains("uninstall"));
+    assert!(help.contains("app"));
     assert!(!help.lines().any(|line| line.starts_with("  history ")));
     assert!(!help.lines().any(|line| line.starts_with("  play ")));
     assert_eq!(invoke(&["play"], &root).status.code(), Some(1));
@@ -42,7 +42,7 @@ fn help_remains_successful() {
 #[test]
 fn uninstall_refuses_to_remove_an_unmanaged_binary() {
     let root = temp_dir("uninstall-unmanaged");
-    let output = invoke(&["uninstall", "--yes"], &root);
+    let output = invoke(&["app", "uninstall", "--yes"], &root);
     assert_ne!(output.status.code(), Some(0));
     assert!(
         String::from_utf8_lossy(&output.stderr)
@@ -384,7 +384,7 @@ fn json_flag_serializes_operational_errors() {
 #[test]
 fn json_flag_preserves_typed_not_found_errors() {
     let root = temp_dir("json-not-found");
-    let output = invoke(&["source", "list", "--json"], &root);
+    let output = invoke(&["repo", "source", "list", "--json"], &root);
     assert_eq!(output.status.code(), Some(1));
     let payload: serde_json::Value = serde_json::from_slice(&output.stdout).unwrap();
     assert_eq!(payload["kind"], "not_found");
@@ -421,14 +421,25 @@ fn source_set_updates_uri_and_authoring_source() {
     let init = invoke(&["init", "project"], &root);
     assert_eq!(init.status.code(), Some(0));
     let project = root.join("project");
-    let add = invoke(&["source", "add", "labs", "./old", "--authoring"], &project);
+    let add = invoke(
+        &["repo", "source", "add", "labs", "./old", "--authoring"],
+        &project,
+    );
     assert_eq!(add.status.code(), Some(0));
     let set = invoke(
-        &["source", "set", "labs", "--uri", "./new", "--authoring"],
+        &[
+            "repo",
+            "source",
+            "set",
+            "labs",
+            "--uri",
+            "./new",
+            "--authoring",
+        ],
         &project,
     );
     assert_eq!(set.status.code(), Some(0));
-    let list = invoke(&["source", "list"], &project);
+    let list = invoke(&["repo", "source", "list"], &project);
     assert_eq!(list.status.code(), Some(0));
     let text = String::from_utf8_lossy(&list.stdout);
     assert!(text.contains("* labs"));
@@ -446,14 +457,14 @@ fn source_commands_list_select_and_download_local_elements() {
     let init = invoke(&["init", "."], &project);
     assert_eq!(init.status.code(), Some(0));
     let add = invoke(
-        &["source", "add", "labs", "index.tio", "--authoring"],
+        &["repo", "source", "add", "labs", "index.tio", "--authoring"],
         &project,
     );
     assert_eq!(add.status.code(), Some(0));
-    let elements = invoke(&["source", "elements", "labs"], &project);
+    let elements = invoke(&["repo", "source", "elements", "labs"], &project);
     assert_eq!(elements.status.code(), Some(0));
     assert!(String::from_utf8_lossy(&elements.stdout).contains("extra.tio"));
-    let selected = invoke(&["source", "select", "labs", "extra"], &project);
+    let selected = invoke(&["repo", "source", "select", "labs", "extra"], &project);
     assert_eq!(selected.status.code(), Some(0));
     assert_eq!(
         String::from_utf8_lossy(&selected.stdout).trim(),
@@ -462,7 +473,14 @@ fn source_commands_list_select_and_download_local_elements() {
     let destination = project.join("downloaded.tio");
     let destination_text = destination.to_string_lossy().to_string();
     let downloaded = invoke(
-        &["source", "download", "labs", "extra.tio", &destination_text],
+        &[
+            "repo",
+            "source",
+            "download",
+            "labs",
+            "extra.tio",
+            &destination_text,
+        ],
         &project,
     );
     assert_eq!(downloaded.status.code(), Some(0));
@@ -500,7 +518,7 @@ fn task_down_reports_missing_element() {
     assert_eq!(invoke(&["init", "."], &root).status.code(), Some(0));
     assert_eq!(
         invoke(
-            &["source", "add", "labs", "index.tio", "--authoring"],
+            &["repo", "source", "add", "labs", "index.tio", "--authoring"],
             &root
         )
         .status
@@ -527,7 +545,7 @@ fn repo_list_uses_index_tasks_and_filters_downloaded() {
     assert_eq!(invoke(&["init", "."], &project).status.code(), Some(0));
     assert_eq!(
         invoke(
-            &["source", "add", "labs", "index.md", "--authoring"],
+            &["repo", "source", "add", "labs", "index.md", "--authoring"],
             &project
         )
         .status

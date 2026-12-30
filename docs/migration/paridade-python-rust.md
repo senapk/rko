@@ -6,12 +6,12 @@ A comparação usa o RKO 0.1.7 na revisão `85a7457`, posterior à tag de releas
 
 | Área | O que já existe no Rust | Diferença em relação ao Python |
 | --- | --- | --- |
-| Catálogo e atividades | Lista tarefas e quests, lê progresso e tempo legados, baixa atividades, escolhe linguagem e cria rascunhos. | A sintaxe e as opções de fontes, inicialização e seleção de tarefas ainda divergem. A CLI Rust organiza fontes em `rko source`; o Python usa `tko repo source`. |
+| Catálogo e atividades | Lista tarefas e quests, lê progresso e tempo legados, baixa atividades, escolhe linguagem e cria rascunhos. | A sintaxe de inicialização e seleção ainda diverge; os comandos de fontes agora seguem `rko repo source`, como no Python. |
 | TUI do aluno | Árvore navegável, autoavaliação, abas Preview/Graph/Log, gráficos por execução e tempo, e estado da interface persistente. | O Python cobre o fluxo de revisão de turma e integra o monitor de arquivos e auditoria à abertura do repositório. |
 | Tester | Executa soluções e casos, mostra diff colorido, permite fixar caso, ajustar timeout, abrir arquivos e rodar livremente. O Rust cobre o diff com fixtures do Python. | A CLI Python aceita mais modos e formas de escolher alvos. No Windows, o Rust validou timeout com subprocessos e entrada/saída via ConPTY no navegador. O `Ctrl+C` que preserva o Tester na TUI continua específico de Unix. |
 | Histórico e gráficos | Lê registros legados, grava eventos atuais, migra logs e exporta pontos do gráfico em JSON. | O Python inclui auditoria de arquivos, timeline, extração de versões e coleta de relatórios de tarefas, habilidades e repositórios. A migração de histórico do Rust cobre um escopo menor que a migração de identidades do Python. |
 | Autoria e ferramentas | Sincroniza índices, baixa atividades de um índice e carrega formatos TIO, TOML, VPL e Markdown. | Faltam equivalentes públicos para `build task`, `tests update-outputs`, sincronização Git e a maior parte dos comandos `tool`. |
-| Distribuição | Instaladores Bash e PowerShell, além de `rko uninstall` para remover instalações gerenciadas. A release 0.1.7 publicada oferece Linux e macOS; a CI Windows valida o binário nativo. | O Python tem `tko update`, `tko uninstall` e aviso de atualização no `open`. A distribuição nativa do RKO para Windows depende de uma nova release. |
+| Distribuição | Instaladores Bash e PowerShell, além de `rko app update` e `rko app uninstall` para administrar instalações gerenciadas. | O Python tem `tko update`, `tko uninstall` e aviso de atualização no `open`. A checagem diária e o aviso no início ainda não existem no RKO. |
 | Navegador | `rko web` oferece catálogo, download, autoavaliação, Tester e execução livre. Também exporta HTML. | O Python comparado não oferece um servidor local equivalente de catálogo e Tester. O comando Python `tool html` serve para converter Markdown. |
 
 ## Verificações com um repositório existente

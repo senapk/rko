@@ -28,6 +28,12 @@ pub struct Preferences {
     pub editor: String,
     #[serde(default = "default_images")]
     pub images: bool,
+    #[serde(default)]
+    pub update_check_at: Option<i64>,
+    #[serde(default)]
+    pub update_latest_version: Option<String>,
+    #[serde(default)]
+    pub update_skipped_version: Option<String>,
 }
 
 fn default_timeout() -> u64 {
@@ -47,6 +53,9 @@ impl Default for Preferences {
             timeout: default_timeout(),
             editor: default_editor(),
             images: default_images(),
+            update_check_at: None,
+            update_latest_version: None,
+            update_skipped_version: None,
         }
     }
 }

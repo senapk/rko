@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.1.13 — 2026-12-30
+
+- Add a daily interactive release check with update, later, and skip-version choices. Accepted updates install the new version and ask the user to rerun the command.
+- Add global `--offline` to skip update checks and remote cache refreshes.
+- Organize source management under `rko repo source` and installation management under `rko app update|uninstall`.
+
 ## 0.1.12 — 2026-12-30
 
 - Allow `rko init` to initialize the current directory when no folder is provided.

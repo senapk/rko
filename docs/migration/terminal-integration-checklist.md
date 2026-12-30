@@ -27,16 +27,16 @@ Legenda: `[x]` concluído · `[-]` em andamento/parcial · `[ ]` pendente · `[�
 - [x] Implementar `config reset languages`.
 - [x] Implementar `config reset cache`.
 - [x] Aplicar precedência defaults → global → local → CLI.
-- [x] Aplicar precedência ao `run` e ao `source run`.
+- [x] Aplicar precedência ao `run` e ao `repo source run`.
 - [ ] Definir migração de configurações YAML legadas.
 - [ ] Definir geração de arquivo-modelo de linguagens após reset.
 
 ## 3. Repositórios, fontes e cache
 
 - [x] `init`, `tui` e descoberta da raiz.
-- [x] `source list/add/set/remove`.
-- [x] `source elements/cases/select`.
-- [x] `source download` e `task down`.
+- [x] `repo source list/add/set/remove`.
+- [x] `repo source elements/cases/select`.
+- [x] `repo source download` e `task down`.
 - [x] Fontes locais e GitHub.
 - [x] Cache, `--refresh` e limpeza após clone parcial.
 - [x] Materialização em destinos explícitos e aninhados.
@@ -47,7 +47,7 @@ Legenda: `[x]` concluído · `[-]` em andamento/parcial · `[ ]` pendente · `[�
 ## 4. Execução e apresentação
 
 - [x] `run` com compilação, execução, timeout e avaliação.
-- [x] `source run` local e remoto.
+- [x] `repo source run` local e remoto.
 - [x] Opções `-w/--width`, `--all`, `--side` e `--down`.
 - [x] Executor observável por eventos tipados.
 - [x] Apresentação plain, ANSI e JSON.
@@ -57,7 +57,7 @@ Legenda: `[x]` concluído · `[-]` em andamento/parcial · `[ ]` pendente · `[�
 - [x] `run --index`, `--language`, `--filter`, `--eval`, `--compact` e `--none`, com alvos explícitos múltiplos e autodescoberta por linguagem.
 - [ ] Comparar snapshots Rust/Python reais de `run`.
 - [x] Comparar a apresentação dos diff builders com fixtures Python: cores, larguras estreitas, linhas ausentes/extras e erro de execução.
-- [x] Adicionar teste específico da composição global/local no `source run`.
+- [x] Adicionar teste específico da composição global/local no `repo source run`.
 
 ## 5. Histórico e auditoria
 
@@ -139,7 +139,7 @@ Legenda: `[x]` concluído · `[-]` em andamento/parcial · `[ ]` pendente · `[�
 - [x] Gerar matriz final de comandos/opções/saída/erro/efeitos ([referência da CLI](cli-matrix.md)).
 - [ ] Testar todos os comandos em terminal redirecionado e interativo.
 - [x] Fornecer instaladores Bash e PowerShell que instalam ou substituem o binário existente.
-- [x] Adicionar `rko uninstall` para binários dos instaladores Bash/PowerShell; preservar configuração, cache e arquivos dos repositórios, e orientar `cargo uninstall tko` para builds Cargo.
+- [x] Adicionar `rko app uninstall` e `rko app update` para binários dos instaladores Bash/PowerShell; preservar configuração, cache e arquivos dos repositórios, e orientar atualizações/remoções do Cargo para os comandos do Cargo.
 - [x] Testar uma cópia real de repositório antigo sem alterar a origem.
 - [x] Documentar compatibilidade, limitações observadas e rollback ([relatório](legacy-repository-compatibility.md)).
 

@@ -67,7 +67,7 @@ rko build index README.md --from labs --from extra
 O comando descobre as pastas que contêm `README.md` e inclui links relativos no `README.md` da raiz. Rode novamente depois de adicionar atividades ou mover pastas. Confira o resultado antes de publicar:
 
 ```bash
-rko source list
+rko repo source list
 rko repo list
 ```
 
@@ -117,10 +117,10 @@ Também é possível editar o índice raiz manualmente. Mantenha os links relati
 
 ## 3. Conectar um repositório de atividades remoto
 
-Use `rko source add` para adicionar uma fonte Git ao perfil do professor. Informe o caminho GitHub do índice, incluindo branch e arquivo. Por exemplo:
+Use `rko repo source add` para adicionar uma fonte Git ao perfil do professor. Informe o caminho GitHub do índice, incluindo branch e arquivo. Por exemplo:
 
 ```bash
-rko source add algoritmos https://github.com/DEPARTAMENTO/algoritmos/blob/main/README.md
+rko repo source add algoritmos https://github.com/DEPARTAMENTO/algoritmos/blob/main/README.md
 ```
 
 O índice remoto deve listar atividades do próprio repositório. O perfil vinculado do aluno normaliza fontes GitHub que apontam para a raiz ou para uma branch, mas, no repositório do professor, use o formato `blob/BRANCH/README.md` para que a fonte também possa ser lida diretamente pelo RKO.
@@ -156,7 +156,7 @@ enabled = true
 interval_seconds = 20
 ```
 
-As fontes declaradas em `[profile.sources]` devem apontar a índices válidos. A fonte indicada em `authoring_source` precisa ser local. `labs` e `prof` são nomes reservados para a conversão do perfil do aluno. O exemplo representa o resultado de configurar as fontes; se você já usou `rko source add`, edite a tabela que o comando criou em vez de repetir a mesma tabela. Não coloque preferências de interface ou estado de navegação nesta configuração: esses valores permanecem locais ao aluno.
+As fontes declaradas em `[profile.sources]` devem apontar a índices válidos. A fonte indicada em `authoring_source` precisa ser local. `labs` e `prof` são nomes reservados para a conversão do perfil do aluno. O exemplo representa o resultado de configurar as fontes; se você já usou `rko repo source add`, edite a tabela que o comando criou em vez de repetir a mesma tabela. Não coloque preferências de interface ou estado de navegação nesta configuração: esses valores permanecem locais ao aluno.
 
 Se o RKO já criou as tabelas de configuração, preserve as outras opções existentes e edite apenas os campos necessários. A auditoria publicada é aplicada ao workspace do aluno quando o perfil atualiza; ela não envia os arquivos ou o histórico do aluno ao professor.
 
@@ -165,7 +165,7 @@ Se o RKO já criou as tabelas de configuração, preserve as outras opções exi
 Antes de enviar ao GitHub, confira as fontes e abra o repositório localmente:
 
 ```bash
-rko source list
+rko repo source list
 rko repo list
 rko tui
 ```

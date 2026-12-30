@@ -4,7 +4,7 @@ use std::{
     io::{self, IsTerminal},
     path::{Path, PathBuf},
     process::{Command, ExitStatus, Stdio},
-    sync::atomic::{AtomicU64, Ordering},
+    sync::atomic::{AtomicBool, AtomicU64, Ordering},
     time::{Duration, Instant, SystemTime},
 };
 
@@ -30,6 +30,12 @@ pub trait GitClient {
 }
 
 static NEXT_STAGING_DIR: AtomicU64 = AtomicU64::new(0);
+static FORCE_OFFLINE: AtomicBool = AtomicBool::new(false);
+
+/// Set the process-wide offline policy used by CLI-created Git caches.
+pub fn set_force_offline(offline: bool) {
+    FORCE_OFFLINE.store(offline, Ordering::Release);
+}
 
 #[derive(Debug, Clone, Copy, Default)]
 pub struct SystemGit;
@@ -164,6 +170,16 @@ impl<C: GitClient> GitCache<C> {
     ) -> io::Result<Option<PathBuf>> {
         let destination = self.repository_dir(url, branch);
         let valid = destination.join(".git").is_dir();
+        if FORCE_OFFLINE.load(Ordering::Acquire) {
+            return if valid {
+                Ok(Some(destination))
+            } else {
+                Err(io::Error::new(
+                    io::ErrorKind::NotFound,
+                    format!("offline mode: no cached repository for {url}"),
+                ))
+            };
+        }
         let fresh = destination
             .join(".tko-fetch")
             .metadata()

@@ -27,6 +27,9 @@ fn preferences_roundtrip_as_utf8_toml() {
         timeout: 7,
         editor: "zed --wait".to_owned(),
         images: false,
+        update_check_at: None,
+        update_latest_version: None,
+        update_skipped_version: None,
     };
     store.save(&preferences).unwrap();
     assert!(

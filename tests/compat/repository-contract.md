@@ -11,12 +11,12 @@ Além disso, a configuração inicial é TOML UTF-8 estrito e contém um perfil 
 
 Fontes GitHub em formato `.../blob/<branch>/<arquivo>` podem ser resolvidas por um cache que usa o executável `git`; a fronteira `GitClient` permite testes sem rede.
 
-A CLI de transição oferece `source list`, `source add`, `source remove`, `source elements`, `source cases` e `source download`; esses comandos operam sobre o repositório encontrado no diretório atual ou em um de seus pais. `source cases` usa o loader contratado para interpretar o índice da fonte. Elementos são caminhos relativos de arquivos materializados; caminhos absolutos e `..` são rejeitados.
+A CLI oferece `repo source list`, `repo source add`, `repo source remove`, `repo source elements`, `repo source cases` e `repo source download`; esses comandos operam sobre o repositório encontrado no diretório atual ou em um de seus pais. `repo source cases` usa o loader contratado para interpretar o índice da fonte. Elementos são caminhos relativos de arquivos materializados; caminhos absolutos e `..` são rejeitados.
 
-`source select` filtra caminhos de forma determinística ou usa `fzf` por um adaptador isolado; a ausência/cancelamento do `fzf` não altera o repositório.
+`repo source select` filtra caminhos de forma determinística ou usa `fzf` por um adaptador isolado; a ausência/cancelamento do `fzf` não altera o repositório.
 
-`source run RÓTULO SOLUÇÃO` resolve o índice da fonte, carrega os casos e reutiliza o relatório estruturado do executor; não depende da interface interativa.
+`repo source run RÓTULO SOLUÇÃO` resolve o índice da fonte, carrega os casos e reutiliza o relatório estruturado do executor; não depende da interface interativa.
 
-`source run RÓTULO ELEMENTO SOLUÇÃO` limita a execução ao elemento indicado e salva o relatório em `.tko/history/<fonte>/<elemento>/run.json`.
+`repo source run RÓTULO ELEMENTO SOLUÇÃO` limita a execução ao elemento indicado e salva o relatório em `.tko/history/<fonte>/<elemento>/run.json`.
 
 Esta etapa ainda não cobre resolução de GitHub, cache, clone, downloads ou comandos públicos de fonte; eles serão migrados sobre essa base.

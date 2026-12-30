@@ -4,11 +4,11 @@ Este é um resumo do estado atual da interface de linha de comando Rust. A sinta
 
 | Área | Comandos Rust | Estado atual |
 |---|---|---|
-| Workspace | `init`, `tui`, `web`, `uninstall` | Implementados. TUI e Web carregam o repositório; `uninstall` remove apenas instalações reconhecidas pelos instaladores do RKO. |
+| Workspace | `init`, `tui`, `web`, `app update`, `app uninstall` | Implementados. TUI e Web carregam o repositório; `app update/uninstall` administram instalações reconhecidas pelos instaladores do RKO. |
 | Repositórios e perfil | `repo list`, `repo audit`, `repo profile` | Implementados. Listagem de fontes/atividades, captura contínua e vínculo/atualização de perfil. |
-| Fontes | `source list/add/set/remove/elements/cases/select/download/run` | Implementados para fontes locais e remotas configuradas; `select` oferece busca por consulta ou modo interativo. |
+| Fontes | `repo source list/add/set/remove/elements/cases/select/download/run` | Implementados para fontes locais e remotas configuradas; `select` oferece busca por consulta ou modo interativo. |
 | Tarefas | `task show/down/check` | Implementados. O escopo de validação e seleção ainda tem diferenças a comparar com o `task_selector` Python. |
-| Execução | `run`, `source run` | Implementados com timeout, seleção de linguagem/caso e opções de apresentação. A comparação final de resolução de alvos com Python continua pendente. |
+| Execução | `run`, `repo source run` | Implementados com timeout, seleção de linguagem/caso e opções de apresentação. A comparação final de resolução de alvos com Python continua pendente. |
 | Build e testes | `build task/download/index`, `tests list/convert/update-outputs` | Implementados; há validações diferenciais já registradas no checklist. |
 | Auditoria e coleta | `tool timeline/unpack`, `collect repo/tasks/skills`, `debug audit/history` | Implementados. `debug` concentra diagnósticos e migração legada. |
 | Git | `git sync`, `git reset-to-remote` | Implementados. `sync` guia o fluxo; o reset remove mudanças locais e arquivos não rastreados. |
