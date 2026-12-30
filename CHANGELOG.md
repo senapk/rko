@@ -3,6 +3,7 @@
 ## 0.1.12 — 2026-12-30
 
 - Allow `rko init` to initialize the current directory when no folder is provided.
+- Fix Windows checkpoint replacement so release binaries compile for Windows targets.
 
 ## 0.1.11 — 2026-12-30
 

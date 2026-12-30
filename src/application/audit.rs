@@ -713,8 +713,16 @@ fn replace_file(source: &Path, target: &Path) -> io::Result<()> {
         MOVEFILE_REPLACE_EXISTING, MOVEFILE_WRITE_THROUGH, MoveFileExW,
     };
 
-    let source = source.encode_wide().chain(Some(0)).collect::<Vec<_>>();
-    let target = target.encode_wide().chain(Some(0)).collect::<Vec<_>>();
+    let source = source
+        .as_os_str()
+        .encode_wide()
+        .chain(Some(0))
+        .collect::<Vec<_>>();
+    let target = target
+        .as_os_str()
+        .encode_wide()
+        .chain(Some(0))
+        .collect::<Vec<_>>();
     // SAFETY: both paths are NUL-terminated UTF-16 buffers that stay alive for
     // the duration of the call. The API only replaces the checkpoint file.
     let succeeded = unsafe {
