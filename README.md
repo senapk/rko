@@ -36,7 +36,7 @@ Use o mesmo comando para instalar ou atualizar o `rko` no Linux e no macOS.
 curl -fsSL https://github.com/senapk/rko/releases/latest/download/install.sh | bash
 ```
 
-O instalador verifica o checksum e coloca o binário em `~/.local/bin/rko`. Use `RKO_INSTALL_DIR` para alterar o destino ou troque `bash` por `bash -s -- v0.1.11` para selecionar uma versão específica. A pasta de instalação precisa estar no `PATH` para chamar `rko` diretamente.
+O instalador verifica o checksum e coloca o binário em `~/.local/bin/rko`. Use `RKO_INSTALL_DIR` para alterar o destino ou troque `bash` por `bash -s -- v0.1.12` para selecionar uma versão específica. A pasta de instalação precisa estar no `PATH` para chamar `rko` diretamente.
 
 No Windows, use o instalador PowerShell depois que uma release incluir os binários `rko.exe`:
 
@@ -46,7 +46,7 @@ irm https://github.com/senapk/rko/releases/latest/download/install.ps1 | iex
 
 O script verifica o checksum e instala ou atualiza o executável em `%LOCALAPPDATA%\rko\bin`. Use `RKO_INSTALL_DIR` para alterar o destino. Adicione a pasta de instalação ao `PATH` para chamar `rko` diretamente.
 
-O workflow de release publica o instalador e os binários quando uma tag como `v0.1.11`, correspondente à versão do Cargo, é enviada ao GitHub. Em um checkout local, também é possível compilar e instalar com `cargo install --path . --locked --bin rko`.
+O workflow de release publica o instalador e os binários quando uma tag como `v0.1.12`, correspondente à versão do Cargo, é enviada ao GitHub. Em um checkout local, também é possível compilar e instalar com `cargo install --path . --locked --bin rko`.
 
 Para remover uma instalação feita pelos instaladores Bash ou PowerShell, execute `rko uninstall`. O comando pede confirmação; `rko uninstall --yes` pula a pergunta. Ele remove o binário e o manifesto de instalação, preservando as configurações, o cache e os dados dos repositórios. Instalações feitas com Cargo devem ser removidas com `cargo uninstall tko`.
 

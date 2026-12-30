@@ -164,6 +164,7 @@ enum Command {
     },
     /// Create a repository configuration in a directory.
     Init {
+        #[arg(default_value = ".")]
         folder: PathBuf,
         /// Initialize from a professor's linked profile.
         #[arg(long)]

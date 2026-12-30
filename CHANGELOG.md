@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.12 — 2026-12-30
+
+- Allow `rko init` to initialize the current directory when no folder is provided.
+
 ## 0.1.11 — 2026-12-30
 
 - Add managed installation and removal for the RKO Bash and PowerShell installers, with checksum validation and release assets for Linux, macOS, and Windows.

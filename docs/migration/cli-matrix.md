@@ -15,7 +15,7 @@ Referência da interface implementada no binário `rko`. O texto e as opções d
 
 | Comando | Sintaxe resumida | Resultado e efeitos |
 |---|---|---|
-| `init` | `rko init FOLDER [--profile URI]` | Cria configuração de repositório em `FOLDER`; com `--profile`, vincula e aplica o perfil publicado. Escreve no destino. |
+| `init` | `rko init [FOLDER] [--profile URI]` | Cria configuração de repositório em `FOLDER` ou no diretório atual se omitido; com `--profile`, vincula e aplica o perfil publicado. Escreve no destino. |
 | `tui` | `rko tui [FOLDER]` | Abre a árvore de atividades no terminal e inicia os serviços associados à sessão, incluindo auditoria contínua quando habilitada. |
 | `web` | `rko web [FOLDER] [--output HTML] [--port PORT]` | Sem `--output`, inicia servidor HTTP local (porta padrão `8765`; `0` escolhe porta livre). Com `--output`, exporta a página para HTML em vez de abrir o servidor. |
 | `run` | `rko run [TARGET...] [opções]` | Descobre/resolve testes e soluções, executa casos e apresenta o resultado. Pode compilar ou executar programas do aluno; ver opções abaixo. |
