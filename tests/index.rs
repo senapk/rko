@@ -37,8 +37,8 @@ fn renders_index_sections_and_relative_readme_links() {
     fs::write(root.join("labs/task/README.md"), "# Task\n").unwrap();
     let entries = discover_source("labs", &root.join("labs")).unwrap();
     let text = render(&entries, false);
-    assert!(text.contains("## labs"));
-    assert!(text.contains("`@task` [Task] (labs/task/README.md)"));
+    assert!(text.contains("## labs <!-- @labs -->"));
+    assert!(text.contains("`eval=diff` [Task](labs/task/README.md)"));
     fs::remove_dir_all(root).unwrap();
 }
 
@@ -73,12 +73,18 @@ fn renders_python_compatible_task_fields_with_optional_alignment() {
             fields: vec!["eval=diff".to_owned()],
             title: "A".to_owned(),
             link: "labs/a/README.md".into(),
+            legacy_key: None,
+            extra: String::new(),
+            suffix: String::new(),
         },
         IndexTask {
             checked: true,
             fields: vec!["eval=diff".to_owned(), "gcs=32".to_owned()],
             title: "B".to_owned(),
             link: "labs/b/README.md".into(),
+            legacy_key: None,
+            extra: String::new(),
+            suffix: String::new(),
         },
     ];
     let width = aligned_fields_width(&tasks, true);
@@ -112,6 +118,68 @@ fn parses_tasks_while_preserving_unknown_markdown_lines() {
     assert_eq!(task.title, "A");
     assert_eq!(task.link, std::path::Path::new("labs/a/README.md"));
     assert_eq!(document.to_text(), text);
+}
+
+#[test]
+fn no_align_normalizes_existing_legacy_rows_and_preserves_source_comments() {
+    let source = "- [ ] `@a eval=none` [A](labs/a/README.md)\n- [x] `eval=test gain=20` [B](labs/b/README.md) <!-- source=https://example.test/b -->\n- [ ] `:read` [Read](labs/read/README.md)\n";
+    let mut document = IndexDocument::parse(source);
+
+    document.format_tasks(false);
+
+    assert_eq!(
+        document.to_text(),
+        "- [ ] `eval=none` [A](labs/a/README.md)\n- [x] `eval=diff gain=20` [B](labs/b/README.md) <!-- source=https://example.test/b -->\n- [ ] `eval=self` [Read](labs/read/README.md)\n"
+    );
+}
+
+#[test]
+fn normalizes_quest_fields_and_removes_xp_goal_metadata() {
+    let mut document =
+        IndexDocument::parse("## Vetores <!-- key=@vetores xpgoal=99 min=2 active=true -->\n");
+
+    document.format_tasks(false);
+
+    assert_eq!(document.to_text(), "## Vetores <!-- @vetores -->\n");
+}
+
+#[test]
+fn removes_duplicate_local_tasks_but_keeps_remote_rows() {
+    let root = directory();
+    fs::create_dir_all(root.join("labs/task")).unwrap();
+    fs::write(root.join("labs/task/README.md"), "# Task\n").unwrap();
+    let mut document = IndexDocument::parse(
+        "- [ ] `eval=diff` [Task](labs/task/README.md)\n- [x] `eval=none` [Duplicate](./labs/task/README.md)\n- [ ] `eval=diff` [Remote](https://example.test/task/README.md)\n",
+    );
+
+    assert_eq!(document.remove_duplicate_local_tasks(&root), 1);
+    assert_eq!(document.lines.len(), 2);
+    assert!(
+        document
+            .to_text()
+            .contains("[Remote](https://example.test/task/README.md)")
+    );
+    fs::remove_dir_all(root).unwrap();
+}
+
+#[test]
+fn alignment_uses_all_existing_and_discovered_task_fields() {
+    let source = "- [ ] `eval=none` [A](labs/a/README.md)\n";
+    let mut document = IndexDocument::parse(source);
+    document.merge_discovered(
+        &[tko::index::IndexEntry {
+            source: "labs".into(),
+            relative_path: "long".into(),
+            title: "Long task".into(),
+        }],
+        true,
+    );
+
+    document.format_tasks(true);
+
+    let lines = document.to_text();
+    assert!(lines.contains("`eval=none       ` [A](labs/a/README.md)"));
+    assert!(lines.contains("`eval=diff       ` [Long task](labs/long/README.md)"));
 }
 
 #[test]
@@ -189,6 +257,43 @@ fn application_build_index_validates_sources_and_writes_after_merge() {
 }
 
 #[test]
+fn application_build_index_reports_eval_test_mismatches() {
+    let root = directory();
+    let self_task = root.join("labs/self");
+    let diff_task = root.join("labs/diff");
+    fs::create_dir_all(&self_task).unwrap();
+    fs::create_dir_all(&diff_task).unwrap();
+    fs::write(self_task.join("README.md"), "# Self task\n").unwrap();
+    fs::write(
+        self_task.join("tests.toml"),
+        "[[tests]]\ninput = 'hello'\noutput = 'hello'\n",
+    )
+    .unwrap();
+    fs::write(diff_task.join("README.md"), "# Diff task\n").unwrap();
+    let index = root.join("README.md");
+    fs::write(
+        &index,
+        "- [ ] `eval=self` [Self task](labs/self/README.md)\n- [ ] `eval=diff` [Diff task](labs/diff/README.md)\n- [ ] `eval=none` [Reading](labs/reading/README.md)\n",
+    )
+    .unwrap();
+
+    let report = build_index(&IndexBuildOptions {
+        index,
+        sources: vec!["labs".into()],
+        remove_missing: false,
+        align: false,
+        save_titles: false,
+        load_titles: false,
+    })
+    .unwrap();
+
+    assert_eq!(report.warnings.len(), 2);
+    assert!(report.warnings[0].contains("Self task") && report.warnings[0].contains("has tests"));
+    assert!(report.warnings[1].contains("Diff task") && report.warnings[1].contains("no tests"));
+    fs::remove_dir_all(root).unwrap();
+}
+
+#[test]
 fn application_build_index_saves_and_loads_local_titles() {
     let root = directory();
     let task = root.join("labs/task");
@@ -234,6 +339,37 @@ fn application_build_index_saves_and_loads_local_titles() {
         fs::read_to_string(task.join("README.md"))
             .unwrap()
             .contains("# Saved title")
+    );
+    fs::remove_dir_all(root).unwrap();
+}
+
+#[test]
+fn saving_title_inserts_it_after_yaml_front_matter() {
+    let root = directory();
+    let task = root.join("labs/task");
+    fs::create_dir_all(&task).unwrap();
+    let readme = task.join("README.md");
+    fs::write(&readme, "---\ntitle: Metadata\n---\nBody\n").unwrap();
+    let index = root.join("README.md");
+    fs::write(
+        &index,
+        "- [ ] `eval=diff` [Index title](labs/task/README.md)\n",
+    )
+    .unwrap();
+
+    build_index(&IndexBuildOptions {
+        index,
+        sources: vec!["labs".into()],
+        remove_missing: false,
+        align: false,
+        save_titles: true,
+        load_titles: false,
+    })
+    .unwrap();
+
+    assert_eq!(
+        fs::read_to_string(readme).unwrap(),
+        "---\ntitle: Metadata\n---\n# Index title\nBody\n"
     );
     fs::remove_dir_all(root).unwrap();
 }

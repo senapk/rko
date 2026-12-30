@@ -1,33 +1,18 @@
-# Estado da CLI não interativa
+# Estado da CLI
 
-Referência pública Python consultada em `src/tko/cli` e `cli_main.py`.
-Os nomes Rust são os expostos por `rko --help`. A presença do comando não garante paridade de argumentos ou efeitos.
+Este é um resumo do estado atual da interface de linha de comando Rust. A sintaxe completa, os efeitos dos comandos e os limites conhecidos estão em [Matriz da CLI](cli-matrix.md).
 
-| Python | Rust | Estado |
+| Área | Comandos Rust | Estado atual |
 |---|---|---|
-| run | run | Parcial. Executa solução e casos com side/down/all/width; faltam index, language, filter, eval, compact, none e resolução flexível de alvos. |
-| repo init | init | Parcial. Inicializa configuração básica; falta o subcomando repo init e opções de perfil/linguagem. |
-| repo list | repo list | Implementado com all, downloaded e quest; validar fontes remotas e histórico real. |
-| repo source | source | Parcial. CRUD disponível em nível raiz; seleção e download são extensões Rust. |
-| repo profile / audit | — | Pendentes. |
-| repo migrate | debug history migrate / migrate-legacy | Parcial. Migra histórico; falta migração completa de identidades e configuração. |
-| task show / check / down | task show / check / down | Parcial. Consulta, verificação e download disponíveis; opções e semântica ainda divergem. |
-| task build | — | Pendente. |
-| build index / download | build index / download | Parcial. Fluxos básicos implementados. |
-| build task | — | Pendente. |
-| config set / list / reset | config set / show / reset | Parcial. Opções globais limitadas; faltam completion e audit. |
-| tests list / convert / update-outputs | discover / parse-* | Parcial. Parsers disponíveis; comandos públicos e atualização de saídas pendentes. |
-| collect tasks / skills / repo | — | Pendente. |
-| git sync / reset-to-remote | — | Pendente. |
-| tool mdpp / older / diff / rebase / filter / html | — | Pendente. |
-| audit init / timeline / unpack | — | Pendente na CLI. |
-| open | open | Apenas resolução de raiz no Rust; interface visual ainda não implementada. |
+| Workspace | `init`, `tui`, `web`, `uninstall` | Implementados. TUI e Web carregam o repositório; `uninstall` remove apenas instalações reconhecidas pelos instaladores do RKO. |
+| Repositórios e perfil | `repo list`, `repo audit`, `repo profile` | Implementados. Listagem de fontes/atividades, captura contínua e vínculo/atualização de perfil. |
+| Fontes | `source list/add/set/remove/elements/cases/select/download/run` | Implementados para fontes locais e remotas configuradas; `select` oferece busca por consulta ou modo interativo. |
+| Tarefas | `task show/down/check` | Implementados. O escopo de validação e seleção ainda tem diferenças a comparar com o `task_selector` Python. |
+| Execução | `run`, `source run` | Implementados com timeout, seleção de linguagem/caso e opções de apresentação. A comparação final de resolução de alvos com Python continua pendente. |
+| Build e testes | `build task/download/index`, `tests list/convert/update-outputs` | Implementados; há validações diferenciais já registradas no checklist. |
+| Auditoria e coleta | `tool timeline/unpack`, `collect repo/tasks/skills`, `debug audit/history` | Implementados. `debug` concentra diagnósticos e migração legada. |
+| Git | `git sync`, `git reset-to-remote` | Implementados. `sync` guia o fluxo; o reset remove mudanças locais e arquivos não rastreados. |
+| Configuração | `config show/set/reset` | Implementados para preferências globais do RKO. |
+| Ferramentas | `tool mdpp/newest/diff/rebase/filter/html` | Implementadas para os casos cobertos pelo contrato atual. |
 
-A suíte Rust passou com `cargo test --locked --offline`. O comando `init` cria um repositório básico. Os comandos de compatibilidade `parse-*` e `compat-*` são ferramentas internas.
-
-## Ordem sugerida
-
-1. Ajustar `repo init` e completar a resolução de alvos e opções de `run`.
-2. Completar tarefas e fontes, incluindo download e seleção semântica.
-3. Implementar coleta, auditoria e sincronização Git.
-4. Completar ferramentas, migração e testes diferenciais de CLI.
+As diferenças conhecidas e os próximos passos de paridade estão no [checklist de integração](terminal-integration-checklist.md). A presença de um comando na tabela não afirma que todas as combinações de entrada do Python foram reproduzidas.

@@ -23,12 +23,32 @@ fn help_remains_successful() {
     assert_eq!(output.status.code(), Some(0));
     let help = String::from_utf8_lossy(&output.stdout);
     assert!(help.contains("run"));
+    assert!(help.contains("collect"));
+    assert!(help.contains("uninstall"));
     assert!(!help.lines().any(|line| line.starts_with("  history ")));
     assert!(!help.lines().any(|line| line.starts_with("  play ")));
     assert_eq!(invoke(&["play"], &root).status.code(), Some(1));
     let debug = invoke(&["debug", "--help"], &root);
     assert_eq!(debug.status.code(), Some(0));
     assert!(String::from_utf8_lossy(&debug.stdout).contains("history"));
+    let collect = invoke(&["collect", "--help"], &root);
+    assert_eq!(collect.status.code(), Some(0));
+    let collect_help = String::from_utf8_lossy(&collect.stdout);
+    assert!(collect_help.contains("tasks"));
+    assert!(collect_help.contains("skills"));
+    fs::remove_dir_all(root).unwrap();
+}
+
+#[test]
+fn uninstall_refuses_to_remove_an_unmanaged_binary() {
+    let root = temp_dir("uninstall-unmanaged");
+    let output = invoke(&["uninstall", "--yes"], &root);
+    assert_ne!(output.status.code(), Some(0));
+    assert!(
+        String::from_utf8_lossy(&output.stderr)
+            .contains("This RKO is not managed by the RKO installer.")
+    );
+    assert!(PathBuf::from(env!("CARGO_BIN_EXE_rko")).is_file());
     fs::remove_dir_all(root).unwrap();
 }
 
@@ -140,6 +160,12 @@ fn run_help_exposes_width_diff_mode_and_all_options() {
     let text = String::from_utf8_lossy(&output.stdout);
     assert!(text.contains("-w, --width"));
     assert!(text.contains("--all"));
+    assert!(text.contains("--none"));
+    assert!(text.contains("--index"));
+    assert!(text.contains("--language"));
+    assert!(text.contains("--filter"));
+    assert!(text.contains("--eval"));
+    assert!(text.contains("--compact"));
     assert!(text.contains("--side"));
     assert!(text.contains("--down"));
     fs::remove_dir_all(root).unwrap();
@@ -709,6 +735,103 @@ fn history_migrate_converts_legacy_track_jsonl() {
     assert_eq!(event["type"], "track");
     assert_eq!(event["timestamp"], "2026-11-17T12:30:45.000Z");
     assert_eq!(event["legacy_timestamp"], "2026-11-17_12-30-45");
+    fs::remove_dir_all(root).unwrap();
+}
+
+#[test]
+fn history_migrate_imports_per_task_track_csv_without_deleting_source() {
+    let root = temp_dir("history-track-csv-migrate");
+    let project = root.join("project");
+    fs::create_dir_all(&project).unwrap();
+    assert_eq!(invoke(&["init", "."], &project).status.code(), Some(0));
+    let track_dir = project.join(".tko/track/labs/plan/task");
+    fs::create_dir_all(&track_dir).unwrap();
+    let track = track_dir.join("track.csv");
+    fs::write(
+        &track,
+        "2026-11-17_12-30-45,75%,src/py/main.py:2026-11-17_12-30-40\n",
+    )
+    .unwrap();
+
+    let dry_run = invoke(
+        &[
+            "--json",
+            "debug",
+            "history",
+            "migrate",
+            "labs@plan/task",
+            "--dry-run",
+        ],
+        &project,
+    );
+    assert_eq!(dry_run.status.code(), Some(0));
+    let dry_report: serde_json::Value = serde_json::from_slice(&dry_run.stdout).unwrap();
+    assert_eq!(dry_report["status"], "would_migrate");
+    assert!(
+        !project
+            .join(".tko/history/labs/plan/task/events.jsonl")
+            .exists()
+    );
+
+    let migrate = invoke(
+        &["--json", "debug", "history", "migrate", "labs@plan/task"],
+        &project,
+    );
+    assert_eq!(migrate.status.code(), Some(0));
+    let report: serde_json::Value = serde_json::from_slice(&migrate.stdout).unwrap();
+    assert_eq!(report["status"], "migrated");
+    let event_file = project.join(".tko/history/labs/plan/task/events.jsonl");
+    let event: serde_json::Value =
+        serde_json::from_str(fs::read_to_string(&event_file).unwrap().trim()).unwrap();
+    assert_eq!(event["type"], "execution");
+    assert_eq!(event["timestamp"], "2026-11-17T12:30:45.000Z");
+    assert_eq!(event["result"], "75%");
+    assert_eq!(event["files"], serde_json::json!(["src/py/main.py"]));
+    assert_eq!(
+        event["file_stamps"],
+        serde_json::json!(["src/py/main.py:2026-11-17_12-30-40"])
+    );
+    assert!(track.is_file());
+
+    let repeated = invoke(
+        &["--json", "debug", "history", "migrate", "labs@plan/task"],
+        &project,
+    );
+    assert_eq!(repeated.status.code(), Some(0));
+    let repeated_report: serde_json::Value = serde_json::from_slice(&repeated.stdout).unwrap();
+    assert_eq!(repeated_report["status"], "already_migrated");
+    assert_eq!(fs::read_to_string(event_file).unwrap().lines().count(), 1);
+    fs::remove_dir_all(root).unwrap();
+}
+
+#[test]
+fn invalid_track_csv_migration_fails_without_partial_events() {
+    let root = temp_dir("history-track-csv-invalid");
+    let project = root.join("project");
+    fs::create_dir_all(&project).unwrap();
+    assert_eq!(invoke(&["init", "."], &project).status.code(), Some(0));
+    let track_dir = project.join(".tko/track/labs/task");
+    fs::create_dir_all(&track_dir).unwrap();
+    let track = track_dir.join("track.csv");
+    fs::write(
+        &track,
+        "2026-11-17_12-30-45,75%,main.py:stamp\nnot-a-timestamp,100%,main.py:stamp\n",
+    )
+    .unwrap();
+
+    let migrate = invoke(
+        &["--json", "debug", "history", "migrate", "labs@task"],
+        &project,
+    );
+    assert_ne!(migrate.status.code(), Some(0));
+    let error_output = format!(
+        "{}{}",
+        String::from_utf8_lossy(&migrate.stdout),
+        String::from_utf8_lossy(&migrate.stderr)
+    );
+    assert!(error_output.contains("track.csv:2"), "{error_output}");
+    assert!(!project.join(".tko/history/labs/task/events.jsonl").exists());
+    assert!(track.is_file());
     fs::remove_dir_all(root).unwrap();
 }
 

@@ -28,7 +28,7 @@ Comportamentos contratados pelos testes Python:
 - tarefas são descobertas em diretórios locais;
 - o índice recebe seções por fonte;
 - links relativos apontam para `README.md` das tarefas;
-- `--no-align` remove o alinhamento, mas preserva os metadados.
+- `--no-align` remove o preenchimento das colunas, mas preserva os metadados.
 
 ### Formato de uma tarefa descoberta
 
@@ -41,10 +41,17 @@ nova, ele gera uma linha no formato:
 
 O preenchimento de colunas ocorre apenas no modo alinhado: a largura máxima dos
 campos (`eval=...`, tags etc.) é calculada sobre o índice inteiro. Com
-`--no-align`, os espaços de preenchimento são removidos, mas os campos e o link
-permanecem iguais. A implementação Rust atual já resolve a descoberta e os
-links, mas ainda precisa incorporar esse modelo de linha e preservar o conteúdo
-existente do índice antes de ser exposta pela CLI.
+`--no-align`, os espaços de preenchimento são removidos e as linhas reconhecidas
+são reescritas no formato canônico, sem a chave legada `@caminho` para tarefas
+locais. Linhas Markdown que não representam tarefas continuam preservadas.
+
+Rust e Python foram comparados com tarefas antigas, tarefas novas, remoção de
+links locais inválidos, títulos e `--no-align`; as saídas de índice coincidiram.
+O alinhamento padrão e a inclusão de títulos após YAML front matter também
+foram comparados. O Rust remove duplicatas locais, mantém entradas remotas,
+normaliza os campos de quest (incluindo a remoção de `xpgoal`) e reporta os
+avisos de incompatibilidade entre avaliação e testes. Os avisos são calculados
+antes da deduplicação, seguindo a ordem do Python.
 
 ## `build download`
 
@@ -59,21 +66,36 @@ existente do índice antes de ser exposta pela CLI.
 
 ## `build task`
 
-Esse subcomando depende do modelo de tarefa e do `Wdir` Python. Antes da implementação, é necessário definir quais artefatos serão gerados no Rust e separar:
+O RKO implementa `build task` como pipeline de artefatos derivados, separado de
+`run`. Para cada alvo, a ordem é:
 
-- leitura de fontes;
-- manipulação de casos;
-- escrita de arquivos;
-- geração de índice;
-- compilação de solução.
+1. Limpar `.cache` por inteiro; ela contém somente saídas derivadas.
+2. Executar `local.sh`, se existir.
+3. Montar `.cache/starter` para cada linguagem encontrada em `starter/` ou `src/`.
+4. Atualizar o README com `mdpp`.
+5. Com `--moodle`, gerar HTML e `tests.vpl`.
 
-Ele não deve ser implementado como alias de `run`.
+A seleção do código inicial é feita separadamente para cada linguagem:
 
-## Próxima implementação
+```text
+starter/<lang>/ existe  -> copiar sem filtrar para .cache/starter/<lang>/
+senão, src/<lang>/      -> filtrar para .cache/starter/<lang>/
+```
 
-1. Criar modelos tipados para uma entrada de índice e uma tarefa materializada.
-2. Implementar `build index` apenas com descoberta e escrita UTF-8.
-3. Portar os testes de múltiplas fontes e `--no-align`.
-4. Implementar `build download` reutilizando `SourceResolver` e `GitCache`.
-5. Portar `--replace` e validações de segurança.
-6. Só então definir o contrato de `build task`.
+Assim, `src/<lang>` continua sendo a fonte das respostas, enquanto
+`starter/<lang>` guarda um starter fixo escrito pelo professor. Uma linguagem
+presente apenas em `starter/` também é incluída. Se `local.sh` preparar ou
+alterar qualquer uma dessas pastas, suas mudanças já estarão disponíveis antes
+da seleção e do filtro. O `mdpp` roda depois para incorporar as fontes finais
+no README.
+
+Opções: `--check` pula alvos cujas fontes não são mais novas que os artefatos;
+`--brief` reduz o resumo; `--moodle` adiciona HTML e VPL; `--erase` remove os
+artefatos HTML e VPL depois da geração, mantendo os starters.
+
+O comando não compila nem executa as respostas: isso continua sendo função de
+`run` e `task check`.
+
+## Paridade ainda pendente
+
+- Comparar os casos completos de `build download` com fixtures do Python.

@@ -1,4 +1,4 @@
-use std::{fs, process::Command};
+use std::{fs, path::PathBuf, process::Command};
 
 use serde_json::{Value, json};
 
@@ -91,6 +91,48 @@ fn invalid_delta_reports_the_history_line_without_exporting_partial_versions() {
     assert!(!output.status.success());
     assert!(String::from_utf8_lossy(&output.stderr).contains("draft.py.jsonl:2"));
     assert!(!target.exists());
+}
+
+#[test]
+fn unpack_reconstructs_python_legacy_patch_history() {
+    use tko::application::audit;
+
+    let fixture = tempfile::tempdir().unwrap();
+    let source = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+        .join("reference/tko-python/tests/tracker/expected1.json");
+    let target = fixture.path().join("versions");
+    let (_, files) = audit::unpack(&source, Some(&target)).unwrap();
+    let reconstructed = files
+        .iter()
+        .map(fs::read_to_string)
+        .collect::<Result<Vec<_>, _>>()
+        .unwrap();
+    assert_eq!(
+        reconstructed,
+        [
+            "hoje eh tempo de louvar a deus",
+            "Hoje eh tempo de louvar a Deus",
+            "Hoje eh tempo de louvar a Deus\nem nos habita seu espirito",
+            "oje eh tempo de louvar a Deus\nem nos habita seu espirito",
+            "oje eh tempo de louvar a Deus\numa linha no meio\nem nos habita seu espirito",
+        ]
+    );
+}
+
+#[test]
+fn timeline_includes_python_legacy_patch_histories_and_labels() {
+    use tko::application::audit::timeline;
+
+    let fixture = tempfile::tempdir().unwrap();
+    let source = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+        .join("reference/tko-python/tests/tracker/expected1.json");
+    let history = fixture.path().join("legacy.json");
+    fs::copy(source, &history).unwrap();
+    let timeline = timeline(&[fixture.path().to_owned()]).unwrap();
+    let labels = timeline.labels();
+    assert_eq!(labels.len(), 5);
+    assert!(labels[0].contains("primeira"), "{}", labels[0]);
+    assert!(labels[4].contains("quinta"), "{}", labels[4]);
 }
 
 #[test]
@@ -205,6 +247,84 @@ fn capture_writes_line_diffs_and_periodic_full_snapshots() {
 }
 
 #[test]
+fn concurrent_captures_of_the_same_file_append_only_one_snapshot() {
+    use std::process::{Command, Stdio};
+    use tko::{application::audit, repository::Repository};
+
+    let fixture = tempfile::tempdir().unwrap();
+    let repository = Repository::init(fixture.path()).unwrap();
+    let task = fixture.path().join("echo");
+    let solution = task.join("src/py/draft.py");
+    fs::create_dir_all(solution.parent().unwrap()).unwrap();
+    let reference = "labs@echo";
+    fs::write(
+        fixture.path().join("README.md"),
+        "- [ ] `eval=diff` [Echo](echo/README.md)\n",
+    )
+    .unwrap();
+    fs::write(task.join("README.md"), "# Echo\n").unwrap();
+    fs::write(&solution, "initial\n").unwrap();
+    audit::capture(&repository, reference, &task, &["src/py/draft.py".into()]).unwrap();
+
+    let next = "shared concurrent version\n";
+    fs::write(&solution, next).unwrap();
+    let children = (0..8)
+        .map(|_| {
+            Command::new(env!("CARGO_BIN_EXE_rko"))
+                .args([
+                    "--json",
+                    "debug",
+                    "audit",
+                    "capture",
+                    reference,
+                    "src/py/draft.py",
+                ])
+                .current_dir(fixture.path())
+                .stdout(Stdio::piped())
+                .stderr(Stdio::piped())
+                .spawn()
+                .unwrap()
+        })
+        .collect::<Vec<_>>();
+    let outputs = children
+        .into_iter()
+        .map(|child| child.wait_with_output().unwrap())
+        .collect::<Vec<_>>();
+
+    let captured = outputs
+        .iter()
+        .map(|output| {
+            assert!(
+                output.status.success(),
+                "{}",
+                String::from_utf8_lossy(&output.stderr)
+            );
+            serde_json::from_slice::<Value>(&output.stdout).unwrap()["files"]
+                .as_array()
+                .unwrap()
+                .len()
+        })
+        .sum::<usize>();
+    assert_eq!(captured, 1);
+    let journal = repository
+        .history_paths(reference)
+        .unwrap()
+        .1
+        .with_file_name("files/src/py/draft.py.jsonl");
+    let records = fs::read_to_string(&journal)
+        .unwrap()
+        .lines()
+        .map(|line| serde_json::from_str::<Value>(line).unwrap())
+        .collect::<Vec<_>>();
+    assert_eq!(records.len(), 2);
+    let checkpoint: Value =
+        serde_json::from_slice(&fs::read(journal.with_extension("json")).unwrap()).unwrap();
+    assert_eq!(checkpoint["content"], next);
+    assert_eq!(records[1]["hash"], checkpoint["hash"]);
+    assert_eq!(checkpoint["log_offset"], journal.metadata().unwrap().len());
+}
+
+#[test]
 fn capture_rejects_oversized_binary_and_forbidden_paths_without_history() {
     use tko::{application::audit, repository::Repository};
 
@@ -293,11 +413,13 @@ fn capture_and_version_count_report_corrupted_snapshot_jsonl() {
         .1
         .with_file_name("files/draft.py.jsonl");
     fs::create_dir_all(history.parent().unwrap()).unwrap();
-    fs::write(&history, "{not valid json}\n").unwrap();
+    let original = b"{not valid json}\n";
+    fs::write(&history, original).unwrap();
 
     let error = audit::capture(&repository, reference, &task, &["draft.py".into()]).unwrap_err();
     assert_eq!(error.kind(), std::io::ErrorKind::InvalidData);
     assert!(error.to_string().contains("draft.py.jsonl:1"));
+    assert_eq!(fs::read(&history).unwrap(), original);
     let count_error = audit::file_version_counts(&repository, reference, &[]).unwrap_err();
     assert_eq!(count_error.kind(), std::io::ErrorKind::InvalidData);
 }

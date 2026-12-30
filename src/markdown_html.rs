@@ -31,7 +31,7 @@ struct TabHeader {
 /// Supported extensions include tables, task lists, footnotes, heading attributes,
 /// dollar-delimited math and Material-style content tabs (`=== "Title"`).
 pub fn render_fragment(markdown: &str) -> String {
-    render_fragment_inner(markdown, None).expect("rendering without assets cannot fail")
+    render_fragment_inner(markdown, None, None).expect("rendering without assets cannot fail")
 }
 
 /// Render a standalone activity document and embed its local links and images as data URIs.
@@ -40,11 +40,26 @@ pub fn render_document_with_assets(
     markdown: &str,
     asset_root: &Path,
 ) -> std::io::Result<String> {
-    let body = render_fragment_inner(markdown, Some(asset_root))?;
+    let body = render_fragment_inner(markdown, Some(asset_root), None)?;
     Ok(document(title, &body))
 }
 
-fn render_fragment_inner(markdown: &str, asset_root: Option<&Path>) -> std::io::Result<String> {
+/// Render a document that keeps local assets as relative file references.
+pub fn render_document_indexed(
+    title: &str,
+    markdown: &str,
+    asset_root: &Path,
+    asset_prefix: &str,
+) -> std::io::Result<String> {
+    let body = render_fragment_inner(markdown, Some(asset_root), Some(asset_prefix))?;
+    Ok(document(title, &body))
+}
+
+fn render_fragment_inner(
+    markdown: &str,
+    asset_root: Option<&Path>,
+    asset_prefix: Option<&str>,
+) -> std::io::Result<String> {
     let lines = markdown.lines().collect::<Vec<_>>();
     let mut html = String::new();
     let mut plain = String::new();
@@ -63,11 +78,16 @@ fn render_fragment_inner(markdown: &str, asset_root: Option<&Path>) -> std::io::
         }
 
         if let Some(header) = parse_tab_header(line) {
-            append_markdown(&mut html, &plain, asset_root)?;
+            append_markdown(&mut html, &plain, asset_root, asset_prefix)?;
             plain.clear();
             group_id += 1;
             let tabs = parse_tab_group(&lines, &mut index, header);
-            html.push_str(&render_tab_group(&tabs, group_id, asset_root)?);
+            html.push_str(&render_tab_group(
+                &tabs,
+                group_id,
+                asset_root,
+                asset_prefix,
+            )?);
             continue;
         }
 
@@ -77,7 +97,7 @@ fn render_fragment_inner(markdown: &str, asset_root: Option<&Path>) -> std::io::
         index += 1;
     }
 
-    append_markdown(&mut html, &plain, asset_root)?;
+    append_markdown(&mut html, &plain, asset_root, asset_prefix)?;
     Ok(html)
 }
 
@@ -132,12 +152,13 @@ fn append_markdown(
     output: &mut String,
     markdown: &str,
     asset_root: Option<&Path>,
+    asset_prefix: Option<&str>,
 ) -> std::io::Result<()> {
     if markdown.is_empty() {
         return Ok(());
     }
     let events = Parser::new_ext(markdown, markdown_options())
-        .map(|event| rewrite_local_asset_event(event, asset_root))
+        .map(|event| rewrite_local_asset_event(event, asset_root, asset_prefix))
         .collect::<std::io::Result<Vec<_>>>()?;
     let mut index = 0;
     while index < events.len() {
@@ -298,6 +319,7 @@ fn render_tab_group(
     tabs: &[Tab],
     group_id: usize,
     asset_root: Option<&Path>,
+    asset_prefix: Option<&str>,
 ) -> std::io::Result<String> {
     if tabs.is_empty() {
         return Ok(String::new());
@@ -311,7 +333,7 @@ fn render_tab_group(
         output.push_str(&format!(
             "<input type=\"radio\" name=\"tko-tabs-{group_id}\" id=\"{id}\"{checked}>\n<label for=\"{id}\" role=\"tab\">{}</label>\n<div class=\"tko-tab-panel\" role=\"tabpanel\">\n{}\n</div>\n",
             escape_html(&tab.title),
-            render_fragment_inner(&tab.markdown, asset_root)?,
+            render_fragment_inner(&tab.markdown, asset_root, asset_prefix)?,
         ));
     }
     output.push_str("</div>\n");
@@ -321,6 +343,7 @@ fn render_tab_group(
 fn rewrite_local_asset_event<'a>(
     event: Event<'a>,
     asset_root: Option<&Path>,
+    asset_prefix: Option<&str>,
 ) -> std::io::Result<Event<'a>> {
     let Some(asset_root) = asset_root else {
         return Ok(event);
@@ -333,7 +356,7 @@ fn rewrite_local_asset_event<'a>(
             id,
         }) => Ok(Event::Start(Tag::Image {
             link_type,
-            dest_url: rewrite_local_asset(&dest_url, asset_root)?.into(),
+            dest_url: rewrite_local_asset(&dest_url, asset_root, asset_prefix)?.into(),
             title,
             id,
         })),
@@ -344,7 +367,7 @@ fn rewrite_local_asset_event<'a>(
             id,
         }) => Ok(Event::Start(Tag::Link {
             link_type,
-            dest_url: rewrite_local_asset(&dest_url, asset_root)?.into(),
+            dest_url: rewrite_local_asset(&dest_url, asset_root, asset_prefix)?.into(),
             title,
             id,
         })),
@@ -352,7 +375,11 @@ fn rewrite_local_asset_event<'a>(
     }
 }
 
-fn rewrite_local_asset(destination: &str, asset_root: &Path) -> std::io::Result<String> {
+fn rewrite_local_asset(
+    destination: &str,
+    asset_root: &Path,
+    asset_prefix: Option<&str>,
+) -> std::io::Result<String> {
     if destination.is_empty()
         || destination.starts_with('#')
         || destination.starts_with("//")
@@ -387,13 +414,19 @@ fn rewrite_local_asset(destination: &str, asset_root: &Path) -> std::io::Result<
         ));
     }
     if target.is_dir() {
-        return Ok(destination.to_owned());
+        return Ok(asset_prefix.map_or_else(
+            || destination.to_owned(),
+            |prefix| indexed_asset_path(&path, destination, prefix),
+        ));
     }
     if !target.is_file() {
         return Err(std::io::Error::new(
             std::io::ErrorKind::InvalidInput,
             format!("local Markdown asset is not a regular file: {destination}"),
         ));
+    }
+    if let Some(prefix) = asset_prefix {
+        return Ok(indexed_asset_path(&path, destination, prefix));
     }
     let mime = mime_type(&target);
     let content = fs::read(target)?;
@@ -403,6 +436,23 @@ fn rewrite_local_asset(destination: &str, asset_root: &Path) -> std::io::Result<
         uri.push_str(fragment);
     }
     Ok(uri)
+}
+
+fn indexed_asset_path(path: &str, destination: &str, prefix: &str) -> String {
+    let rebased = if prefix.is_empty() || prefix == "." {
+        path.to_owned()
+    } else {
+        format!(
+            "{}/{}",
+            prefix.trim_end_matches('/'),
+            path.trim_start_matches('/')
+        )
+    };
+    let suffix = destination
+        .find(['?', '#'])
+        .map(|index| &destination[index..])
+        .unwrap_or_default();
+    format!("{rebased}{suffix}")
 }
 
 fn percent_decode(value: &str) -> std::io::Result<String> {

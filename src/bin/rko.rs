@@ -23,7 +23,7 @@ use tko::{
     application::index::{IndexBuildOptions, build_index},
     application::index_download::download as download_index,
     application::run::{self as application_run, ReportedCase, RunObserver},
-    application::{source::SourceService, task::TaskService, workspace::WorkspaceService},
+    application::{profile, source::SourceService, task::TaskService, workspace::WorkspaceService},
     case::Case,
     catalog::TreeFormat,
     chart,
@@ -163,7 +163,12 @@ enum Command {
         command: DebugCommand,
     },
     /// Create a repository configuration in a directory.
-    Init { folder: PathBuf },
+    Init {
+        folder: PathBuf,
+        /// Initialize from a professor's linked profile.
+        #[arg(long)]
+        profile: Option<String>,
+    },
     /// Open the repository task tree in the terminal (TUI).
     Tui { folder: Option<PathBuf> },
     /// Serve the repository task tree in a local browser.
@@ -176,17 +181,42 @@ enum Command {
         #[arg(long, default_value_t = 8765)]
         port: u16,
     },
+    /// Collect student progress and course data for reports.
+    Collect {
+        #[command(subcommand)]
+        command: CollectCommand,
+    },
     /// Execute a solution against test cases and display the results.
     Run {
-        solution: PathBuf,
-        target: PathBuf,
+        /// Solver files, test sources, or directories containing them.
+        targets: Vec<PathBuf>,
+        /// Maximum runtime for each case in seconds.
+        #[arg(long)]
         timeout: Option<u64>,
+        /// Run one zero-based test case only.
+        #[arg(short, long)]
+        index: Option<usize>,
+        /// Language extension to use when discovering solver files.
+        #[arg(short, long)]
+        language: Option<String>,
+        /// Filter answer-marked source files into a temporary workspace first.
+        #[arg(short = 'F', long)]
+        filter: bool,
+        /// Show only the passed-test percentage and summary.
+        #[arg(short, long)]
+        eval: bool,
+        /// Hide per-case descriptions in the terminal summary.
+        #[arg(short, long)]
+        compact: bool,
         /// Terminal width used by the diff presenter.
         #[arg(short = 'w', long)]
         width: Option<usize>,
         /// Show the diff for every failing case instead of only the first one.
-        #[arg(long)]
+        #[arg(long, conflicts_with = "none")]
         all: bool,
+        /// Hide failure diff panels.
+        #[arg(long, conflicts_with = "all")]
+        none: bool,
         /// Render expected and received output side by side.
         #[arg(long, conflicts_with = "down")]
         side: bool,
@@ -203,6 +233,12 @@ enum Command {
     Git {
         #[command(subcommand)]
         command: GitCommand,
+    },
+    /// Remove this installer-managed RKO binary.
+    Uninstall {
+        /// Remove without asking for confirmation.
+        #[arg(long, short)]
+        yes: bool,
     },
     /// List repository sources and manage continuous audit settings.
     Repo {
@@ -295,6 +331,51 @@ enum DebugAuditCommand {
 
 #[derive(Debug, Subcommand)]
 enum ToolCommand {
+    /// Update generated sections in Markdown files using TKO's mdpp directives.
+    Mdpp {
+        #[arg(default_value = "README.md")]
+        targets: Vec<PathBuf>,
+        #[arg(short, long)]
+        clean: bool,
+    },
+    /// Print the newest modified file among files and directories.
+    Newest { targets: Vec<PathBuf> },
+    /// Compare two text values or files.
+    Diff {
+        target_a: String,
+        target_b: String,
+        #[arg(long, default_value = "text", value_parser = ["text", "file"])]
+        input_type: String,
+        #[arg(long, conflicts_with = "down")]
+        side: bool,
+        #[arg(long, conflicts_with = "side")]
+        down: bool,
+    },
+    /// Rebase local Markdown links or links from a remote GitHub source.
+    Rebase {
+        /// Local Markdown path, configured source alias (`@name`), or HTTPS GitHub Markdown URL.
+        source: String,
+        #[arg(short, long)]
+        output: PathBuf,
+        #[arg(long)]
+        base: Option<String>,
+        #[arg(long)]
+        preserve_assets: bool,
+    },
+    /// Filter marked code or recursively create a filtered copy.
+    Filter {
+        target: PathBuf,
+        #[arg(short, long)]
+        output: Option<PathBuf>,
+        #[arg(short, long)]
+        update: bool,
+        #[arg(short, long)]
+        recursive: bool,
+        #[arg(short, long)]
+        force: bool,
+        #[arg(short, long)]
+        cheat: bool,
+    },
     /// Extract all versions from an audit JSONL file.
     Unpack {
         source: PathBuf,
@@ -304,10 +385,38 @@ enum ToolCommand {
     },
     /// Browse consecutive file versions and their diffs.
     Timeline { targets: Vec<PathBuf> },
+    /// Generate HTML from a Markdown file, keeping or embedding local assets.
+    Html {
+        input: PathBuf,
+        output: PathBuf,
+        /// Override the title inferred from the first Markdown heading.
+        #[arg(long)]
+        title: Option<String>,
+        /// Keep assets as relative files or embed them in the HTML document.
+        #[arg(long, default_value = "indexed", value_parser = ["indexed", "self-contained"])]
+        mode: String,
+    },
 }
 
 #[derive(Debug, Subcommand)]
 enum BuildCommand {
+    /// Build task starters and optional publication artifacts.
+    Task {
+        /// Task directories; defaults to the current directory.
+        targets: Vec<PathBuf>,
+        /// Rebuild only when source files are newer than generated artifacts.
+        #[arg(long, short)]
+        check: bool,
+        /// Reduce build output.
+        #[arg(long, short)]
+        brief: bool,
+        /// Generate HTML and VPL test artifacts for Moodle publication.
+        #[arg(long, short)]
+        moodle: bool,
+        /// Remove the HTML and VPL publication artifacts after generation.
+        #[arg(long, short)]
+        erase: bool,
+    },
     /// Download activities referenced by a Markdown index.
     Download {
         index: PathBuf,
@@ -375,6 +484,45 @@ enum TestsCommand {
 }
 
 #[derive(Debug, Subcommand)]
+enum CollectCommand {
+    /// Collect selected reports from the current repository.
+    Repo {
+        /// Include current per-task progress.
+        #[arg(long)]
+        resume: bool,
+        /// Include per-task history rows.
+        #[arg(long)]
+        history: bool,
+        /// Include the event log.
+        #[arg(long)]
+        log: bool,
+        /// Include the configured course structure.
+        #[arg(long)]
+        game: bool,
+        /// Include a daily and cumulative study-time graph.
+        #[arg(long)]
+        daily: bool,
+        /// Width of the daily graph.
+        #[arg(long, default_value_t = 100)]
+        width: usize,
+        /// Height of the daily graph.
+        #[arg(long, default_value_t = 10)]
+        height: usize,
+    },
+    /// Export per-task reports from many student repositories as TSV.
+    Tasks {
+        /// Student folders or individual TKO repositories.
+        #[arg(required = true)]
+        paths: Vec<PathBuf>,
+        /// Output spreadsheet file.
+        #[arg(long)]
+        csv: PathBuf,
+    },
+    /// Collect available, earned, and target XP grouped by skill.
+    Skills,
+}
+
+#[derive(Debug, Subcommand)]
 enum RepoCommand {
     /// List elements available through all configured sources.
     List {
@@ -392,6 +540,23 @@ enum RepoCommand {
         #[command(subcommand)]
         command: AuditCommand,
     },
+    /// Link this workspace to a professor's repository profile.
+    Profile {
+        #[command(subcommand)]
+        command: ProfileCommand,
+    },
+}
+
+#[derive(Debug, Subcommand)]
+enum ProfileCommand {
+    /// Link a professor repository and apply its published profile.
+    Link { uri: String },
+    /// Show linked profile details and refresh schedule.
+    Status,
+    /// Force an update of the linked profile.
+    Update,
+    /// Keep the current profile locally and remove its link.
+    Unlink,
 }
 
 #[derive(Debug, Subcommand)]
@@ -630,6 +795,19 @@ fn output(value: &impl Serialize) -> Result<()> {
     Ok(())
 }
 
+fn print_collect_task(reference: &str, task: &serde_json::Value) {
+    println!(
+        "{:<24} {:<24} {:>4} {:>8.1}% {:>5} {:>8} {:>7.1}m",
+        reference,
+        task["quest"].as_str().unwrap_or(""),
+        task["xp"].as_f64().unwrap_or_default(),
+        task["progress"].as_f64().unwrap_or_default(),
+        task["executions"].as_u64().unwrap_or_default(),
+        task["diffs"].as_u64().unwrap_or_default(),
+        task["duration"].as_f64().unwrap_or_default(),
+    );
+}
+
 fn run() -> Result<()> {
     let cli = Cli::try_parse()?;
     let json = cli.json;
@@ -701,8 +879,14 @@ fn run() -> Result<()> {
                 output(&markdown_cli::markdown_corpus(&manifest)?)
             }
         },
-        Command::Init { folder } => {
+        Command::Init {
+            folder,
+            profile: uri,
+        } => {
             let repository = Repository::init(&folder)?;
+            if let Some(uri) = uri {
+                profile::link(&repository, &uri)?;
+            }
             print_styled_lines(vec![presentation::path_result(
                 &repository.paths.root_dir.display().to_string(),
             )]);
@@ -739,28 +923,188 @@ fn run() -> Result<()> {
             }
             Ok(())
         }
+        Command::Collect {
+            command:
+                CollectCommand::Repo {
+                    resume,
+                    history,
+                    log,
+                    game,
+                    daily,
+                    width,
+                    height,
+                },
+        } => {
+            let repository = current_repository()?;
+            let workspace = WorkspaceService::new(repository.clone()).load(false)?;
+            let collected = tko::application::collect::repo(
+                &repository,
+                &workspace,
+                tko::application::collect::RepoOptions {
+                    resume,
+                    history,
+                    log,
+                    game,
+                    daily,
+                    width,
+                    height,
+                },
+            )?;
+            if json {
+                output(&collected)
+            } else {
+                if daily
+                    && let Some(graph) = collected["graph"].as_str()
+                    && !graph.is_empty()
+                {
+                    println!("{graph}");
+                }
+                let mut rows = 0;
+                if resume && let Some(tasks) = collected["resume"].as_object() {
+                    rows = tasks.len();
+                    println!(
+                        "TASK                     QUEST                    XP  PROGRESS  RUNS  VERSIONS  TIME"
+                    );
+                    for (reference, task) in tasks {
+                        print_collect_task(reference, task);
+                    }
+                }
+                if history && let Some(tasks) = collected["history"].as_array() {
+                    rows = tasks.len();
+                    println!(
+                        "TASK                     QUEST                    XP  PROGRESS  RUNS  VERSIONS  TIME"
+                    );
+                    for task in tasks {
+                        print_collect_task(task["key"].as_str().unwrap_or(""), task);
+                    }
+                }
+                if log && let Some(entries) = collected["log"].as_array() {
+                    for entry in entries {
+                        println!("{}", entry.as_str().unwrap_or(""));
+                    }
+                }
+                if game && let Some(quests) = collected["quests"].as_array() {
+                    for quest in quests {
+                        println!("{}", quest["key"].as_str().unwrap_or(""));
+                        if let Some(tasks) = quest["tasks"].as_array() {
+                            for task in tasks {
+                                println!(
+                                    "  {} · XP {} · Leet {}",
+                                    task["key"], task["value"], task["leet"]
+                                );
+                            }
+                        }
+                    }
+                }
+                println!("Collected {rows} task report(s). Use --json for structured output.");
+                Ok(())
+            }
+        }
+        Command::Collect {
+            command: CollectCommand::Tasks { paths, csv },
+        } => {
+            let report = tko::application::collect::tasks(&paths, &csv)?;
+            if json {
+                output(&report)
+            } else {
+                println!(
+                    "Saved {} task report(s) to {}",
+                    report.rows,
+                    report.output.display()
+                );
+                for warning in report.skipped {
+                    eprintln!("Skipped: {warning}");
+                }
+                Ok(())
+            }
+        }
+        Command::Collect {
+            command: CollectCommand::Skills,
+        } => {
+            let repository = current_repository()?;
+            let workspace = WorkspaceService::new(repository).load(false)?;
+            let report = tko::application::collect::skills(&workspace);
+            if json {
+                output(&report)
+            } else {
+                println!("SKILL                  OBTAINED  TARGET  AVAILABLE");
+                if let Some(skills) = report.as_object() {
+                    for (skill, values) in skills {
+                        println!(
+                            "{skill:<22} {:>8.2} {:>7.2} {:>10.2}",
+                            values["obtained"].as_f64().unwrap_or_default(),
+                            values["target100"].as_f64().unwrap_or_default(),
+                            values["available"].as_f64().unwrap_or_default(),
+                        );
+                    }
+                }
+                Ok(())
+            }
+        }
+        Command::Uninstall { yes } => {
+            let executable = env::current_exe()?;
+            let (binary, _) = match tko::application::installation::managed_install(&executable) {
+                Ok(installation) => installation,
+                Err(error) => {
+                    eprintln!("rko: {error}");
+                    return Err(error.into());
+                }
+            };
+            if !yes {
+                print!(
+                    "Remove the installer-managed RKO binary at {}? [y/N]: ",
+                    binary.display()
+                );
+                io::stdout().flush()?;
+                let mut answer = String::new();
+                io::stdin().read_line(&mut answer)?;
+                if !matches!(answer.trim().to_ascii_lowercase().as_str(), "y" | "yes") {
+                    println!("Removal cancelled.");
+                    return Ok(());
+                }
+            }
+            tko::application::installation::remove_managed(&executable)?;
+            println!("RKO removed. Repository data and user configuration were kept.");
+            Ok(())
+        }
         Command::Run {
-            solution,
-            target,
+            targets,
             timeout,
+            index,
+            language,
+            filter,
+            eval,
+            compact,
             width,
             all,
+            none,
             side,
             down,
         } => {
-            let (solution, target) = normalize_run_paths(solution, target);
             let global = preferences_store().load().unwrap_or_default();
+            let (targets, timeout) = normalize_run_arguments(targets, timeout);
             let (timeout, side) = effective_run_options(&global, timeout, side, down);
-            if !json && io::stdout().is_terminal() {
-                let mode = if side {
-                    presentation::DiffMode::Side
-                } else {
-                    presentation::DiffMode::Down
-                };
-                run_solution_interactive(&solution, &target, timeout, width, mode, all)
+            let mode = if side {
+                presentation::DiffMode::Side
             } else {
-                output_report(run_solution(&solution, &target, timeout)?, json)
-            }
+                presentation::DiffMode::Down
+            };
+            run_command(
+                &targets,
+                RunCommandOptions {
+                    timeout,
+                    index,
+                    language: language.as_deref(),
+                    filter,
+                    eval,
+                    compact,
+                    all,
+                    none,
+                    width,
+                    diff_mode: mode,
+                    json,
+                },
+            )
         }
         Command::Source { command } => match command {
             SourceCommand::List => Ok(source_list()?),
@@ -907,6 +1251,100 @@ fn run() -> Result<()> {
                     }
                 }
             },
+            RepoCommand::Profile { command } => {
+                let repository = current_repository()?;
+                match command {
+                    ProfileCommand::Link { uri } => {
+                        let config = profile::link(&repository, &uri)?;
+                        if json {
+                            output(&serde_json::json!({
+                                "status": "linked",
+                                "uri": config.link.as_ref().map(|link| link.uri.as_str()),
+                                "name": config.profile.name,
+                                "revision": config.link.as_ref().map(|link| link.revision.as_str()),
+                            }))
+                        } else {
+                            println!(
+                                "Linked profile: {}",
+                                config.link.map(|link| link.uri).unwrap_or_default()
+                            );
+                            Ok(())
+                        }
+                    }
+                    ProfileCommand::Status => {
+                        let config = repository.load_config()?;
+                        if let Some(link) = config.link {
+                            let next_check = chrono::DateTime::parse_from_rfc3339(&link.updated_at)
+                                .ok()
+                                .map(|updated| {
+                                    (updated
+                                        + chrono::Duration::minutes(link.refresh_minutes as i64))
+                                    .to_rfc3339_opts(chrono::SecondsFormat::Secs, false)
+                                })
+                                .unwrap_or_default();
+                            if json {
+                                output(&serde_json::json!({
+                                    "status": "linked",
+                                    "name": config.profile.name,
+                                    "uri": link.uri,
+                                    "revision": if link.revision.is_empty() { &link.content_hash } else { &link.revision },
+                                    "updated_at": link.updated_at,
+                                    "next_check": next_check,
+                                }))
+                            } else {
+                                println!(
+                                    "Profile: {}",
+                                    if config.profile.name.is_empty() {
+                                        "(unnamed)"
+                                    } else {
+                                        &config.profile.name
+                                    }
+                                );
+                                println!("URI: {}", link.uri);
+                                println!(
+                                    "Revision: {}",
+                                    if link.revision.is_empty() {
+                                        &link.content_hash
+                                    } else {
+                                        &link.revision
+                                    }
+                                );
+                                println!("Last update: {}", link.updated_at);
+                                println!("Next check: {next_check}");
+                                println!("Status: linked");
+                                Ok(())
+                            }
+                        } else if json {
+                            output(&serde_json::json!({ "status": "unlinked" }))
+                        } else {
+                            println!("Workspace is not linked");
+                            Ok(())
+                        }
+                    }
+                    ProfileCommand::Update => {
+                        let config = profile::update(&repository)?;
+                        if json {
+                            output(&serde_json::json!({
+                                "status": "updated",
+                                "uri": config.link.map(|link| link.uri),
+                                "name": config.profile.name,
+                            }))
+                        } else {
+                            println!("Linked profile updated");
+                            Ok(())
+                        }
+                    }
+                    ProfileCommand::Unlink => {
+                        profile::unlink(&repository)?;
+                        if json {
+                            output(&serde_json::json!({ "status": "unlinked" }))
+                        } else {
+                            println!("Profile unlinked; current settings were kept");
+                            Ok(())
+                        }
+                    }
+                }
+            }
         },
         Command::Task { command } => match command {
             TaskCommand::Show {
@@ -930,6 +1368,152 @@ fn run() -> Result<()> {
             } => task_down(&pattern, destination.as_deref(), refresh),
             TaskCommand::Check { targets } => task_check(&targets, json),
         },
+        Command::Tool {
+            command: ToolCommand::Mdpp { targets, clean },
+        } => {
+            for target in targets {
+                let changed = tko::application::tools::mdpp_file(&target, clean)?;
+                if changed {
+                    println!("Updated {}", target.display());
+                }
+            }
+            Ok(())
+        }
+        Command::Tool {
+            command: ToolCommand::Newest { targets },
+        } => {
+            println!("{}", tko::application::tools::newest(&targets)?.display());
+            Ok(())
+        }
+        Command::Tool {
+            command:
+                ToolCommand::Diff {
+                    target_a,
+                    target_b,
+                    input_type,
+                    side,
+                    down: _,
+                },
+        } => {
+            let (a, b) = if input_type == "file" {
+                (fs::read_to_string(target_a)?, fs::read_to_string(target_b)?)
+            } else {
+                (target_a, target_b)
+            };
+            println!("{}", tko::application::tools::diff(&a, &b, side));
+            Ok(())
+        }
+        Command::Tool {
+            command:
+                ToolCommand::Rebase {
+                    source,
+                    output: destination,
+                    base,
+                    preserve_assets,
+                },
+        } => {
+            let mut source_path = None;
+            let mut source_uri = source.clone();
+            if let Some(alias) = source.strip_prefix('@') {
+                if alias.is_empty() {
+                    return Err("source alias cannot be empty".into());
+                }
+                if let Some(repository) = Repository::open(Path::new(".")) {
+                    let config = repository.load_config()?;
+                    if let Some(configured) = config.profile.sources.get(alias) {
+                        if configured.r#type == SourceType::Local {
+                            source_path = Some(repository.paths.root_dir.join(&configured.uri));
+                        } else {
+                            source_uri = configured.uri.clone();
+                        }
+                    }
+                }
+                if source_path.is_none() && source_uri.starts_with('@') {
+                    source_uri = match alias {
+                        "poo" => {
+                            "https://github.com/qxcodepoo/arcade/blob/main/README.md".to_owned()
+                        }
+                        "fup" => {
+                            "https://github.com/qxcodefup/arcade/blob/main/README.md".to_owned()
+                        }
+                        "ed" => "https://github.com/qxcodeed/arcade/blob/main/README.md".to_owned(),
+                        _ => return Err(format!("source alias not found: @{alias}").into()),
+                    };
+                }
+            }
+
+            if source_path.is_none() && source_uri.starts_with("https://") {
+                let url = tko::application::tools::normalize_github_markdown_url(&source_uri)?;
+                let root = Repository::open(Path::new("."))
+                    .map(|repository| repository.paths.root_dir)
+                    .unwrap_or(env::current_dir()?);
+                let resolver = SourceResolver::new(root);
+                let markdown = resolver
+                    .resolve_index(&Source::git(&url), true)?
+                    .ok_or("remote Markdown file not found")?;
+                let content = fs::read_to_string(markdown)?;
+                let rebased =
+                    tko::application::tools::rebase_remote_index(&content, &url, preserve_assets)?;
+                fs::write(&destination, rebased)?;
+            } else {
+                let source = source_path.unwrap_or_else(|| PathBuf::from(&source_uri));
+                let content = fs::read_to_string(&source)?;
+                let base = match base {
+                    Some(base) => base,
+                    None => tko::application::tools::relative_folder(
+                        destination.parent().unwrap_or(Path::new(".")),
+                        source.parent().unwrap_or(Path::new(".")),
+                    )?,
+                };
+                fs::write(
+                    &destination,
+                    tko::application::tools::rebase_links(&content, &base, preserve_assets),
+                )?;
+            }
+            println!("Saved {}", destination.display());
+            Ok(())
+        }
+        Command::Tool {
+            command:
+                ToolCommand::Filter {
+                    target,
+                    output,
+                    update,
+                    recursive,
+                    force,
+                    cheat,
+                },
+        } => {
+            if recursive {
+                let destination = output.ok_or("--recursive requires --output")?;
+                if destination.exists() {
+                    if !force {
+                        return Err(format!(
+                            "output folder already exists: {}",
+                            destination.display()
+                        )
+                        .into());
+                    }
+                    fs::remove_dir_all(&destination)?;
+                }
+                tko::application::tools::filter_directory(&target, &destination, cheat)?;
+            } else {
+                let content = fs::read_to_string(&target)?;
+                let result = if cheat {
+                    tko::application::tools::clean_comments(&target, &content)
+                } else {
+                    tko::application::tools::filter_code(&target, &content)
+                };
+                if let Some(destination) = output {
+                    fs::write(destination, result)?;
+                } else if update {
+                    fs::write(target, result)?;
+                } else {
+                    print!("{result}");
+                }
+            }
+            Ok(())
+        }
         Command::Tool {
             command:
                 ToolCommand::Unpack {
@@ -976,6 +1560,26 @@ fn run() -> Result<()> {
             )?;
             Ok(())
         }
+        Command::Tool {
+            command:
+                ToolCommand::Html {
+                    input,
+                    output: destination,
+                    title,
+                    mode,
+                },
+        } => {
+            let mode = match mode.as_str() {
+                "indexed" => tko::application::html::HtmlMode::Indexed,
+                "self-contained" => tko::application::html::HtmlMode::SelfContained,
+                _ => unreachable!("Clap validates the HTML mode"),
+            };
+            tko::application::html::convert_file(&input, &destination, title.as_deref(), mode)?;
+            if !json {
+                println!("Saved {}", destination.display());
+            }
+            Ok(())
+        }
         Command::Config { command } => match command {
             ConfigCommand::Show => config_show(json),
             ConfigCommand::Set {
@@ -988,6 +1592,32 @@ fn run() -> Result<()> {
             ConfigCommand::Reset { target } => config_reset(target),
         },
         Command::Build { command } => match command {
+            BuildCommand::Task {
+                targets,
+                check,
+                brief,
+                moodle,
+                erase,
+            } => {
+                let report = tko::application::task_build::build_task(
+                    &targets,
+                    tko::application::task_build::BuildOptions {
+                        check,
+                        brief,
+                        moodle,
+                        erase,
+                    },
+                )?;
+                if !brief && !json {
+                    println!(
+                        "Built {} task(s), rebuilt {}, {} starter language(s)",
+                        report.tasks, report.rebuilt, report.starters
+                    );
+                } else if json {
+                    output(&report)?;
+                }
+                Ok(())
+            }
             BuildCommand::Download {
                 index,
                 paths,
@@ -1046,6 +1676,23 @@ fn run() -> Result<()> {
             } => tests_update_outputs_command(&test_file, &solver, &language, timeout, write, json),
         },
     }
+}
+
+fn normalize_run_arguments(
+    mut targets: Vec<PathBuf>,
+    timeout: Option<u64>,
+) -> (Vec<PathBuf>, Option<u64>) {
+    if timeout.is_none() && targets.len() > 2 {
+        if let Some(value) = targets
+            .last()
+            .and_then(|path| path.to_str())
+            .and_then(|value| value.parse::<u64>().ok())
+        {
+            targets.pop();
+            return (targets, Some(value));
+        }
+    }
+    (targets, timeout)
 }
 
 fn tests_list_command(targets: &[PathBuf], json: bool) -> Result<()> {
@@ -1186,6 +1833,9 @@ fn build_index_command(
             "build index: added {}, removed {}, title changes {}, changed {}",
             report.added, report.removed, report.title_changes, report.changed
         );
+        for warning in &report.warnings {
+            eprintln!("Warning: {warning}");
+        }
     }
     Ok(())
 }
@@ -1235,6 +1885,377 @@ fn effective_run_options(
         global.diff_mode == preferences::GlobalDiffMode::Side
     };
     (effective_timeout, effective_side)
+}
+
+struct RunCommandOptions<'a> {
+    timeout: u64,
+    index: Option<usize>,
+    language: Option<&'a str>,
+    filter: bool,
+    eval: bool,
+    compact: bool,
+    all: bool,
+    none: bool,
+    width: Option<usize>,
+    diff_mode: presentation::DiffMode,
+    json: bool,
+}
+
+struct ResolvedRun {
+    solvers: Vec<PathBuf>,
+    cases: Vec<Case>,
+    source_names: Vec<PathBuf>,
+}
+
+fn run_command(targets: &[PathBuf], options: RunCommandOptions<'_>) -> Result<()> {
+    let cwd = env::current_dir()?;
+    let original_targets = if targets.is_empty() {
+        vec![cwd.clone()]
+    } else {
+        targets.to_vec()
+    };
+    let _filtered_workspace = if options.filter {
+        Some(tempfile::tempdir()?)
+    } else {
+        None
+    };
+    let actual_targets = if let Some(workspace) = &_filtered_workspace {
+        tko::application::tools::filter_directory(&cwd, workspace.path(), false)?;
+        original_targets
+            .iter()
+            .map(|path| {
+                let absolute = if path.is_absolute() {
+                    path.clone()
+                } else {
+                    cwd.join(path)
+                };
+                let relative = absolute.strip_prefix(&cwd).map_err(|_| {
+                    format!(
+                        "--filter target must be inside the current directory: {}",
+                        path.display()
+                    )
+                })?;
+                Ok(workspace.path().join(relative))
+            })
+            .collect::<Result<Vec<_>>>()?
+    } else {
+        original_targets
+    };
+    let language = options.language.map(str::to_owned).or_else(|| {
+        current_repository()
+            .ok()
+            .and_then(|repo| repo.load_config().ok())
+            .map(|config| config.profile.language)
+            .filter(|value| !value.is_empty())
+    });
+    let resolved = resolve_run(&actual_targets, language.as_deref())?;
+    if resolved.cases.is_empty() {
+        if !resolved.solvers.is_empty() {
+            if options.eval {
+                return Err(Box::new(TkoError::new(
+                    ErrorKind::InvalidInput,
+                    "no test cases found for evaluation",
+                )));
+            }
+            return run_free_command(&resolved.solvers);
+        }
+        return Err(Box::new(TkoError::new(
+            ErrorKind::InvalidInput,
+            "no source files or tests found",
+        )));
+    }
+    let mut cases = resolved.cases;
+    if let Some(index) = options.index {
+        if index >= cases.len() {
+            return Err(Box::new(TkoError::new(
+                ErrorKind::InvalidInput,
+                format!("test index out of bounds: {index}"),
+            )));
+        }
+        cases = vec![cases[index].clone()];
+    }
+    if resolved.solvers.is_empty() {
+        if options.json {
+            return output(&application_run::RunReport {
+                total: cases.len(),
+                passed: 0,
+                percent: 0,
+                untested: cases.len(),
+                compile_error: None,
+                cases: Vec::new(),
+            });
+        }
+        println!(
+            "No solver files found; listing {} test case(s).",
+            cases.len()
+        );
+        for (index, case) in cases.iter().enumerate() {
+            println!(
+                "[{index:02}] {} — {} bytes input, {} bytes expected",
+                case.name,
+                case.input.len(),
+                case.expected.len()
+            );
+        }
+        return Ok(());
+    }
+
+    let settings = language_settings(&resolved.solvers[0]);
+    let mut solver = tko::solver::SolverBuilder::new(resolved.solvers.clone(), settings)
+        .map_err(TkoError::from)?;
+    solver.prepare().map_err(TkoError::from)?;
+    let mut observer = TerminalProgressObserver::new(
+        if env::var_os("NO_COLOR").is_none() {
+            RenderMode::Color
+        } else {
+            RenderMode::Plain
+        },
+        options.width.unwrap_or_else(|| {
+            env::var("COLUMNS")
+                .ok()
+                .and_then(|value| value.parse().ok())
+                .unwrap_or(80)
+        }),
+        options.diff_mode,
+        options.all,
+    );
+    let report = application_run::execute_with_observer(
+        &solver,
+        &cases,
+        tko::solver::timeout_seconds(options.timeout),
+        false,
+        &mut observer,
+    )
+    .map_err(TkoError::from)?;
+    if options.json {
+        return output_report(report, true);
+    }
+    if options.eval {
+        println!(
+            "{}% passed ({}/{} tests)",
+            report.percent, report.passed, report.total
+        );
+    } else {
+        let target = resolved
+            .source_names
+            .first()
+            .map(PathBuf::as_path)
+            .unwrap_or(Path::new("."));
+        let heading = presentation::run_heading(options.width.unwrap_or(80));
+        println!(
+            "{}",
+            presentation::render_lines(&[heading], observer.mode)[0]
+        );
+        let summary = presentation::run_summary(&resolved.solvers[0], target, &report);
+        println!(
+            "{}",
+            presentation::render_lines(&[summary], observer.mode)[0]
+        );
+        if !options.compact {
+            for (index, case) in report.cases.iter().enumerate() {
+                let line = presentation::case_detail(index, case);
+                println!("{}", presentation::render_lines(&[line], observer.mode)[0]);
+            }
+        }
+        if !options.none {
+            observer.print_diffs();
+        }
+    }
+    let code = application_run::exit_code(&report);
+    if code != 0 {
+        return Err(Box::new(CliExit(code)));
+    }
+    Ok(())
+}
+
+fn run_free_command(solvers: &[PathBuf]) -> Result<()> {
+    let settings = language_settings(&solvers[0]);
+    let mut solver =
+        tko::solver::SolverBuilder::new(solvers.to_vec(), settings).map_err(TkoError::from)?;
+    solver.prepare().map_err(TkoError::from)?;
+    if let Some(error) = solver.compile_error() {
+        eprintln!("{error}");
+        return Err(Box::new(CliExit(2)));
+    }
+    let executable = solver
+        .executable()
+        .ok_or_else(|| TkoError::new(ErrorKind::InvalidInput, "solver unavailable"))?;
+    let (program, args) = executable
+        .command
+        .split_first()
+        .ok_or_else(|| TkoError::new(ErrorKind::InvalidInput, "empty run command"))?;
+    let status = std::process::Command::new(program)
+        .args(args)
+        .current_dir(&executable.folder)
+        .status()?;
+    if !status.success() {
+        return Err(Box::new(CliExit(
+            status.code().unwrap_or(1).clamp(1, 255) as u8
+        )));
+    }
+    Ok(())
+}
+
+fn resolve_run(targets: &[PathBuf], language: Option<&str>) -> Result<ResolvedRun> {
+    let settings = tko::config::LanguagesSettings::load_with_fallback(
+        &preferences_store().languages_path(),
+        &env::current_dir()?.join("programming-languages.toml"),
+    );
+    let mut unique_targets = Vec::new();
+    for target in targets {
+        if !unique_targets.contains(target) {
+            unique_targets.push(target.clone());
+        }
+    }
+    if unique_targets.len() == 1 && unique_targets[0].is_dir() {
+        let folder = &unique_targets[0];
+        let sources = direct_run_sources(folder)?;
+        let solvers = language
+            .map(|language| find_solver_files(folder, language))
+            .unwrap_or_default();
+        return resolve_run_cases(solvers, sources);
+    }
+
+    let mut solvers = Vec::new();
+    let mut sources = Vec::new();
+    for target in &unique_targets {
+        if !target.exists() {
+            return Err(Box::new(TkoError::new(
+                ErrorKind::InvalidInput,
+                format!("target not found: {}", target.display()),
+            )));
+        }
+        if target.is_dir() {
+            sources.extend(loader::sources(target)?);
+            if let Some(language) = language {
+                solvers.extend(find_solver_files(target, language));
+            }
+        } else if is_case_path(target) {
+            sources.push(target.clone());
+        } else if matches!(
+            target.extension().and_then(|x| x.to_str()),
+            Some("in" | "sol")
+        ) {
+            sources.push(target.parent().unwrap_or(Path::new(".")).to_owned());
+        } else if target
+            .extension()
+            .and_then(|x| x.to_str())
+            .is_some_and(|extension| settings.get(extension).is_some())
+        {
+            solvers.push(target.clone());
+        } else {
+            return Err(Box::new(TkoError::new(
+                ErrorKind::InvalidInput,
+                format!("unrecognized run target: {}", target.display()),
+            )));
+        }
+    }
+    if solvers.is_empty()
+        && unique_targets.len() == 1
+        && sources.len() == 1
+        && let Some(language) = language
+    {
+        for source in &sources {
+            let folder = if source.is_dir() {
+                source.as_path()
+            } else {
+                source.parent().unwrap_or(Path::new("."))
+            };
+            solvers.extend(find_solver_files(folder, language));
+        }
+    }
+    deduplicate_paths(&mut solvers);
+    order_case_sources(&mut sources);
+    resolve_run_cases(solvers, sources)
+}
+
+fn resolve_run_cases(solvers: Vec<PathBuf>, sources: Vec<PathBuf>) -> Result<ResolvedRun> {
+    let mut cases = Vec::new();
+    let mut inputs = HashSet::new();
+    for source in &sources {
+        for case in loader::parse_source(source, loader::DEFAULT_DIRECTORY_PATTERN)? {
+            if inputs.insert(case.input.clone()) {
+                cases.push(case);
+            }
+        }
+    }
+    Ok(ResolvedRun {
+        solvers,
+        cases,
+        source_names: sources,
+    })
+}
+
+fn direct_run_sources(folder: &Path) -> Result<Vec<PathBuf>> {
+    let mut sources = Vec::new();
+    for entry in fs::read_dir(folder)? {
+        let path = entry?.path();
+        if path.is_file() && is_case_path(&path) {
+            sources.push(path);
+        }
+    }
+    order_case_sources(&mut sources);
+    Ok(sources)
+}
+
+fn deduplicate_paths(paths: &mut Vec<PathBuf>) {
+    let mut seen = HashSet::new();
+    paths.retain(|path| seen.insert(path.clone()));
+}
+
+fn order_case_sources(sources: &mut [PathBuf]) {
+    fn priority(path: &Path) -> usize {
+        match path.extension().and_then(|extension| extension.to_str()) {
+            Some("toml") => 0,
+            Some("tio") => 1,
+            Some("vpl") => 2,
+            Some("cases") => 3,
+            Some("md") => 4,
+            _ => 5,
+        }
+    }
+    sources.sort_by_key(|path| priority(path));
+}
+
+fn find_solver_files(folder: &Path, language: &str) -> Vec<PathBuf> {
+    let candidates = [
+        folder.to_owned(),
+        folder.join(language),
+        folder.join("src").join(language),
+    ];
+    let mut extensions = vec![language.to_owned()];
+    match language {
+        "c" => extensions.push("h".to_owned()),
+        "cpp" => extensions.extend(["h".to_owned(), "hpp".to_owned()]),
+        _ => {}
+    }
+    for candidate in candidates {
+        if !candidate.is_dir() {
+            continue;
+        }
+        let mut files = fs::read_dir(candidate)
+            .ok()
+            .into_iter()
+            .flatten()
+            .filter_map(|entry| entry.ok())
+            .map(|entry| entry.path())
+            .filter(|path| {
+                path.is_file()
+                    && !path
+                        .components()
+                        .any(|component| component.as_os_str().to_string_lossy().starts_with('_'))
+                    && path
+                        .extension()
+                        .and_then(|extension| extension.to_str())
+                        .is_some_and(|extension| extensions.iter().any(|item| item == extension))
+            })
+            .collect::<Vec<_>>();
+        files.sort();
+        if !files.is_empty() {
+            return files;
+        }
+    }
+    Vec::new()
 }
 
 fn config_set(
@@ -1298,18 +2319,10 @@ fn config_reset(target: ConfigResetTarget) -> Result<()> {
     Ok(())
 }
 
-fn normalize_run_paths(solution: PathBuf, target: PathBuf) -> (PathBuf, PathBuf) {
-    if is_case_path(&solution) && !is_case_path(&target) {
-        (target, solution)
-    } else {
-        (solution, target)
-    }
-}
-
 fn is_case_path(path: &Path) -> bool {
     matches!(
         path.extension().and_then(|extension| extension.to_str()),
-        Some("tio" | "vpl" | "cases" | "toml")
+        Some("tio" | "vpl" | "cases" | "toml" | "md")
     )
 }
 
@@ -1628,27 +2641,62 @@ fn history_migrate(reference: &str, dry_run: bool, json: bool) -> Result<()> {
     let (legacy, events) = repository.history_paths(reference)?;
     let events_folder = repository.history_events_folder(reference)?;
     let track = repository.track_history_path(reference)?;
+    let (source, task) = reference.split_once('@').ok_or_else(|| {
+        io::Error::new(
+            io::ErrorKind::InvalidInput,
+            "task reference must be source@task",
+        )
+    })?;
+    let track_csv = repository
+        .paths
+        .track_folder()
+        .join(source)
+        .join(task)
+        .join("track.csv");
+    let has_events = repository.has_history_events(reference)?;
+    let has_legacy_source = legacy.is_file() || track.is_file() || track_csv.is_file();
     let status = if repository.has_history_events(reference)? {
-        "already_migrated"
-    } else if !legacy.is_file() && !track.is_file() {
+        if track_csv.is_file() {
+            if dry_run {
+                "would_migrate"
+            } else {
+                let imported = repository.migrate_track_csv(reference)?;
+                if imported > 0 {
+                    "migrated"
+                } else {
+                    "already_migrated"
+                }
+            }
+        } else {
+            "already_migrated"
+        }
+    } else if !has_legacy_source {
         "not_found"
     } else if dry_run {
         "would_migrate"
     } else {
         if legacy.is_file() {
             repository.migrate_history::<serde_json::Value>(reference)?;
-        } else {
+        }
+        if track.is_file() && !has_events {
             repository.migrate_track_history(reference)?;
         }
-        "migrated"
+        let imported = repository.migrate_track_csv(reference)?;
+        if legacy.is_file() || track.is_file() || imported > 0 {
+            "migrated"
+        } else {
+            "already_migrated"
+        }
     };
     let report = MigrationReport {
         reference: reference.to_owned(),
         status: status.to_owned(),
         legacy: if legacy.is_file() {
             legacy.display().to_string()
-        } else {
+        } else if track.is_file() {
             track.display().to_string()
+        } else {
+            track_csv.display().to_string()
         },
         events: if events.exists() || !events_folder.exists() {
             events.display().to_string()
@@ -1909,49 +2957,6 @@ fn language_settings(solution: &Path) -> LanguagesSettings {
     )
 }
 
-fn run_solution(
-    solution: &Path,
-    target: &Path,
-    timeout_seconds: u64,
-) -> std::result::Result<application_run::RunReport, TkoError> {
-    let mut observer = NoopRunObserver;
-    run_solution_with_observer(solution, target, timeout_seconds, &mut observer)
-}
-
-fn run_solution_with_observer<O: RunObserver>(
-    solution: &Path,
-    target: &Path,
-    timeout_seconds: u64,
-    observer: &mut O,
-) -> std::result::Result<application_run::RunReport, TkoError> {
-    let settings = language_settings(solution);
-    let mut solver = tko::solver::SolverBuilder::new(vec![solution.to_owned()], settings)
-        .map_err(TkoError::from)?;
-    solver.prepare().map_err(TkoError::from)?;
-    let cases = if target.is_file() {
-        loader::parse_source(target, loader::DEFAULT_DIRECTORY_PATTERN)
-            .map_err(|error| TkoError::new(ErrorKind::InvalidInput, error.to_string()))?
-    } else {
-        loader::discover(target, loader::DEFAULT_DIRECTORY_PATTERN)
-            .map_err(|error| TkoError::new(ErrorKind::InvalidInput, error.to_string()))?
-            .into_iter()
-            .map(|item| item.case)
-            .collect()
-    };
-    application_run::execute_with_observer(
-        &solver,
-        &cases,
-        tko::solver::timeout_seconds(timeout_seconds),
-        false,
-        observer,
-    )
-    .map_err(TkoError::from)
-}
-
-struct NoopRunObserver;
-
-impl RunObserver for NoopRunObserver {}
-
 struct TerminalProgressObserver {
     mode: RenderMode,
     width: usize,
@@ -2010,51 +3015,6 @@ impl RunObserver for TerminalProgressObserver {
             self.diffs.push((input.clone(), case.clone()));
         }
     }
-}
-
-fn run_solution_interactive(
-    solution: &Path,
-    target: &Path,
-    timeout_seconds: u64,
-    width: Option<usize>,
-    diff_mode: presentation::DiffMode,
-    show_all: bool,
-) -> Result<()> {
-    let mode = if env::var_os("NO_COLOR").is_none() {
-        RenderMode::Color
-    } else {
-        RenderMode::Plain
-    };
-    let width = if let Some(width) = width {
-        width
-    } else {
-        env::var("COLUMNS")
-            .ok()
-            .and_then(|value| value.parse::<usize>().ok())
-            .unwrap_or(80)
-    };
-    let heading = presentation::run_heading(width);
-    println!("{}", presentation::render_lines(&[heading], mode)[0]);
-    let mut observer = TerminalProgressObserver::new(mode, width, diff_mode, show_all);
-    let report = run_solution_with_observer(solution, target, timeout_seconds, &mut observer)?;
-    let summary = presentation::run_summary(solution, target, &report);
-    println!(
-        "{}",
-        presentation::render_lines(std::slice::from_ref(&summary), mode)[0]
-    );
-    for (index, case) in report.cases.iter().enumerate() {
-        let line = presentation::case_detail(index, case);
-        println!(
-            "{}",
-            presentation::render_lines(std::slice::from_ref(&line), mode)[0]
-        );
-    }
-    observer.print_diffs();
-    let code = application_run::exit_code(&report);
-    if code != 0 {
-        return Err(Box::new(CliExit(code)));
-    }
-    Ok(())
 }
 
 fn output_report(report: application_run::RunReport, json: bool) -> Result<()> {

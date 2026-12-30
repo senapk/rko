@@ -7,7 +7,7 @@ use std::{
 
 use chrono::Local;
 
-use super::versions::read_versions;
+use super::versions::{is_legacy_patch_history, read_versions};
 
 struct Entry {
     current: PathBuf,
@@ -62,6 +62,13 @@ pub fn timeline(targets: &[PathBuf]) -> io::Result<Timeline> {
             fs::create_dir(&directory)?;
             let current = directory.join(&filename);
             fs::write(&current, version.content)?;
+            let version_label = version.label.unwrap_or_else(|| {
+                version
+                    .timestamp
+                    .with_timezone(&Local)
+                    .format("%Y-%m-%d %H:%M:%S")
+                    .to_string()
+            });
             let label = format!(
                 "{} · version {} · {} · {}",
                 history
@@ -70,10 +77,7 @@ pub fn timeline(targets: &[PathBuf]) -> io::Result<Timeline> {
                     .to_string_lossy()
                     .replace(['\t', '\r', '\n'], " "),
                 version_index + 1,
-                version
-                    .timestamp
-                    .with_timezone(&Local)
-                    .format("%Y-%m-%d %H:%M:%S"),
+                version_label,
                 history
                     .parent()
                     .unwrap_or_else(|| Path::new("."))
@@ -115,6 +119,12 @@ fn collect(path: &Path, histories: &mut Vec<PathBuf>) -> io::Result<()> {
         && path
             .file_name()
             .is_some_and(|name| name != "events.jsonl" && name != "track.jsonl")
+    {
+        histories.push(path.canonicalize()?);
+    } else if path
+        .extension()
+        .is_some_and(|extension| extension == "json")
+        && is_legacy_patch_history(path)
     {
         histories.push(path.canonicalize()?);
     }

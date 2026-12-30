@@ -978,6 +978,7 @@ mod tests {
                     key: "intro".to_owned(),
                     title: "Intro".to_owned(),
                     skill: None,
+                    xp_goal: 0.0,
                     active: true,
                     languages: vec!["py".to_owned()],
                     tasks: vec![sample_task("labs", "monitor")],
@@ -1075,6 +1076,35 @@ mod tests {
         assert_eq!(state.log_offset, journal.metadata().unwrap().len());
         assert_ne!(fs::read(&checkpoint).unwrap(), previous_checkpoint);
         assert_eq!(fs::read_to_string(journal).unwrap().lines().count(), 2);
+    }
+
+    #[test]
+    fn invalid_checkpoint_rebuilds_from_journal_without_duplicate_version() {
+        let fixture = tempfile::tempdir().unwrap();
+        let repository = Repository::init(fixture.path()).unwrap();
+        let task = task_folder(fixture.path(), "labs", "invalid-checkpoint");
+        let solution = task.join("src/py/draft.py");
+        let reference = "labs@invalid-checkpoint";
+        fs::write(&solution, "stable version\n").unwrap();
+        capture(&repository, reference, &task, &["src/py/draft.py".into()]).unwrap();
+
+        let journal = repository
+            .history_paths(reference)
+            .unwrap()
+            .1
+            .with_file_name("files/src/py/draft.py.jsonl");
+        let checkpoint = journal.with_extension("json");
+        fs::write(&checkpoint, "{not valid json").unwrap();
+
+        assert!(
+            capture(&repository, reference, &task, &["src/py/draft.py".into()])
+                .unwrap()
+                .is_empty()
+        );
+        let state: Checkpoint = serde_json::from_slice(&fs::read(&checkpoint).unwrap()).unwrap();
+        assert_eq!(state.content, "stable version\n");
+        assert_eq!(state.log_offset, journal.metadata().unwrap().len());
+        assert_eq!(fs::read_to_string(journal).unwrap().lines().count(), 1);
     }
 
     #[test]

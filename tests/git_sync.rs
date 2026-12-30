@@ -270,6 +270,16 @@ fn sync_reports_all_remaining_conflicts_before_finishing_merge() {
     assert!(first_text.contains("beta.txt"), "{first_text}");
     assert!(student.join(".git/MERGE_HEAD").is_file());
 
+    // Staging conflicted files can clear Git's unmerged index entries while
+    // the conflict markers are still in the content. RKO must catch that too.
+    git(&student, &["add", "-A"]);
+    let staged_markers = sync(&student, &config, "");
+    assert!(staged_markers.status.success(), "{}", text(&staged_markers));
+    let staged_text = text(&staged_markers);
+    assert!(staged_text.contains("alpha.txt"), "{staged_text}");
+    assert!(staged_text.contains("beta.txt"), "{staged_text}");
+    assert!(student.join(".git/MERGE_HEAD").is_file());
+
     fs::write(student.join("alpha.txt"), "student's chosen alpha\n").unwrap();
     let second = sync(&student, &config, "");
     assert!(second.status.success(), "{}", text(&second));
@@ -294,4 +304,46 @@ fn sync_reports_all_remaining_conflicts_before_finishing_merge() {
         git(&remote, &["show", "main:beta.txt"]),
         "student's chosen beta"
     );
+}
+
+#[test]
+fn sync_recovers_after_fetch_failure_without_losing_saved_commit() {
+    let root = tempfile::tempdir().unwrap();
+    let (student, remote) = repository(root.path());
+    let broken_remote = root.path().join("temporarily-unavailable.git");
+    git(
+        &student,
+        &[
+            "remote",
+            "set-url",
+            "origin",
+            broken_remote.to_str().unwrap(),
+        ],
+    );
+    fs::write(student.join("alpha.txt"), "saved before fetch failure\n").unwrap();
+
+    let failed = sync(
+        &student,
+        &root.path().join("config"),
+        "\nsaved before fetch failure\n",
+    );
+    assert!(!failed.status.success());
+    assert!(text(&failed).contains("Could not download course updates."));
+    assert_eq!(
+        git(&student, &["log", "-1", "--format=%s"]),
+        "saved before fetch failure"
+    );
+    assert_eq!(git(&student, &["status", "--porcelain"]), "");
+
+    git(
+        &student,
+        &["remote", "set-url", "origin", remote.to_str().unwrap()],
+    );
+    let recovered = sync(&student, &root.path().join("config"), "");
+    assert!(recovered.status.success(), "{}", text(&recovered));
+    assert_eq!(
+        git(&remote, &["log", "-1", "--format=%s", "main"]),
+        "saved before fetch failure"
+    );
+    assert!(text(&recovered).contains("Sync complete."));
 }

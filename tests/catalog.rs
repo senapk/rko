@@ -83,6 +83,18 @@ fn parses_tasks_and_quests_in_index_order() {
 }
 
 #[test]
+fn parses_skill_and_xp_goal_for_collection_reports() {
+    let catalog = Catalog::parse(
+        "labs",
+        "## Vectors <!-- key=vec tag=math xpgoal=12.5 -->\n- [ ] [Sum](sum/README.md)\n",
+        false,
+    );
+    assert_eq!(catalog.quests[0].skill.as_deref(), Some("math"));
+    assert_eq!(catalog.quests[0].xp_goal, 12.5);
+    assert_eq!(catalog.quests[0].tasks[0].xp, 1.0);
+}
+
+#[test]
 fn renders_python_style_for_cli_and_tree() {
     let catalog = Catalog::parse("labs", INDEX, false);
     let format = TreeFormat {

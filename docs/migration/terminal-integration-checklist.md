@@ -54,8 +54,9 @@ Legenda: `[x]` concluído · `[-]` em andamento/parcial · `[ ]` pendente · `[�
 - [x] Diferenças `down` e `side` iniciais.
 - [x] Gráfico local e histórico de execução.
 - [x] Preferências globais de timeout e modo de diff.
+- [x] `run --index`, `--language`, `--filter`, `--eval`, `--compact` e `--none`, com alvos explícitos múltiplos e autodescoberta por linguagem.
 - [ ] Comparar snapshots Rust/Python reais de `run`.
-- [ ] Completar equivalência visual dos diff builders.
+- [x] Comparar a apresentação dos diff builders com fixtures Python: cores, larguras estreitas, linhas ausentes/extras e erro de execução.
 - [x] Adicionar teste específico da composição global/local no `source run`.
 
 ## 5. Histórico e auditoria
@@ -68,9 +69,10 @@ Legenda: `[x]` concluído · `[-]` em andamento/parcial · `[ ]` pendente · `[�
 - [x] `tool timeline` e `tool unpack` para histórico JSONL, incluindo versões legadas full/diff.
 - [x] Contagem de versões de execução e auditoria por arquivo.
 - [x] Iniciar watcher persistente na TUI/Web quando a auditoria contínua está habilitada (`repo audit on|off|status`, intervalo configurável).
-- [ ] Aplicar configurações e filtros publicados no perfil vinculado.
-- [ ] Ler históricos antigos de patch `.json` do Python.
-- [ ] Cobrir falhas de retenção, conflito entre processos e recuperação após interrupção.
+- [x] Aplicar fontes, linguagem e configurações de auditoria publicadas no perfil vinculado.
+- [x] Ler históricos antigos de patch `.json` do Python em `tool unpack` e `tool timeline`.
+- [x] Validar capturas concorrentes de processos distintos: uma versão por conteúdo, JSONL e checkpoint coerentes, histórico corrompido preservado; cobrir recuperação de checkpoint inválido, append sem checkpoint e linha JSONL incompleta.
+- [x] Importar `.tko/track/<source>/<task>/track.csv` legado, deduplicar contra histórico existente e preservar o CSV de origem; ver [validação em cópia real](legacy-repository-compatibility.md).
 
 ## 6. Tarefas e índices
 
@@ -79,11 +81,13 @@ Legenda: `[x]` concluído · `[-]` em andamento/parcial · `[ ]` pendente · `[�
 - [x] `task down`.
 - [x] `build index` e `build download`.
 - [x] Gráfico de tarefa com referência explícita ou inferida.
-- [ ] Implementar `task build` com `--check`, `--brief`, `--moodle` e `--erase`.
-- [ ] Fechar diferenças de seleção e resolução de tarefas em relação ao `task_selector` Python.
+- [x] Implementar `build task` com `--check`, `--brief`, `--moodle` e `--erase`, incluindo precedência de `starter/<lang>` sobre filtro de `src/<lang>`.
+- [x] Validar `build task` com a atividade real Motoca: ler `#TEST_CASE` do README e gerar `tests.vpl` byte a byte igual ao Python; diretório ausente em `links` produz seção vazia.
+- [x] Validar em tarefa temporária a precedência de `starter/<lang>`, o filtro de `src/<lang>` e arquivos de linguagem criados por `local.sh` antes do `mdpp`.
+- [ ] Fechar diferenças de seleção de tarefas em relação ao `task_selector` Python.
 - [ ] Comparar sincronização de índices com casos reais do `index sync`/`index pull` Python.
 - [x] Implementar a visualização da atividade na Web, renderizando README Markdown e assets ao abrir a tarefa.
-- [ ] Restaurar instruções extras por linguagem no fluxo de abrir arquivos: abrir o `README.md` da atividade junto aos arquivos Markdown em `src/<linguagem>/` (por exemplo, `src/py/*.md`), sem misturá-los à descrição comum da atividade. No Python antigo, `Opener.add_task_folder_to_open` faz isso via `DraftsFinderCached.load_source_files([".md"])`.
+- [x] Abrir o `README.md` da atividade junto aos arquivos Markdown de `src/<linguagem>/` ao usar View files no Tester da TUI e Web, além dos arquivos de código relevantes.
 - [ ] Cobrir edição e rebase de links relativos dos assets da atividade.
 
 ## 7. Build e ferramentas
@@ -94,25 +98,29 @@ Legenda: `[x]` concluído · `[-]` em andamento/parcial · `[ ]` pendente · `[�
 - [x] Implementar `tests list` reutilizando descoberta e deduplicação do loader.
 - [x] Implementar `tests convert` para TOML, TIO, VPL/cases e pares de arquivos, com padrões, ordenação, numeração e remoção de rótulos.
 - [x] Implementar `tests update-outputs` com prévia, timeout, preservação do TOML e gravação somente após todas as execuções passarem.
-- [ ] Portar `tool mdpp`, `older`, `diff`, `rebase` e `filter`.
-- [ ] Portar `tool html` para gerar HTML de uma atividade Markdown e seus assets, com saídas indexada e autocontida.
-- [ ] Comparar as opções de `build index` com o Python, incluindo títulos, alinhamento e remoção de entradas inválidas.
+- [x] Portar `tool mdpp`, `diff`, `rebase` local e remoto (`@alias`, GitHub blob/raw URL) e `filter`; renomear `older` para `newest`.
+- [x] Comparar a apresentação de `diff` com fixtures dos builders Python, incluindo cores, larguras estreitas, linhas ausentes/extras e erro de execução.
+- [x] Portar `tool html` para gerar HTML de Markdown nos modos indexado e autocontido.
+- [x] Comparar `build index` com o Python: títulos, alinhamento padrão, `--no-align`, `--yes` para links inválidos e inserção de título depois do front matter.
+- [x] Completar paridade de `build index` para remoção de duplicatas, metadados de quests e avisos sobre avaliação/testes.
 
 ## 8. Collect e relatórios
 
-- [ ] Mapear os fluxos Python de coleta de tarefas, habilidades, jogos, resumos, histórico, logs e gráficos diários.
-- [ ] Definir modelos e filtros dos relatórios no núcleo Rust.
-- [ ] Implementar coleta de vários repositórios por aluno/tarefa.
-- [ ] Implementar exportação JSON e CSV.
-- [ ] Definir tratamento para repositórios ausentes, incompletos ou com histórico legado inválido.
-- [ ] Criar saída terminal e formatos para integração com planilhas.
+- [x] Portar `collect repo` para resumo, histórico, log e estrutura do catálogo em JSON.
+- [x] Implementar `collect tasks PATH... --csv ARQUIVO` com uma linha por aluno/tarefa e colunas TSV para planilhas.
+- [x] Informar repositórios ausentes ou inválidos no relatório de exportação sem interromper os demais alunos.
+- [x] Gerar o gráfico diário em `collect repo --daily`, com largura e altura configuráveis.
+- [x] Implementar `collect skills` com XP obtido/disponível por `tag` e `xpgoal`; a implementação Python equivalente não grava o CSV informado.
+- [x] Reproduzir agrupamento de sessões com corte de 30 minutos e coletar dados de feedback (`rate`, `study`, `boss`, `self`) do evento mais recente.
+- [x] Renderizar resumo tabular no terminal e testar escaping de tab, aspas e quebra de linha no TSV.
 
 ## 9. Perfis vinculados
 
-- [ ] Implementar `repo profile link`, `status`, `update` e `unlink`.
-- [ ] Atualizar configuração local a partir do perfil publicado sem substituir preferências locais indevidas.
-- [ ] Aplicar campos de auditoria publicados pelo professor.
-- [ ] Testar falhas de rede, perfil inválido e preservação da última configuração válida.
+- [x] Implementar `repo profile link`, `status`, `update` e `unlink`.
+- [x] Atualizar configuração local a partir do perfil publicado preservando tabelas locais de preferências e estado.
+- [x] Aplicar campos de auditoria publicados pelo professor.
+- [x] Testar perfil inválido e preservação da última configuração válida em falha de atualização.
+- [ ] Ampliar cobertura de falhas reais de clone/pull e vínculos em branches diferentes.
 
 ## 10. Git de sincronização dos alunos
 
@@ -122,18 +130,18 @@ Legenda: `[x]` concluído · `[-]` em andamento/parcial · `[ ]` pendente · `[�
 - [x] Manter logs de sincronização em configuração global, fora do repositório do aluno.
 - [x] Implementar `git reset-to-remote` para várias pastas com limite de workers.
 - [x] Documentar o grafo de estados de sincronização e verificar arquivos ainda conflitantes ao retomar.
-- [ ] Ampliar a cobertura automatizada para conflitos, recuperação e falhas de rede.
+- [x] Testar merge com vários conflitos, marcadores ainda staged, retomada após resolução e recuperação de commit local depois de falha de fetch em remoto Git local.
 
 ## 11. Execução e CLI
 
 - [ ] Comparar o contrato de `run` com Python para `--index`, `--language`, `--filter`, `--eval`, `--compact` e `--none`.
-- [ ] Fechar diferenças de seleção de alvos e autodescoberta entre `run` e o fluxo Python.
-- [ ] Gerar matriz final de comandos/opções/saída/erro/efeitos.
+- [x] Alinhar autodescoberta e ordenação de alvos de `run` com o resolvedor Python; cobrir precedência de pastas, arquivos privados, escopo de diretório e ordem dos formatos.
+- [x] Gerar matriz final de comandos/opções/saída/erro/efeitos ([referência da CLI](cli-matrix.md)).
 - [ ] Testar todos os comandos em terminal redirecionado e interativo.
 - [x] Fornecer instaladores Bash e PowerShell que instalam ou substituem o binário existente.
-- [ ] Adicionar remoção gerenciada do RKO, equivalente ao `tko uninstall`.
-- [ ] Testar cópias reais de repositórios antigos.
-- [ ] Documentar compatibilidade, limitações e rollback.
+- [x] Adicionar `rko uninstall` para binários dos instaladores Bash/PowerShell; preservar configuração, cache e arquivos dos repositórios, e orientar `cargo uninstall tko` para builds Cargo.
+- [x] Testar uma cópia real de repositório antigo sem alterar a origem.
+- [x] Documentar compatibilidade, limitações observadas e rollback ([relatório](legacy-repository-compatibility.md)).
 
 ## 12. Web
 
@@ -152,10 +160,5 @@ Legenda: `[x]` concluído · `[-]` em andamento/parcial · `[ ]` pendente · `[�
 
 ## Próxima sequência executável
 
-1. Aplicar filtros e configurações publicados de auditoria ao perfil vinculado.
-2. Restaurar a abertura conjunta do README da atividade e dos READMEs/instruções em `src/<linguagem>/`, seguindo o comportamento do `Opener` Python.
-3. Implementar `task build` e fechar os contratos de `build index`.
-4. Implementar perfis vinculados.
-5. Portar `collect` e relatórios docentes.
-6. Completar a cobertura de conflitos e recuperação do Git, validar em repositórios reais.
-7. Completar as ferramentas CLI restantes e a remoção gerenciada do instalador.
+1. Comparar efeitos e saídas das opções `run --index`, `--language`, `--filter`, `--eval`, `--compact` e `--none` com o Python.
+2. Validar a CLI em modo interativo e com entrada/saída redirecionada.

@@ -1,6 +1,6 @@
 [package]
 name = "tko"
-version = "0.1.10"
+version = "0.1.11"
 edition = "2024"
 license = "MIT"
 description = "Migração incremental do TKO para Rust"

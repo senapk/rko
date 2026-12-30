@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.1.11 — 2026-12-30
+
+- Add managed installation and removal for the RKO Bash and PowerShell installers, with checksum validation and release assets for Linux, macOS, and Windows.
+- Port linked professor profiles, course reports, task builds, test conversion/output updates, and the `mdpp`, `newest`, `diff`, `rebase`, `filter`, `unpack`, `timeline`, and Markdown-to-HTML tools.
+- Import legacy per-task `track.csv` execution records into unified history while preserving the original file and exact file-to-snapshot timestamps.
+- Improve task index synchronization, history recovery, Git conflict handling, and Windows pseudoterminal support.
+- Align `rko run` language discovery, solver precedence, private-file filtering, and test source ordering with the Python resolver.
+- Document the CLI command matrix, legacy repository compatibility, rollback guidance, and professor GitHub setup.
+- Expand CLI, audit, repository, index, Git, report, and run target resolution coverage.
+
 ## 0.1.10 — 2026-12-25
 
 - Add guided `rko git sync` and `rko git reset-to-remote` workflows, including merge-state checks, conflict guidance, and a documented repository state map.

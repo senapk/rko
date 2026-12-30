@@ -41,6 +41,7 @@ pub struct CatalogQuest {
     pub key: String,
     pub title: String,
     pub skill: Option<String>,
+    pub xp_goal: f64,
     pub active: bool,
     pub languages: Vec<String>,
     pub tasks: Vec<CatalogTask>,
@@ -100,6 +101,9 @@ fn quest_heading(source: &str, line: &str) -> Option<CatalogQuest> {
         key,
         title,
         skill,
+        xp_goal: field(&words, "xpgoal=")
+            .and_then(|value| value.parse().ok())
+            .unwrap_or(0.0),
         active: !matches!(field(&words, "active="), Some("0" | "false")),
         languages: {
             let explicit: Vec<_> = words
@@ -229,6 +233,7 @@ impl Catalog {
                         key: "_sem_quest".to_owned(),
                         title: "Without quest".to_owned(),
                         skill: None,
+                        xp_goal: 0.0,
                         active: true,
                         languages: Vec::new(),
                         tasks: Vec::new(),

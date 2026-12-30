@@ -97,6 +97,10 @@ impl Source {
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct RepositoryProfile {
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub name: String,
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub language: String,
     #[serde(default = "default_authoring_source")]
     pub authoring_source: String,
     #[serde(default = "default_sources")]
@@ -125,18 +129,42 @@ impl Default for RepositoryProfile {
     fn default() -> Self {
         Self {
             authoring_source: default_authoring_source(),
+            name: String::new(),
+            language: String::new(),
             sources: default_sources(),
             audit: AuditSettings::default(),
         }
     }
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct RepositoryConfig {
     #[serde(default = "default_version")]
     pub version: String,
     #[serde(default)]
     pub profile: RepositoryProfile,
+    #[serde(default)]
+    pub link: Option<ProfileLink>,
+    /// Preserve Python TKO's local preferences/state tables and future config.
+    #[serde(flatten)]
+    pub extra: BTreeMap<String, toml::Value>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ProfileLink {
+    pub uri: String,
+    #[serde(default = "default_profile_refresh_minutes")]
+    pub refresh_minutes: u64,
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub updated_at: String,
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub revision: String,
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub content_hash: String,
+}
+
+fn default_profile_refresh_minutes() -> u64 {
+    60
 }
 
 fn default_version() -> String {
@@ -148,6 +176,8 @@ impl Default for RepositoryConfig {
         Self {
             version: default_version(),
             profile: RepositoryProfile::default(),
+            link: None,
+            extra: BTreeMap::new(),
         }
     }
 }
@@ -235,7 +265,11 @@ impl Repository {
     }
 
     pub fn load_config(&self) -> io::Result<RepositoryConfig> {
-        Self::load_config_at(&self.paths.config_file())
+        let mut config = Self::load_config_at(&self.paths.config_file())?;
+        if crate::application::profile::refresh_if_due(self, &mut config, false)? {
+            self.save_config(&config)?;
+        }
+        Ok(config)
     }
 
     pub fn save_config(&self, config: &RepositoryConfig) -> io::Result<()> {
@@ -258,6 +292,12 @@ impl Repository {
     pub fn set_source(&self, label: impl Into<String>, source: Source) -> io::Result<()> {
         let label = label.into();
         let mut config = self.load_config()?;
+        if config.link.is_some() {
+            return Err(io::Error::new(
+                io::ErrorKind::PermissionDenied,
+                "sources are controlled by the linked profile",
+            ));
+        }
         if label == config.profile.authoring_source && !source.writeable {
             return Err(io::Error::new(
                 io::ErrorKind::InvalidInput,
@@ -270,6 +310,12 @@ impl Repository {
 
     pub fn remove_source(&self, label: &str) -> io::Result<bool> {
         let mut config = self.load_config()?;
+        if config.link.is_some() {
+            return Err(io::Error::new(
+                io::ErrorKind::PermissionDenied,
+                "sources are controlled by the linked profile",
+            ));
+        }
         if label == config.profile.authoring_source {
             return Err(io::Error::new(
                 io::ErrorKind::InvalidInput,
@@ -285,6 +331,12 @@ impl Repository {
 
     pub fn set_authoring_source(&self, label: &str) -> io::Result<()> {
         let mut config = self.load_config()?;
+        if config.link.is_some() {
+            return Err(io::Error::new(
+                io::ErrorKind::PermissionDenied,
+                "sources are controlled by the linked profile",
+            ));
+        }
         let source = config
             .profile
             .sources
@@ -610,6 +662,116 @@ impl Repository {
         Ok(Some(events))
     }
 
+    /// Import legacy per-task execution records from `.tko/track/.../track.csv`.
+    /// The CSV remains in place, and exact records already in unified history are skipped.
+    pub fn migrate_track_csv(&self, reference: &str) -> io::Result<usize> {
+        let (_, events_path) = self.history_paths(reference)?;
+        let (source, task) = reference.split_once('@').expect("validated reference");
+        let track = self
+            .paths
+            .track_folder()
+            .join(source)
+            .join(Path::new(task))
+            .join("track.csv");
+        if !track.is_file() {
+            return Ok(0);
+        }
+
+        // Parse the whole source before appending anything, so malformed input cannot
+        // leave a partially migrated history.
+        let mut imported = Vec::new();
+        for (number, line) in read_utf8(&track)?.lines().enumerate() {
+            if line.trim().is_empty() {
+                continue;
+            }
+            let row = parse_csv_row(line).map_err(|message| {
+                io::Error::new(
+                    io::ErrorKind::InvalidData,
+                    format!(
+                        "{}:{}: invalid track CSV: {message}",
+                        track.display(),
+                        number + 1
+                    ),
+                )
+            })?;
+            if row.len() != 3 {
+                return Err(io::Error::new(
+                    io::ErrorKind::InvalidData,
+                    format!(
+                        "{}:{}: expected three track CSV columns",
+                        track.display(),
+                        number + 1
+                    ),
+                ));
+            }
+            let parsed =
+                NaiveDateTime::parse_from_str(&row[0], "%Y-%m-%d_%H-%M-%S").map_err(|error| {
+                    io::Error::new(
+                        io::ErrorKind::InvalidData,
+                        format!(
+                            "{}:{}: invalid track timestamp: {error}",
+                            track.display(),
+                            number + 1
+                        ),
+                    )
+                })?;
+            let timestamp = DateTime::<Utc>::from_naive_utc_and_offset(parsed, Utc)
+                .to_rfc3339_opts(chrono::SecondsFormat::Millis, true);
+            let file_stamps = if row[2].is_empty() {
+                Vec::new()
+            } else {
+                row[2].split(';').map(str::to_owned).collect::<Vec<_>>()
+            };
+            let files = file_stamps
+                .iter()
+                .map(|file_stamp| {
+                    file_stamp
+                        .split_once(':')
+                        .map_or(file_stamp.as_str(), |(file, _)| file)
+                        .to_owned()
+                })
+                .collect::<Vec<_>>();
+            imported.push(serde_json::json!({
+                "schema_version": 1,
+                "timestamp": timestamp,
+                "type": "execution",
+                "reference": reference,
+                "result": row[1],
+                "files": files,
+                "file_stamps": file_stamps,
+                "legacy_timestamp": row[0],
+            }));
+        }
+
+        fs::create_dir_all(events_path.parent().expect("history parent"))?;
+        let _lock = lock_file(&events_path.with_extension("jsonl.lock"))?;
+        let existing = self
+            .load_history_events(reference)?
+            .into_iter()
+            .map(|event| track_event_identity(&event))
+            .collect::<std::collections::HashSet<_>>();
+        let mut imported_identities = std::collections::HashSet::new();
+        let mut count = 0;
+        for event in imported {
+            let normalized = normalize_history_event(event, reference)
+                .map_err(|message| io::Error::new(io::ErrorKind::InvalidData, message))?;
+            let identity = track_event_identity(&normalized);
+            if existing.contains(&identity) || !imported_identities.insert(identity) {
+                continue;
+            }
+            let mut line = serde_json::to_vec(&normalized)
+                .map_err(|error| io::Error::new(io::ErrorKind::InvalidData, error))?;
+            line.push(b'\n');
+            fs::OpenOptions::new()
+                .create(true)
+                .append(true)
+                .open(&events_path)?
+                .write_all(&line)?;
+            count += 1;
+        }
+        Ok(count)
+    }
+
     pub fn migrate_legacy_history_csv(&self) -> io::Result<usize> {
         let path = self.legacy_history_csv_path();
         if !path.is_file() {
@@ -902,6 +1064,21 @@ fn parse_csv_row(line: &str) -> Result<Vec<String>, String> {
     }
     row.push(field);
     Ok(row)
+}
+
+fn track_event_identity(event: &HistoryEvent) -> (String, String, String, String) {
+    (
+        event.timestamp.clone(),
+        event.event_type.clone(),
+        event
+            .payload
+            .get("result")
+            .map_or_else(String::new, serde_json::Value::to_string),
+        event
+            .payload
+            .get("files")
+            .map_or_else(String::new, serde_json::Value::to_string),
+    )
 }
 
 impl HistorySource for Repository {

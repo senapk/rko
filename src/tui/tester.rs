@@ -47,6 +47,7 @@ impl RunObserver for Observer {
 
 pub(super) struct Tester {
     reference: String,
+    language: String,
     solution: PathBuf,
     folder: PathBuf,
     report: RunReport,
@@ -150,6 +151,7 @@ pub(super) fn activate(
     let total = cases.len();
     let mut tester = Tester {
         reference,
+        language: lang,
         solution,
         folder,
         cases,
@@ -223,8 +225,12 @@ impl Tester {
     }
 
     pub fn open_files(&self, editor: &str) -> io::Result<()> {
-        let mut command =
-            tko::application::editor::task_files(editor, &self.folder, Some(&self.solution))?;
+        let mut command = tko::application::editor::task_files(
+            editor,
+            &self.folder,
+            &self.language,
+            Some(&self.solution),
+        )?;
         let program = command.get_program().to_string_lossy().into_owned();
         let status = command
             .status()

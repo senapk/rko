@@ -103,8 +103,12 @@ pub fn open_files(
 
     let files = task_files(repository, task, preferences)?;
     let editor = preferences.load()?.editor;
-    let mut command =
-        tko::application::editor::task_files(&editor, &files.folder, files.solution.as_deref())?;
+    let mut command = tko::application::editor::task_files(
+        &editor,
+        &files.folder,
+        &files.language,
+        files.solution.as_deref(),
+    )?;
     let program = command.get_program().to_string_lossy().into_owned();
     let mut child = command
         .stdin(Stdio::null())

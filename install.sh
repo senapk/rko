@@ -20,7 +20,7 @@ tag=${1:-}
 [[ $repository =~ ^[A-Za-z0-9_-]+/[A-Za-z0-9_.-]+$ ]] ||
     fail 'RKO_REPOSITORY deve usar o formato DONO/REPOSITORIO'
 [[ -z $tag || $tag =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] ||
-    fail 'informe uma tag no formato v0.1.7'
+    fail 'informe uma tag no formato vMAJOR.MINOR.PATCH'
 
 case "$(uname -s)/$(uname -m)" in
     Linux/x86_64) target=x86_64-unknown-linux-gnu ;;
@@ -65,6 +65,8 @@ version=$(chmod 755 "$temporary/rko" && "$temporary/rko" --version)
 [[ -z $tag || $version == "rko ${tag#v}" ]] || fail 'versão diferente da tag solicitada'
 [[ ! -d "$destination/rko" ]] || fail "já existe um diretório em $destination/rko"
 mv -f -- "$temporary/rko" "$destination/rko"
+printf 'method = "managed"\nbinary = "rko"\n' > "$temporary/rko.install.toml"
+mv -f -- "$temporary/rko.install.toml" "$destination/rko.install.toml"
 printf '%s instalado em %s/rko\n' "$version" "$destination"
 case ":${PATH:-}:" in
     *":$destination:"*) ;;

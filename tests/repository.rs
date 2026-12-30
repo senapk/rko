@@ -286,6 +286,132 @@ fn migrates_track_jsonl_to_unified_events_with_standard_timestamp() {
 }
 
 #[test]
+fn migrates_legacy_track_csv_and_preserves_source_idempotently() {
+    let root = temp_dir();
+    let repo = Repository::init(&root).unwrap();
+    let track_dir = root.join(".tko/track/labs/plan/task");
+    fs::create_dir_all(&track_dir).unwrap();
+    let track = track_dir.join("track.csv");
+    fs::write(
+        &track,
+        concat!(
+            "2026-11-17_12-30-00,75%,src/py/main.py:2026-11-17_12-29-59;README.md:2026-11-17_12-20-00\n",
+            "2026-11-17_12-40-00,100%,\n",
+        ),
+    )
+    .unwrap();
+
+    assert_eq!(repo.migrate_track_csv("labs@plan/task").unwrap(), 2);
+    assert!(track.is_file());
+    let records: Vec<serde_json::Value> = repo.load_history("labs@plan/task").unwrap();
+    assert_eq!(records.len(), 2);
+    assert_eq!(records[0]["type"], "execution");
+    assert_eq!(records[0]["timestamp"], "2026-11-17T12:30:00.000Z");
+    assert_eq!(records[0]["legacy_timestamp"], "2026-11-17_12-30-00");
+    assert_eq!(records[0]["result"], "75%");
+    assert_eq!(
+        records[0]["files"],
+        serde_json::json!(["src/py/main.py", "README.md"])
+    );
+    assert_eq!(
+        records[0]["file_stamps"],
+        serde_json::json!([
+            "src/py/main.py:2026-11-17_12-29-59",
+            "README.md:2026-11-17_12-20-00"
+        ])
+    );
+    assert_eq!(repo.migrate_track_csv("labs@plan/task").unwrap(), 0);
+    assert_eq!(
+        repo.load_history::<serde_json::Value>("labs@plan/task")
+            .unwrap()
+            .len(),
+        2
+    );
+    fs::remove_dir_all(root).unwrap();
+}
+
+#[test]
+fn track_csv_migration_merges_with_existing_events_without_duplicates() {
+    let root = temp_dir();
+    let repo = Repository::init(&root).unwrap();
+    let track_dir = root.join(".tko/track/labs/task");
+    fs::create_dir_all(&track_dir).unwrap();
+    let events = repo.history_paths("labs@task").unwrap().1;
+    fs::create_dir_all(events.parent().unwrap()).unwrap();
+    fs::write(
+        events,
+        concat!(
+            "{\"schema_version\":1,\"timestamp\":\"2026-11-17T12:30:00.000Z\",\"type\":\"execution\",\"reference\":\"labs@task\",\"result\":\"75%\",\"files\":[\"main.py\"]}\n",
+        ),
+    )
+    .unwrap();
+    fs::write(
+        track_dir.join("track.csv"),
+        concat!(
+            "2026-11-17_12-30-00,75%,main.py:2026-11-17_12-29-59\n",
+            "2026-11-17_12-40-00,100%,main.py:2026-11-17_12-39-59\n",
+        ),
+    )
+    .unwrap();
+
+    assert_eq!(repo.migrate_track_csv("labs@task").unwrap(), 1);
+    let records: Vec<serde_json::Value> = repo.load_history("labs@task").unwrap();
+    assert_eq!(records.len(), 2);
+    assert_eq!(records[1]["result"], "100%");
+    fs::remove_dir_all(root).unwrap();
+}
+
+#[test]
+fn concurrent_track_csv_migrations_append_each_record_once() {
+    let root = temp_dir();
+    let repo = Repository::init(&root).unwrap();
+    let track_dir = root.join(".tko/track/labs/task");
+    fs::create_dir_all(&track_dir).unwrap();
+    fs::write(
+        track_dir.join("track.csv"),
+        "2026-11-17_12-30-00,75%,main.py:stamp\n2026-11-17_12-40-00,100%,main.py:stamp\n",
+    )
+    .unwrap();
+
+    let first = repo.clone();
+    let second = repo.clone();
+    let first = std::thread::spawn(move || first.migrate_track_csv("labs@task").unwrap());
+    let second = std::thread::spawn(move || second.migrate_track_csv("labs@task").unwrap());
+    assert_eq!(first.join().unwrap() + second.join().unwrap(), 2);
+    assert_eq!(
+        repo.load_history::<serde_json::Value>("labs@task")
+            .unwrap()
+            .len(),
+        2
+    );
+    fs::remove_dir_all(root).unwrap();
+}
+
+#[test]
+fn invalid_track_csv_does_not_append_partial_history() {
+    let root = temp_dir();
+    let repo = Repository::init(&root).unwrap();
+    let track_dir = root.join(".tko/track/labs/task");
+    fs::create_dir_all(&track_dir).unwrap();
+    let track = track_dir.join("track.csv");
+    fs::write(
+        &track,
+        "2026-11-17_12-30-00,75%,main.py:stamp\ninvalid,100%,main.py:stamp\n",
+    )
+    .unwrap();
+
+    let error = repo.migrate_track_csv("labs@task").unwrap_err();
+    assert!(error.to_string().contains("track.csv:2"));
+    assert!(
+        repo.load_history::<serde_json::Value>("labs@task")
+            .unwrap()
+            .is_empty()
+    );
+    assert!(track.is_file());
+    fs::remove_dir_all(root).unwrap();
+}
+
+#[test]
 fn migrates_legacy_history_csv_preserving_all_columns() {
     let root = temp_dir();
     let repo = Repository::init(&root).unwrap();

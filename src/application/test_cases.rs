@@ -102,13 +102,29 @@ pub fn convert(
             let content = match extension {
                 Some("toml") => render_toml(&cases),
                 Some("tio") => cases.iter().map(render_tio).collect::<String>(),
-                Some("vpl" | "cases") => cases.iter().map(parser::vpl::export).collect(),
+                Some("vpl" | "cases") => render_vpl(&cases),
                 _ => return Err(invalid("output must be a .toml, .tio, .vpl or .cases file")),
             };
             write_if_changed(target, &content)?;
             Ok(None)
         }
     }
+}
+
+fn render_vpl(cases: &[Case]) -> String {
+    cases
+        .iter()
+        .map(|case| {
+            let mut rendered = parser::vpl::export(case);
+            // Python's Writer.to_vpl adds a blank line to cases without a
+            // grade, then joins all rendered cases with one more newline.
+            if case.grade.is_none() {
+                rendered.push('\n');
+            }
+            rendered
+        })
+        .collect::<Vec<_>>()
+        .join("\n")
 }
 
 pub fn update_outputs(

@@ -21,6 +21,9 @@ Migração do TKO Python com preservação dos comportamentos observáveis e rev
 - [Contrato inicial do SolverBuilder](tests/compat/solver-contract.md)
 - [Contrato inicial do relatório de execução](tests/compat/run-report-contract.md)
 - [Escopo da CLI terminal](docs/migration/cli-scope.md)
+- [Matriz de comandos, opções e efeitos da CLI](docs/migration/cli-matrix.md)
+- [Estado da CLI](docs/migration/cli-status.md)
+- [Compatibilidade com repositórios antigos](docs/migration/legacy-repository-compatibility.md)
 - [Contrato inicial de repositório local](tests/compat/repository-contract.md)
 
 Código, documentação, ferramentas, fixtures e evidências deste projeto ficam neste diretório. O clone Python é a referência; não é destino da implementação.
@@ -33,7 +36,7 @@ Use o mesmo comando para instalar ou atualizar o `rko` no Linux e no macOS.
 curl -fsSL https://github.com/senapk/rko/releases/latest/download/install.sh | bash
 ```
 
-O instalador verifica o checksum e coloca o binário em `~/.local/bin/rko`. Use `RKO_INSTALL_DIR` para alterar o destino ou troque `bash` por `bash -s -- v0.1.7` para selecionar uma versão específica. A pasta de instalação precisa estar no `PATH` para chamar `rko` diretamente.
+O instalador verifica o checksum e coloca o binário em `~/.local/bin/rko`. Use `RKO_INSTALL_DIR` para alterar o destino ou troque `bash` por `bash -s -- v0.1.11` para selecionar uma versão específica. A pasta de instalação precisa estar no `PATH` para chamar `rko` diretamente.
 
 No Windows, use o instalador PowerShell depois que uma release incluir os binários `rko.exe`:
 
@@ -43,7 +46,9 @@ irm https://github.com/senapk/rko/releases/latest/download/install.ps1 | iex
 
 O script verifica o checksum e instala ou atualiza o executável em `%LOCALAPPDATA%\rko\bin`. Use `RKO_INSTALL_DIR` para alterar o destino. Adicione a pasta de instalação ao `PATH` para chamar `rko` diretamente.
 
-O workflow de release publica o instalador e os binários quando uma tag como `v0.1.7`, correspondente à versão do Cargo, é enviada ao GitHub. Em um checkout local, também é possível compilar e instalar com `cargo install --path . --locked --bin rko`.
+O workflow de release publica o instalador e os binários quando uma tag como `v0.1.11`, correspondente à versão do Cargo, é enviada ao GitHub. Em um checkout local, também é possível compilar e instalar com `cargo install --path . --locked --bin rko`.
+
+Para remover uma instalação feita pelos instaladores Bash ou PowerShell, execute `rko uninstall`. O comando pede confirmação; `rko uninstall --yes` pula a pergunta. Ele remove o binário e o manifesto de instalação, preservando as configurações, o cache e os dados dos repositórios. Instalações feitas com Cargo devem ser removidas com `cargo uninstall tko`.
 
 ## TUI de navegação
 
@@ -74,7 +79,7 @@ cargo run --locked --offline --bin rko -- debug parse-tio tests/compat/fixtures/
 cargo test --locked --offline
 ```
 
-A CLI atual valida parsing TIO, importação/exportação VPL/cases, TOML com inclusões, CIO/Markdown, diretórios, descoberta, subprocessos e o primeiro fluxo de execução (`debug parse-source`, `debug discover`, `debug run-command` e `run`). Os comandos `debug` servem para diagnóstico e comparação de compatibilidade. Histórico, apresentação textual e demais comandos públicos ainda estão em migração. O binário Rust executa sem Python; a comparação com a referência utiliza as ferramentas de compatibilidade.
+A CLI Rust cobre workspace local, TUI/Web, execução, fontes, tarefas, auditoria, perfil, Git, coleta, build, testes e ferramentas. Os comandos `debug` servem para diagnóstico e comparação de compatibilidade. Veja a [matriz completa da CLI](docs/migration/cli-matrix.md) e o [checklist de paridade](docs/migration/terminal-integration-checklist.md) para opções, efeitos e diferenças ainda abertas. O binário executa sem Python; a comparação com a referência usa ferramentas de compatibilidade e fixtures.
 
 ### Ativação de tarefas na TUI
 
@@ -96,6 +101,22 @@ Para extrair todas as versões de um arquivo JSONL, use `rko tool unpack`. Sem `
 rko tool unpack .tko/history/labs/motoca/files/src/py/draft.py.jsonl --output versoes-motoca
 ```
 
+## Perfil vinculado
+
+Vincule o workspace ao perfil publicado pelo professor. O RKO mantém `labs` como fonte local do aluno, aplica as fontes Git, linguagem e configuração de auditoria publicadas e preserva as preferências e o estado locais:
+
+```bash
+rko init ./workspace --profile https://github.com/curso/tarefas
+rko repo profile link https://github.com/curso/tarefas
+rko repo profile status
+rko repo profile update
+rko repo profile unlink
+```
+
+O perfil é verificado ao carregar a configuração quando o intervalo venceu (60 minutos por padrão). Se uma atualização automática falhar, o RKO continua com o último perfil válido.
+
+Veja o [guia do professor para criar um repositório de turma no GitHub](docs/guia-professor-github.md), adicionar atividades locais e remotas e publicar o perfil para os alunos.
+
 Use `rko tool timeline` para navegar pelas versões no terminal. No `rko tui`, selecione uma atividade e pressione `T` ou escolha **View: Timeline** na paleta; o timeline mostra somente os arquivos daquela atividade. Digite para filtrar, use as setas para avançar entre versões e PgUp ou PgDn para rolar o preview. A versão anterior aparece à esquerda e a nova à direita. `1` seleciona o modo Diff, com 10 linhas de contexto; `2` seleciona Completo, com o arquivo inteiro. Passe um arquivo JSONL ou uma pasta para limitar a busca. A ação **View: Statistics** e o atalho `S` alternam a exibição conjunta do tempo em azul e dos contadores `V000 A000` na tasktree.
 
 ## Git para alunos
@@ -108,7 +129,26 @@ O mapa de estados do fluxo e os critérios usados para retomar merges estão em 
 
 ## HTML de atividades
 
-O RKO gera o HTML da atividade a partir do Markdown. Blocos de código com a linguagem `mermaid`, incluindo diagramas de classes, são renderizados como SVG dentro do HTML, sem runtime externo no navegador.
+O RKO gera o HTML da atividade a partir do Markdown. Blocos de código com a linguagem `mermaid`, incluindo diagramas de classes, são renderizados como SVG dentro do HTML, sem runtime externo do Mermaid no navegador. Para gerar um arquivo manualmente:
+
+```bash
+rko tool html labs/motoca/README.md public/motoca.html
+rko tool html labs/motoca/README.md public/motoca-autocontido.html --mode self-contained
+```
+
+O modo padrão, `indexed`, mantém imagens e links locais como arquivos e ajusta os caminhos relativos à pasta do HTML. `self-contained` embute os arquivos locais no HTML. A renderização de fórmulas ainda carrega o MathJax por CDN.
+
+## Rebase de links Markdown
+
+`rko tool rebase` ajusta links de Markdown para um novo local. Aceita um arquivo local, uma fonte configurada como `@alias` ou URL HTTPS GitHub nos formatos `blob` e `raw`:
+
+```bash
+rko tool rebase labs/README.md --output public/README.md
+rko tool rebase @algoritmos --output public/algoritmos.md
+rko tool rebase https://github.com/curso/atividades/blob/main/README.md --output public/README.md
+```
+
+Para URLs remotas, imagens apontam para o conteúdo raw do GitHub, links de pastas para a visualização `tree`, e links de atividades viram caminhos locais com comentário `source` para permitir `rko build download`.
 
 ## Catálogo no navegador
 

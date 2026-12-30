@@ -8,7 +8,8 @@ use serde::Serialize;
 use crate::{
     error::{ErrorKind, TkoError},
     file_io::read_utf8,
-    index::{IndexDocument, discover_sources},
+    index::{IndexDocument, IndexLine, discover_sources},
+    loader,
 };
 
 #[derive(Debug, Clone)]
@@ -26,6 +27,7 @@ pub struct IndexBuildReport {
     pub removed: usize,
     pub added: usize,
     pub title_changes: usize,
+    pub warnings: Vec<String>,
     pub changed: bool,
 }
 
@@ -72,16 +74,22 @@ pub fn build_index(options: &IndexBuildOptions) -> Result<IndexBuildReport, TkoE
         String::new()
     };
     let mut document = IndexDocument::parse(&original);
-    let removed = if options.remove_missing {
+    let removed_missing = if options.remove_missing {
         document.remove_missing_local_tasks(root)
     } else {
         0
     };
-    let entries = discover_sources(sources).map_err(io_error)?;
-    let added = document.merge_discovered(&entries, options.align);
     let title_changes = document
         .sync_titles(root, options.save_titles, options.load_titles)
         .map_err(io_error)?;
+    // Python emits eval/test warnings before the merger removes duplicates or
+    // adds newly discovered rows.
+    let warnings = test_type_warnings(&document, root);
+    let removed_duplicates = document.remove_duplicate_local_tasks(root);
+    let removed = removed_missing + removed_duplicates;
+    let entries = discover_sources(sources).map_err(io_error)?;
+    let added = document.merge_discovered(&entries, options.align);
+    document.format_tasks(options.align);
     let rendered = document.to_text();
     let changed = rendered != original || title_changes > 0;
     if changed {
@@ -91,8 +99,82 @@ pub fn build_index(options: &IndexBuildOptions) -> Result<IndexBuildReport, TkoE
         removed,
         added,
         title_changes,
+        warnings,
         changed,
     })
+}
+
+fn test_type_warnings(document: &IndexDocument, index_root: &Path) -> Vec<String> {
+    let mut warnings = Vec::new();
+    for line in &document.lines {
+        let IndexLine::Task { task, .. } = line else {
+            continue;
+        };
+        let fields = task.normalized_fields();
+        let Some(eval) = fields.iter().find_map(|field| field.strip_prefix("eval=")) else {
+            continue;
+        };
+        if eval != "self" && eval != "diff" {
+            continue;
+        }
+        let link = task.link.to_string_lossy();
+        let folder = if link.starts_with("http://") || link.starts_with("https://") {
+            let Some(key) = task.legacy_key.as_deref() else {
+                continue;
+            };
+            index_root.join(key.trim_start_matches('@'))
+        } else {
+            index_root
+                .join(&task.link)
+                .parent()
+                .unwrap_or(index_root)
+                .to_owned()
+        };
+        if !folder.is_dir() {
+            continue;
+        }
+        let has_tests = loader::sources(&folder).is_ok_and(|sources| {
+            sources.into_iter().any(|source| {
+                loader::parse_source(&source, loader::DEFAULT_DIRECTORY_PATTERN)
+                    .is_ok_and(|cases| !cases.is_empty())
+            })
+        });
+        if eval == "self" && has_tests {
+            warnings.push(format!(
+                "Task '{}' ({}) uses eval=self but has tests.",
+                task_key(task),
+                task.title
+            ));
+        } else if eval == "diff" && !has_tests {
+            warnings.push(format!(
+                "Task '{}' ({}) uses eval=diff but has no tests.",
+                task_key(task),
+                task.title
+            ));
+        }
+    }
+    warnings
+}
+
+fn task_key(task: &crate::index::IndexTask) -> String {
+    let link = task.link.to_string_lossy();
+    if link.starts_with("http://") || link.starts_with("https://") {
+        return task
+            .legacy_key
+            .as_deref()
+            .unwrap_or(task.title.as_str())
+            .trim_start_matches('@')
+            .to_owned();
+    }
+    task.link
+        .parent()
+        .map(|path| {
+            path.to_string_lossy()
+                .replace('\\', "/")
+                .trim_start_matches("./")
+                .to_owned()
+        })
+        .unwrap_or_else(|| task.title.clone())
 }
 
 fn write_utf8_atomic(path: &Path, content: &str) -> io::Result<()> {

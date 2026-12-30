@@ -6,7 +6,7 @@ if ($repository -notmatch '\A[A-Za-z0-9_-]+/[A-Za-z0-9_.-]+\z') {
     throw 'Use DONO/REPOSITORIO em RKO_REPOSITORY.'
 }
 if ($Tag -and $Tag -notmatch '\Av[0-9]+\.[0-9]+\.[0-9]+\z') {
-    throw 'Informe uma tag no formato v0.1.7.'
+    throw 'Informe uma tag no formato vMAJOR.MINOR.PATCH.'
 }
 
 $architecture = [System.Runtime.InteropServices.RuntimeInformation]::OSArchitecture
@@ -48,6 +48,10 @@ try {
     } else {
         [IO.File]::Move($download, $installed)
     }
+    $manifest = Join-Path $destination 'rko.install.toml'
+    $manifestStaging = Join-Path $staging 'rko.install.toml'
+    [IO.File]::WriteAllText($manifestStaging, "method = `"managed`"`nbinary = `"rko.exe`"`n", [Text.UTF8Encoding]::new($false))
+    Move-Item -LiteralPath $manifestStaging -Destination $manifest -Force
     Write-Output "$version instalado em $installed"
     if (($env:Path -split ';') -notcontains $destination) {
         Write-Output "Adicione $destination ao PATH do seu usuário."
